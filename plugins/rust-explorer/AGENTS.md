@@ -40,7 +40,7 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `notice/` | the card at the bottom of the window that tells what was done or what failed, with Undo (`rules.rs`: texts, times and places, pure; `window.rs`: the card itself). |
 | `openwith.rs` | "Open with…" (#667): Windows' picker when Explorer is the shell, else our own list of the file type's programs (`IAssocHandler`) and "Choose another app…". |
 | `ownstyle.rs` | the file manager's own theme (#1426, "Theme" in the View menu): as the bar, as Windows' app mode, or a fixed style. |
-| `look_menu.rs` | "Appearance" and "Window opacity" in the View menu; `ui/skin.rs` holds what the looks (macOS, Deepin, GNOME, Windows) differ in: colours, corners, the full-height left pane. Unit tests see the Windows look unless they set `skin::TRY`. |
+| `look_menu.rs` | "Appearance", "Window buttons" and "Window opacity" in the View menu; `ui/skin.rs` holds what the looks (macOS, Deepin, GNOME, Windows) differ in: colours, corners, the full-height left pane. Unit tests see the Windows look unless they set `skin::TRY`. |
 | `pins.rs` | Rust Explorer's ordered Quick access list, independent of the Windows Shell's pins. |
 | `places.rs` | wallpaper, the saved window place and where the desktop icons may go. |
 | `power.rs` | The shut-down box behind Alt+F4 on the desktop (#189). |

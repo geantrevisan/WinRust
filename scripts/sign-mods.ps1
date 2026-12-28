@@ -4,6 +4,7 @@
 # whose downloaded bytes match the signed hash. A file changed later loses the mark until it is checked and signed again.
 param([Parameter(Mandatory)][string[]]$Files)
 $ErrorActionPreference = 'Stop'
+throw 'this fork checks mods with the original project''s key (mods-key.pub): only they can sign the list'
 $root = Split-Path $PSScriptRoot -Parent
 $mods = Join-Path $root 'mods'
 $list = Join-Path $mods 'verified.txt'

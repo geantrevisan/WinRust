@@ -4,7 +4,7 @@
 //! Windows' own title bar is left out in WM_NCCALCSIZE. The buttons still are the system's to Windows (HTMAXBUTTON opens the
 //! snap layouts), and the free part of the row is its caption: dragging, double click and the system menu work as ever.
 #![allow(unsafe_op_in_unsafe_fn)]
-use super::*;
+use super::{*, skin::Caps};
 use windows_sys::Win32::UI::{HiDpi::GetSystemMetricsForDpi, Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent}};
 
 const WM_NCMOUSELEAVE: u32 = 0x02A2; // not exported under the enabled features
@@ -21,18 +21,19 @@ thread_local! {
     static DOWN_BTN: Cell<u32> = const { Cell::new(HTNOWHERE) };
 }
 
-fn button_w() -> i32 { sc(if skin::tall() { 38 } else { 46 }) }
+fn button_w() -> i32 { sc(if skin::caps() == Caps::Plates { 38 } else { 46 }) }
+fn lights() -> bool { skin::caps() == Caps::Lights }
 
 /// What the tabs leave free in their row. 0 while there are no buttons (full screen).
 pub(crate) fn reserved() -> i32 {
-    if !ON.get() { 0 } else if skin::mac() { before() + sc(GRAB_W) } else { button_w() * 3 + sc(GRAB_W) }
+    if !ON.get() { 0 } else if lights() { before() + sc(GRAB_W) } else { button_w() * 3 + sc(GRAB_W) }
 }
 
 /// The part of it that is left of the tabs: the macOS buttons, when no pane stands under them.
-pub(crate) fn before() -> i32 { if ON.get() && skin::mac() && skin::left() == 0 { sc(LIGHTS_W) } else { 0 } }
+pub(crate) fn before() -> i32 { if ON.get() && lights() && skin::left() == 0 { sc(LIGHTS_W) } else { 0 } }
 
 fn buttons(cw: i32) -> [(u32, RECT); 3] {
-    if skin::mac() {
+    if lights() {
         return [HTCLOSE, HTMINBUTTON, HTMAXBUTTON].map(|b| {
             let x = sc(17) + sc(LIGHT_STEP) * match b { HTCLOSE => 0, HTMINBUTTON => 1, _ => 2 };
             (b, rc(x, sc(15), x + sc(LIGHT_STEP), sc(15 + LIGHT_STEP)))
@@ -61,8 +62,8 @@ unsafe fn repaint(h: HWND) {
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(h, &mut cr);
     let chrome = ST.with(|c| c.try_borrow().map_or(ptr::null_mut(), |s| s.tab));
-    if !chrome.is_null() { 
-        let r = if skin::mac() { rc(0, 0, sc(LIGHTS_W), sc(ROW_H)) } else { rc(cr.right - button_w() * 3, 0, cr.right, sc(ROW_H)) };
+    if !chrome.is_null() {
+        let r = if lights() { rc(0, 0, sc(LIGHTS_W), sc(ROW_H)) } else { rc(cr.right - button_w() * 3, 0, cr.right, sc(ROW_H)) };
         InvalidateRect(chrome, &r, 0);
     }
 }
@@ -138,21 +139,21 @@ unsafe fn border(h: HWND) -> i32 {
 pub(crate) unsafe fn paint(dc: HDC, chrome: HWND, cw: i32) {
     if !ON.get() { return; }
     let zoomed = IsZoomed(GetParent(chrome)) != 0;
-    if skin::mac() { return paint_lights(dc, cw); }
-    let ground = skin::ground();
+    if lights() { return paint_lights(dc, cw); }
+    let (ground, plates) = (skin::ground(), skin::caps() == Caps::Plates);
     SelectObject(dc, kept_font(10, 400, winrust_common::style::icon_face()) as HFONT);
     for (b, r) in buttons(cw) {
         let (hot, down) = (HOT_BTN.get() == b, DOWN_BTN.get() == b);
         let t = hv(7000 + b as i32, hot);
         let to = if b == HTCLOSE { winrust_common::style::rgb(196, 43, 28) } else { pal().hover };
         let strength = t * if down { 0.75 } else { 1.0 };
-        if skin::tall() {
+        if plates {
             // a plate of its own: round in GNOME, where it is always seen
             let (cx, cy, half) = ((r.left + r.right) / 2, sc(24), sc(if skin::plate().is_none() { 13 } else { 15 }));
             let rest = if skin::plate().is_none() { mix(ground, pal().text, 0.10) } else { ground };
             fill(dc, rc(cx - half, cy - half, cx + half, cy + half), mix(rest, to, strength), if skin::plate().is_none() { half * 2 } else { sc(16) });
         } else if t > 0.01 { fill_rect_solid(dc, &r, mix(ground, to, strength)); }
-        let r = if skin::tall() { rc(r.left, sc(9), r.right, sc(39)) } else { r };
+        let r = if plates { rc(r.left, sc(9), r.right, sc(39)) } else { r };
         let rest = if FRONT.get() { pal().text } else { pal().dim };
         let ink = if b == HTCLOSE { mix(rest, winrust_common::style::rgb(255, 255, 255), t) } else { mix(rest, pal().text, t) };
         let glyph = match b { HTMINBUTTON => "\u{E921}", HTCLOSE => "\u{E8BB}", _ if zoomed => "\u{E923}", _ => "\u{E922}" };
@@ -188,6 +189,25 @@ mod tests {
             assert_eq!(part(1000, x, y, 5), want, "{x},{y}");
         }
         assert_eq!(part(1000, 999, 0, 0), HTCLOSE, "maximized: the corner of the screen closes");
+    }
+
+    #[test]
+    fn chosen_buttons_change_sides_in_any_look() {
+        use winrust_common::explorer_look::{Buttons, LOOKS, Look};
+        set_dpi(96);
+        for look in LOOKS {
+            skin::TRY.set(look);
+            for (own, close, free) in [(Buttons::Mac, 28, 990), (Buttons::Windows, 990, 28)] {
+                skin::TRY_BUTTONS.set(own);
+                assert_eq!((part(1000, close, 24, 5), part(1000, free, 24, 5)), (HTCLOSE, HTCAPTION), "{look:?} {own:?}");
+            }
+        }
+        skin::TRY.set(Look::Windows);
+        ON.set(true);
+        skin::TRY_BUTTONS.set(Buttons::Mac);
+        assert_eq!((before(), reserved()), (92, 124), "the tabs move aside where no pane is under the buttons");
+        ON.set(false);
+        skin::TRY_BUTTONS.set(Buttons::Look);
     }
 
     #[test]

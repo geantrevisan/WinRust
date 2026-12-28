@@ -1,4 +1,4 @@
-# Commits and pushes the working tree to origin/main with safety checks.
+# Commits and pushes the working tree to the fork (geantrevisan/WinRust, branch visual-macos-deepin) with safety checks.
 #   publish.ps1                 commit everything that changed, push (message made from the changed files)
 #   publish.ps1 -Message "..."  same with your own message
 #   publish.ps1 -Auto           used by the Claude Stop hook: silent when there is nothing to do
@@ -9,8 +9,9 @@ Set-Location (Split-Path $PSScriptRoot)
 
 function Fail($m) { git reset -q 2>&1 | Out-Null; Write-Host "publish: NOT pushed - $m" -ForegroundColor Yellow; exit 1 }
 
-if ((git remote get-url origin) -notmatch 'github\.com[/:]HuhDept/WinRust') { Fail 'origin is not HuhDept/WinRust' }
-if ((git branch --show-current) -ne 'main') { Fail 'not on main' }
+$branch = 'visual-macos-deepin'
+if ((git remote get-url fork) -notmatch 'github\.com[/:]geantrevisan/WinRust') { Fail 'the remote "fork" is not geantrevisan/WinRust' }
+if ((git branch --show-current) -ne $branch) { Fail "not on $branch" }
 if (-not (git status --porcelain)) { if (-not $Auto) { Write-Host 'publish: nothing to commit' }; exit 0 }
 
 git add -A 2>&1 | Out-Null
@@ -31,6 +32,6 @@ if (-not $Message) {
 }
 # No Co-Authored-By / assistant attribution: the repo owner asked for that.
 git commit -q -m $Message
-git push -q origin main
+git push -q fork $branch
 if ($LASTEXITCODE) { Fail 'git push failed' }
 Write-Host "publish: pushed - $Message"

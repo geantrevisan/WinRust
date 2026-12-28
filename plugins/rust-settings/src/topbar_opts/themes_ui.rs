@@ -64,7 +64,9 @@ pub(super) fn rows() -> Vec<Row> {
         ch::<133>(t!("Уведомления", "Notifications", pt: "Notificações", es: "Notificaciones", zh: "通知", tw: "通知")),
         head(t!("Файлы (rust-explorer)", "File manager (rust-explorer)", pt: "Explorador de arquivos (rust-explorer)", es: "Explorador de archivos (rust-explorer)", zh: "文件管理器 (rust-explorer)", tw: "檔案管理員 (rust-explorer)")),
         ch_h::<136>(t!("Внешний вид", "Appearance", pt: "Aparência", es: "Apariencia", zh: "外观", tw: "外觀"),
-            t!("Кнопки окна, боковая панель, углы и выделение", "Window buttons, side pane, corners and selection", pt: "Botões da janela, painel lateral, cantos e seleção", es: "Botones de la ventana, panel lateral, esquinas y selección", zh: "窗口按钮、侧栏、圆角和选中项", tw: "視窗按鈕、側邊欄、圓角和選取項目")),
+            t!("Боковая панель, углы, цвета и выделение", "Side pane, corners, colors and selection", pt: "Painel lateral, cantos, cores e seleção", es: "Panel lateral, esquinas, colores y selección", zh: "侧栏、圆角、颜色和选中项", tw: "側邊欄、圓角、色彩和選取項目")),
+        ch_h::<138>(t!("Кнопки окна", "Window buttons", pt: "Botões da janela", es: "Botones de la ventana", zh: "窗口按钮", tw: "視窗按鈕"),
+            t!("Закрыть, свернуть и развернуть: в любом внешнем виде", "Close, minimize and maximize, in any appearance", pt: "Fechar, minimizar e maximizar, em qualquer aparência", es: "Cerrar, minimizar y maximizar, en cualquier apariencia", zh: "关闭、最小化和最大化，适用于任何外观", tw: "關閉、最小化和最大化，適用於任何外觀")),
         ch::<137>(t!("Непрозрачность окна", "Window opacity", pt: "Opacidade da janela", es: "Opacidad de la ventana", zh: "窗口不透明度", tw: "視窗不透明度")),
     ]);
     v
@@ -109,6 +111,7 @@ pub(super) fn choices(id: u8) -> Option<(Vec<String>, Option<usize>)> {
         135 => percents(None, Some(st::bar_opacity())),
         136 => (folders::LOOKS.map(|l| l.title().to_string()).to_vec(), folders::LOOKS.iter().position(|&l| l == folders::look())),
         137 => (folders::OPACITIES.map(|p| format!("{p} %")).to_vec(), folders::OPACITIES.iter().position(|&p| p == folders::opacity())),
+        138 => (folders::BUTTONS.map(|b| b.title().to_string()).to_vec(), folders::BUTTONS.iter().position(|&b| b == folders::buttons())),
         _ => return None,
     })
 }
@@ -129,8 +132,12 @@ pub(super) fn choose(id: u8, i: usize) -> bool {
         },
         132 => if let Some(&p) = SOLID.get(i) { write_opt(PANELS, if p == 100 { 0 } else { plus(p) }, 0) },
         135 => if let Some(&p) = SOLID.get(i) { set_bar(p) },
-        136 | 137 => {
-            let saved = if id == 136 { folders::LOOKS.get(i).map(|&l| folders::set_look(l)) } else { folders::OPACITIES.get(i).map(|&p| folders::set_opacity(p)) };
+        136..=138 => {
+            let saved = match id {
+                136 => folders::LOOKS.get(i).map(|&l| folders::set_look(l)),
+                137 => folders::OPACITIES.get(i).map(|&p| folders::set_opacity(p)),
+                _ => folders::BUTTONS.get(i).map(|&b| folders::set_buttons(b)),
+            };
             if saved.is_some_and(|r| r.is_err()) { crate::look::write_denied_note(); }
             st::broadcast();
         }

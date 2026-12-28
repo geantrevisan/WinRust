@@ -2,22 +2,47 @@
 //! share one build: the left pane runs the whole height of the window and the top strip begins at its right edge.
 use super::*;
 use std::sync::atomic::AtomicU8;
-use winrust_common::{explorer_look::{self, Look}, style::on_accent};
+use winrust_common::{explorer_look::{self, Buttons, Look}, style::on_accent};
 
 static LOOK: AtomicU8 = AtomicU8::new(Look::Windows as u8);
+static BUTTONS: AtomicU8 = AtomicU8::new(Buttons::Look as u8);
 thread_local! {
     static LEFT: Cell<i32> = const { Cell::new(0) }; // px the full-height pane takes from the top strip
     #[cfg(test)]
     pub(crate) static TRY: Cell<Look> = const { Cell::new(Look::Windows) };
+    #[cfg(test)]
+    pub(crate) static TRY_BUTTONS: Cell<Buttons> = const { Cell::new(Buttons::Look) };
 }
 
-pub(crate) fn load() { LOOK.store(explorer_look::look() as u8, Relaxed); }
+pub(crate) fn load() {
+    LOOK.store(explorer_look::look() as u8, Relaxed);
+    BUTTONS.store(explorer_look::buttons() as u8, Relaxed);
+}
 
 #[cfg(test)]
 pub(crate) fn look() -> Look { TRY.get() }
 #[cfg(not(test))]
 pub(crate) fn look() -> Look {
     match LOOK.load(Relaxed) { 1 => Look::Mac, 2 => Look::Deepin, 3 => Look::Gnome, _ => Look::Windows }
+}
+
+#[cfg(test)]
+fn own_buttons() -> Buttons { TRY_BUTTONS.get() }
+#[cfg(not(test))]
+fn own_buttons() -> Buttons {
+    match BUTTONS.load(Relaxed) { 1 => Buttons::Mac, 2 => Buttons::Windows, _ => Buttons::Look }
+}
+
+/// How the window's buttons are drawn: the three macOS lights at the left, plates of their own (Deepin, GNOME) or Windows'.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Caps { Lights, Plates, Flat }
+
+pub(crate) fn caps() -> Caps {
+    match (own_buttons(), look()) {
+        (Buttons::Mac, _) | (Buttons::Look, Look::Mac) => Caps::Lights,
+        (Buttons::Windows, _) | (Buttons::Look, Look::Windows) => Caps::Flat,
+        _ => Caps::Plates,
+    }
 }
 
 /// One of the looks with the full-height pane.
@@ -123,7 +148,7 @@ pub(crate) fn groups(l: &Layout) -> Vec<RECT> {
 
 /// The program's name over the left pane, where the window's buttons do not stand there.
 pub(crate) unsafe fn paint_name(dc: HDC) {
-    if !tall() || mac() || left() == 0 { return; }
+    if !tall() || caps() == Caps::Lights || left() == 0 { return; }
     unsafe {
         let of = SelectObject(dc, kept_font(16, 400, winrust_common::style::icon_face()) as HFONT);
         text(dc, "\u{E8B7}", rc(sc(18), sc(6), sc(42), sc(44)), pal().accent, DT_CENTER);
@@ -180,6 +205,16 @@ mod tests {
         TRY.set(Look::Windows);
         set_pane(0);
         set_dpi(96);
+    }
+
+    #[test]
+    fn the_buttons_follow_the_look_until_they_are_chosen() {
+        let all = |b| { TRY_BUTTONS.set(b); explorer_look::LOOKS.map(|l| { TRY.set(l); caps() }) }; // macOS, Deepin, GNOME, Windows
+        assert_eq!(all(Buttons::Look), [Caps::Lights, Caps::Plates, Caps::Plates, Caps::Flat]);
+        assert_eq!(all(Buttons::Mac), [Caps::Lights; 4]);
+        assert_eq!(all(Buttons::Windows), [Caps::Flat; 4]);
+        TRY.set(Look::Windows);
+        TRY_BUTTONS.set(Buttons::Look);
     }
 
     #[test]

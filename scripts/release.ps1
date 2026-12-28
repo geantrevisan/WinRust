@@ -8,6 +8,8 @@ param([Parameter(Mandatory)][string]$Version, [string]$Notes)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 Set-Location $root
+$repo = 'geantrevisan/WinRust'
+$branch = 'visual-macos-deepin'
 if ($Version -notmatch '^v\d+\.\d+\.\d+$') { throw 'version must look like v0.2.0' }
 # the installer shows its own version (CARGO_PKG_VERSION) and compares it with the latest release
 $toml = Get-Content "$root\Cargo.toml" -Raw
@@ -28,23 +30,27 @@ $lines = @('winrust-manifest 1', "version $Version", "$(& $sha $exe) WinRust.exe
 # only WinRust.exe is attached (the plugins ride inside it); the manifest lists it alone, which the auto-updater accepts
 $manifest = Join-Path $dir 'manifest.txt'
 [IO.File]::WriteAllText($manifest, ($lines -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
-& "$root\target\release\winrust-sign.exe" sign $manifest (Join-Path $dir 'manifest.sig')
-if ($LASTEXITCODE) { throw 'signing failed: is the key in %USERPROFILE%\.winrust\update-signing.key?' }
+# sign-env refuses a key that does not match update-key.pub: installed copies would reject such a release
+$env:WINRUST_RELEASE_KEY = [IO.File]::ReadAllText((Join-Path $env:USERPROFILE '.winrust\update-signing.key'))
+try { & "$root\target\release\winrust-sign.exe" sign-env WINRUST_RELEASE_KEY $manifest (Join-Path $dir 'manifest.sig') "$root\update-key.pub" }
+finally { Remove-Item Env:WINRUST_RELEASE_KEY }
+if ($LASTEXITCODE) { throw 'signing failed: does %USERPROFILE%\.winrust\update-signing.key match update-key.pub?' }
 $assets = @(Get-ChildItem $dir | ForEach-Object FullName)
 & "$PSScriptRoot\publish.ps1" -Message "Release $Version"
-# publish.ps1 fails without stopping this script (main moved while we built): never tag a commit main does not have
-$remote = "$(git ls-remote origin refs/heads/main)".Split("`t")[0]
-if ($remote -ne (git rev-parse HEAD)) { throw "main on GitHub is not this commit: merge origin/main and run the release again" }
+# publish.ps1 fails without stopping this script (the branch moved while we built): never tag a commit it does not have
+$remote = "$(git ls-remote fork "refs/heads/$branch")".Split("`t")[0]
+if ($remote -ne (git rev-parse HEAD)) { throw "$branch on GitHub is not this commit: merge fork/$branch and run the release again" }
 git tag $Version
-git push origin $Version
+git push fork $Version
+if ($LASTEXITCODE) { throw "the tag $Version was not pushed" }
 if ($Notes) {
     # through a file: Windows PowerShell mangles double quotes inside a multi-line argument to a native exe
     $nf = Join-Path $env:TEMP "winrust-notes-$Version.md"
     [IO.File]::WriteAllText($nf, $Notes, (New-Object Text.UTF8Encoding $false))
-    gh release create $Version @assets --repo HuhDept/WinRust --title "WinRust $Version" --notes-file $nf
+    gh release create $Version @assets --repo $repo --title "WinRust $Version" --notes-file $nf
     Remove-Item $nf
 }
-else { gh release create $Version @assets --repo HuhDept/WinRust --title "WinRust $Version" --generate-notes }
+else { gh release create $Version @assets --repo $repo --title "WinRust $Version" --generate-notes }
 if ($LASTEXITCODE) { throw "gh release create failed (the tag $Version is already pushed: rerun only this step)" }
 # Scoop bucket (bucket/winrust.json): point it at the release that now exists
 $bucket = "$root\bucket\winrust.json"
