@@ -181,7 +181,6 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
     let hot = |n: Nav| if a.nav_hover == Some(n) { 1.0 } else { 0.0 };
     let (lg, mini) = header(a.dpi, mini::button_visible());
     let (sp, us, foot) = (search_pill(a.dpi), user_pill(ch, a.dpi), ch - p(FOOT));
-    let tint = |c: u32| if t.themed { mix(t.fg, t.accent, 0.22) } else if t.square { t.accent } else if t.light { c } else { mix(c, rgb(255, 255, 255), 0.3) };
     let row = |i: usize| RECT { left: p(16), top: p(NAV_TOP + tops[i]) - scroll, right: p(SIDE - 16), bottom: p(NAV_TOP + tops[i + 1] - 3) - scroll };
     let shown = |r: &RECT| r.bottom > p(NAV_TOP) && r.top < foot;
     let current = |e: &find::Hit| !a.home && e.page == a.page && e.name.is_empty();
@@ -264,9 +263,10 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
                 Entry::Item(e) => {
                     let (glyph, color) = ICONS[e.page];
                     let on = current(e);
-                    ink.icon(16.0, glyph, RECT { left: r.left + p(8), right: r.left + p(28), ..r }, tint(color), DT_CENTER);
+                    let at = tile_at(RECT { left: r.left + p(7), ..r }, TILE_NAV, a.dpi);
+                    glass::with_canvas(mem, |g| tile(g, ink, at, glyph, color, t, a.dpi));
                     let room = badges.iter().find(|b| b.0 == i).map_or(0, |b| b.2 + p(6));
-                    ink.body(13.5, &line_text(e, &list, &a.pages), RECT { left: r.left + p(36), right: r.right - p(8) - room, ..r }, if on || t.square { t.fg } else { mix(t.dim, t.fg, 0.8) }, DT_LEFT);
+                    ink.body(13.5, &line_text(e, &list, &a.pages), RECT { left: r.left + p(38), right: r.right - p(8) - room, ..r }, if on || t.square { t.fg } else { mix(t.dim, t.fg, 0.8) }, DT_LEFT);
                 }
             }
         }
@@ -284,7 +284,27 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
         }
         ink.clip = whole;
         RestoreDC(mem, saved);
+        // more pages above or below: a thin thumb at the edge says so
+        let (room, most) = (foot - p(NAV_TOP), p(max_scroll(&list, ch * 96 / a.dpi.max(1))));
+        if most > 0 && room > 0 {
+            let len = (room * room / (room + most)).max(p(28));
+            let top = p(NAV_TOP) + (room - len) * scroll.min(most) / most;
+            glass::with_canvas(mem, |g| glass::fill_rounded_on(g, RECT { left: p(SIDE - 8), top, right: p(SIDE - 5), bottom: top + len }, t.fg, 0.28, rd(3)));
+        }
     }
+}
+
+/// Brings the open page's line into view (a page can be opened from outside: a search, the bar, an argument).
+pub(super) unsafe fn reveal(hwnd: HWND) {
+    let mut rc = RECT::default();
+    unsafe { GetClientRect(hwnd, &mut rc) };
+    APP.with_borrow_mut(|a| {
+        let list = entries(&a.pages, &a.nav_query);
+        let line = list.iter().position(|e| matches!(e, Entry::Item(h) if h.page == a.page && h.name.is_empty()));
+        if let Some(i) = line.filter(|_| !a.home && rc.bottom > 0) {
+            a.nav_scroll = scroll_to(&list, i, a.nav_scroll, rc.bottom * 96 / a.dpi.max(1));
+        }
+    });
 }
 
 /// The green of "all is well" as text: darker on a light background.

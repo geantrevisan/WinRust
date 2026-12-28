@@ -246,6 +246,11 @@ unsafe fn paint_header(mem: HDC, a: &App, t: &Theme, cw: i32, app_search: bool, 
             glass::with_canvas(mem, |g| glass::field(g, b, t, rd(36), lit));
             ink.icon(13.0, "\u{E72B}", b, t.fg, DT_CENTER);
             l = b.right + p(12);
+        } else if !t.square {
+            let (glyph, color) = if a.home { ("\u{E80F}", rgb(10, 132, 255)) } else { ICONS[a.page] };
+            let r = tile_at(RECT { left: l, top: p(18), right: l, bottom: p(80) }, TILE_HEAD, a.dpi);
+            glass::with_canvas(mem, |g| tile(g, ink, r, glyph, color, t, a.dpi));
+            l = r.right + p(14);
         }
         if !a.home && a.page == APPS_PAGE && app_search {
             let (box_r, ed) = search_rect(cw, a.dpi);

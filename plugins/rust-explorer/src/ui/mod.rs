@@ -22,6 +22,9 @@ mod range_sel;
 mod empty_click;
 mod list_proc;
 mod tab_bar;
+pub(crate) mod caption; // the tabs stand in the title row: its buttons, and what Windows drags the window by
+pub(crate) mod usable; // which toolbar buttons can do something now
+pub(crate) mod skin; // what the macOS, Deepin, GNOME and Windows looks differ in
 mod layout;
 mod paint;
 mod status;
@@ -85,12 +88,12 @@ pub use winrust_common::style::{pal, ui_face};
 // a background the user picked is used as is: darkened, a white one turned grey (#355)
 pub(crate) fn own_bg() -> bool { winrust_common::style::custom_colors().is_some_and(|c| c[0] != u32::MAX) }
 pub fn listbg() -> u32 { if own_bg() { pal().bg } else if winrust_common::style::style().light() { winrust_common::style::card() } else { mix(pal().bg, 0, 0.22) } }
-pub fn pill() -> u32 { if own_bg() { mix(pal().bg, pal().text, 0.06) } else if winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
+pub fn pill() -> u32 { if skin::tall() { mix(listbg(), pal().text, 0.07) } else if own_bg() { mix(pal().bg, pal().text, 0.06) } else if winrust_common::style::style().light() { mix(pal().bg, pal().text, 0.06) } else { mix(pal().bg, 0, 0.35) } }
 pub fn off() -> u32 { mix(pal().dim, pal().bg, 0.45) }
 
 pub const CHROME_H: i32 = 88;
 pub const STATUS_H: i32 = 26;
-pub(crate) const LIST_MARGIN: i32 = 32; // before Name and at the right edge of grouped icon views
+pub(crate) const LIST_MARGIN: i32 = 20; // before Name and at the right edge of grouped icon views
 
 pub(crate) const WM_MOUSELEAVE: u32 = 0x02A3; // not exported under the enabled features
 

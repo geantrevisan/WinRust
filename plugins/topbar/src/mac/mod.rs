@@ -151,10 +151,10 @@ thread_local! {
 /// (x, then y from the cell's top) and its size. Measured again only when the fonts, battery or devices change.
 pub(crate) unsafe fn status() -> (Status, [i32; 4]) {
     let [_, f_small, f_glyph, _] = bar_fonts();
-    let pct = BAT.get().0;
+    let pct = if battery_shown() { BAT.get().0 } else { -1 };
     let devs = crate::devbat::list();
     let u = side().1 * crate::SCALE.get();
-    let shown = [Opt::NoLang, Opt::NoNet, Opt::NoSound, Opt::NoBatteryPct].map(|o| crate::opt(o) == 0);
+    let shown = [crate::opt(Opt::NoLang) == 0, net_shown(), sound_shown(), crate::opt(Opt::NoBatteryPct) == 0];
     let key = crate::FONTS.get()[0].1 ^ key_of((pct, u.to_bits(), &devs, shown)) | 1;
     let (k, st, ink) = STATUS.get();
     if k == key {
@@ -229,7 +229,7 @@ fn small() -> i32 {
 pub(crate) fn search() -> (i32, i32, bool) {
     let x = pad() + start_w();
     match i18n::style::glass_cfg().search {
-        _ if second::hides().search => (x, 0, false),
+        _ if second::hides().search || menubar::instead(menubar::Part::Search) => (x, 0, false),
         1 => (x + sc(8), sc(190), true),
         2 => (x, small(), false),
         _ => (x, 0, false),

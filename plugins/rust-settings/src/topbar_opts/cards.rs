@@ -7,10 +7,14 @@ use std::cell::{Cell, RefCell};
 pub(crate) enum TopbarView {
     Home,
     Taskbar,
+    Themes,
+    Strip,
     Island,
     Position,
     Buttons,
+    Corner,
     Windows,
+    Notices,
     Shots,
     Clock,
     More,
@@ -18,12 +22,16 @@ pub(crate) enum TopbarView {
     BarMenu,
 }
 
-const VIEWS: [TopbarView; 9] = [
+const VIEWS: [TopbarView; 13] = [
     TopbarView::Taskbar,
+    TopbarView::Themes,
+    TopbarView::Strip,
     TopbarView::Island,
     TopbarView::Position,
     TopbarView::Buttons,
+    TopbarView::Corner,
     TopbarView::Windows,
+    TopbarView::Notices,
     TopbarView::Shots,
     TopbarView::Clock,
     TopbarView::More,
@@ -71,10 +79,22 @@ fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
             t!("Значки, отступы, индикатор, шрифт и плавающий док.", "Icon sizes, spacing, running mark, text and floating dock.", ar: "أحجام الأيقونات، والتباعد، وعلامة التشغيل، والنص، والإرساء العائم.", zh: "图标大小、间距、运行标记、文字与悬浮停靠栏。", tw: "圖示大小、間距、執行標記、文字與浮動 Dock。", es: "Iconos, espaciado, marca activa, texto y dock flotante.", ja: "アイコン・間隔・実行マーク・文字・フローティングドック。", pt: "Ícones, espaçamento, marca, texto e dock flutuante.", uk: "Значки, відступи, індикатор, шрифт і плавучий док.", fr: "Taille des icônes, espacement, repère des applications ouvertes, texte et dock flottant.", de: "Symbolgrößen, Abstände, Markierung geöffneter Apps, Text und schwebendes Dock.", tr: "Simge boyutları, aralık, açık uygulama işareti, metin ve yüzen dock.", pl: "Rozmiary ikon, odstępy, znacznik działania, tekst i pływający dok.").into()),
         TopbarView::Buttons => ("\u{E8A9}", rgb(255, 159, 10),
             t!("Кнопки и виджеты", "Buttons & widgets", ar: "الأزرار وعناصر واجهة المستخدم", ja: "ボタンとウィジェット", pt: "Botões e widgets", zh: "按钮与小组件", es: "Botones y widgets", tw: "按鈕與小工具", uk: "Кнопки та віджети", fr: "Boutons et widgets", de: "Schaltflächen und Widgets", tr: "Düğmeler ve pencere öğeleri", pl: "Przyciski i widżety").into(),
-            t!("Поиск, макет Пуска, питание, трей и CPU/RAM.", "Search, Start layout, power buttons, tray and CPU/RAM.", ar: "البحث، وتخطيط ابدأ، وأزرار الطاقة، وعلبة النظام، وCPU/RAM.", zh: "搜索、开始菜单布局、电源、托盘与 CPU/RAM。", tw: "搜尋、開始功能表配置、電源、系統匣與 CPU/RAM。", es: "Buscar, diseño de Inicio, energía, bandeja y CPU/RAM.", ja: "検索・スタート配置・電源・トレイ・CPU/RAM。", pt: "Busca, layout do Iniciar, energia, bandeja e CPU/RAM.", uk: "Пошук, макет Пуску, живлення, трей і CPU/RAM.", fr: "Recherche, disposition de Démarrer, boutons d’alimentation, zone de notification et CPU/RAM.", de: "Suche, Startlayout, Ein/Aus-Schaltflächen, Infobereich und CPU/RAM.", tr: "Arama, Başlat düzeni, güç düğmeleri, sistem tepsisi ve CPU/RAM.", pl: "Wyszukiwanie, układ Start, przyciski zasilania, zasobnik i CPU/RAM.").into()),
-        TopbarView::Windows => ("\u{E7F4}", rgb(88, 86, 214),
-            t!("Окна и уведомления", "Windows & alerts", ar: "النوافذ والتنبيهات", ja: "ウィンドウと通知", pt: "Janelas e alertas", zh: "窗口与通知", es: "Ventanas y avisos", tw: "視窗與通知", uk: "Вікна та сповіщення", fr: "Fenêtres et alertes", de: "Fenster und Hinweise", tr: "Pencereler ve uyarılar", pl: "Okna i alerty").into(),
-            t!("Мониторы, превью, колесо мыши, Alt+Tab и уведомления.", "Monitors, previews, wheel, Alt+Tab and notifications.", ar: "الشاشات، والمعاينات، والعجلة، وAlt+Tab، والإعلامات.", zh: "多显示器、预览、滚轮、Alt+Tab 与通知。", tw: "多顯示器、預覽、滾輪、Alt+Tab 與通知。", es: "Monitores, vistas previas, rueda, Alt+Tab y avisos.", ja: "モニター・プレビュー・ホイール・Alt+Tab・通知。", pt: "Monitores, prévias, roda, Alt+Tab e notificações.", uk: "Монітори, прев’ю, коліщатко, Alt+Tab і сповіщення.", fr: "Écrans, aperçus, molette, Alt+Tab et notifications.", de: "Monitore, Vorschauen, Mausrad, Alt+Tab und Benachrichtigungen.", tr: "Ekranlar, önizlemeler, tekerlek, Alt+Tab ve bildirimler.", pl: "Monitory, podglądy, kółko, Alt+Tab i powiadomienia.").into()),
+            t!("Поиск, представление задач, корзина и меню «Пуск».", "Search, Task View, Recycle Bin and the Start menu.", pt: "Pesquisa, Visão de Tarefas, Lixeira e menu Iniciar.", es: "Buscar, Vista de tareas, Papelera y menú Inicio.", zh: "搜索、任务视图、回收站和开始菜单。", tw: "搜尋、工作檢視、資源回收筒和開始功能表。").into()),
+        TopbarView::Corner => ("\u{E9F5}", rgb(255, 99, 72),
+            t!("Угол у часов", "Corner by the clock", pt: "Canto do relógio", es: "Esquina del reloj", zh: "时钟旁的角落", tw: "時鐘旁的角落").into(),
+            t!("Порядок и показ: сеть, звук, питание, виджеты и часы.", "Order and visibility: network, sound, power, widgets, clock.", pt: "Ordem e o que aparece: rede, som, energia, widgets e relógio.", es: "Orden y qué se ve: red, sonido, energía, widgets y reloj.", zh: "网络、声音、电源、小组件和时钟的顺序与显示。", tw: "網路、音效、電源、小工具和時鐘的順序與顯示。").into()),
+        TopbarView::Windows => ("\u{E737}", rgb(88, 86, 214),
+            t!("Окна", "Windows", pt: "Janelas", es: "Ventanas", zh: "窗口", tw: "視窗").into(),
+            t!("Мониторы, превью, колесо мыши и Alt+Tab.", "Monitors, previews, mouse wheel and Alt+Tab.", pt: "Monitores, prévias, roda do mouse e Alt+Tab.", es: "Monitores, vistas previas, rueda del ratón y Alt+Tab.", zh: "显示器、预览、鼠标滚轮和 Alt+Tab。", tw: "顯示器、預覽、滑鼠滾輪與 Alt+Tab。").into()),
+        TopbarView::Themes => ("\u{E790}", rgb(191, 90, 242),
+            t!("Темы и прозрачность", "Themes & transparency", pt: "Temas e transparência", es: "Temas y transparencia", zh: "主题与透明度", tw: "佈景主題與透明度").into(),
+            t!("macOS, Windows, Deepin, Linux или своя; прозрачность всего.", "macOS, Windows, Deepin, Linux or your own; how see-through it all is.", pt: "macOS, Windows, Deepin, Linux ou o seu; transparência de tudo.", es: "macOS, Windows, Deepin, Linux o el tuyo; transparencia de todo.", zh: "macOS、Windows、Deepin、Linux 或自定义；整体透明度。", tw: "macOS、Windows、Deepin、Linux 或自訂；整體透明度。").into()),
+        TopbarView::Strip => ("\u{E90E}", rgb(10, 132, 255),
+            t!("Строка меню вверху", "Menu bar on top", pt: "Barra do topo", es: "Barra superior", zh: "顶部菜单栏", tw: "頂端選單列").into(),
+            t!("Как на Mac: меню, процессор, память, сеть и часы.", "Like on a Mac: menus, CPU, memory, network and clock.", pt: "Como no Mac: menus, CPU, memória, rede e relógio.", es: "Como en Mac: menús, CPU, memoria, red y reloj.", zh: "类似 Mac：菜单、CPU、内存、网络和时钟。", tw: "類似 Mac：選單、CPU、記憶體、網路和時鐘。").into()),
+        TopbarView::Notices => ("\u{EA8F}", rgb(255, 69, 58),
+            t!("Уведомления", "Notifications", pt: "Notificações", es: "Notificaciones", zh: "通知", tw: "通知").into(),
+            t!("Ответ с карточки, кнопки, фото, время и сторона.", "Reply on the card, buttons, photo, time and side.", pt: "Responder no cartão, botões, foto, tempo e lado.", es: "Responder en la tarjeta, botones, foto, tiempo y lado.", zh: "在卡片上回复、按钮、照片、时间和位置。", tw: "在卡片上回覆、按鈕、相片、時間和位置。").into()),
         TopbarView::Shots => ("\u{E722}", rgb(255, 55, 95),
             t!("Снимки экрана", "Screenshots", ar: "لقطات الشاشة", ja: "スクリーンショット", pt: "Capturas de tela", zh: "截图与录屏", es: "Capturas", tw: "螢幕擷取", uk: "Знімки екрана", fr: "Captures d’écran", de: "Bildschirmfotos", tr: "Ekran görüntüleri", pl: "Zrzuty ekranu").into(),
             t!("PrtSc, лупа, формат и запись звука.", "PrtSc hotkey, magnifier, format and sound recording.", ar: "مفتاح اختصار PrtSc، والمكبّر، والتنسيق، وتسجيل الصوت.", zh: "PrtSc 快捷键、放大镜、格式与录音。", tw: "PrtSc 快速鍵、放大鏡、格式與錄音。", es: "PrtSc, lupa, formato y grabación de audio.", ja: "PrtSc・拡大鏡・形式・録音。", pt: "PrtSc, lupa, formato e gravação de áudio.", uk: "PrtSc, лупа, формат і запис звуку.", fr: "Touche Impr. écran, loupe, format et enregistrement du son.", de: "Druck-Taste, Lupe, Format und Tonaufnahme.", tr: "PrtSc tuşu, büyüteç, biçim ve ses kaydı.", pl: "Klawisz PrtSc, lupa, format i nagrywanie dźwięku.").into()),
@@ -83,7 +103,7 @@ fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
             t!("Время 12/24 ч, дата, секунды, день и номер недели.", "12/24 h time, date format, seconds, weekday and week.", ar: "وقت 12/24 ساعة، وتنسيق التاريخ، والثواني، ويوم الأسبوع، والأسبوع.", zh: "12/24 小时制、日期格式、秒数、星期与周数。", tw: "12/24 小時制、日期格式、秒數、星期與週數。", es: "Hora 12/24 h, fecha, segundos, día y semana.", ja: "12/24時間・日付・秒・曜日・週番号。", pt: "Hora 12/24 h, data, segundos, dia e semana.", uk: "Час 12/24 год, дата, секунди, день і номер тижня.", fr: "Heure sur 12 ou 24 h, format de date, secondes, jour et semaine.", de: "12/24-Stunden-Zeit, Datumsformat, Sekunden, Wochentag und Woche.", tr: "12/24 saat, tarih biçimi, saniye, gün ve hafta.", pl: "Czas 12/24 h, format daty, sekundy, dzień i numer tygodnia.").into()),
         TopbarView::Enhancements => ("\u{E9E9}", rgb(30, 165, 133),
             enhancements::title().into(),
-            t!("F1, миниатюры, папки, расширения и вставка файлов.", "F1, previews, folders, extensions and pasting files.", es: "F1, vistas previas, carpetas, extensiones y pegado de archivos.", ar: "F1، والمعاينات، والمجلدات، والملحقات، ولصق الملفات.", tw: "F1、縮圖、資料夾、副檔名和貼上檔案。", fr: "F1, aperçus, dossiers, extensions et collage de fichiers.", de: "F1, Vorschauen, Ordner, Erweiterungen und Einfügen von Dateien.", tr: "F1, önizlemeler, klasörler, uzantılar ve dosya yapıştırma.", pl: "F1, podglądy, foldery, rozszerzenia i wklejanie plików.").into()),
+            t!("F1, миниатюры, папки, расширения и вставка файлов.", "F1, previews, folders, extensions and pasting files.", pt: "F1, prévias, pastas, extensões e colar arquivos.", es: "F1, vistas previas, carpetas, extensiones y pegado de archivos.", ar: "F1، والمعاينات، والمجلدات، والملحقات، ولصق الملفات.", tw: "F1、縮圖、資料夾、副檔名和貼上檔案。", fr: "F1, aperçus, dossiers, extensions et collage de fichiers.", de: "F1, Vorschauen, Ordner, Erweiterungen und Einfügen von Dateien.", tr: "F1, önizlemeler, klasörler, uzantılar ve dosya yapıştırma.", pl: "F1, podglądy, foldery, rozszerzenia i wklejanie plików.").into()),
         _ => ("\u{E771}", rgb(48, 176, 199),
             t!("Тема и редакторы", "Theme & editors", ar: "السمة والمحررات", ja: "テーマと編集", pt: "Tema e editores", zh: "主题与编辑器", es: "Tema y editores", tw: "佈景主題與編輯器", uk: "Тема й редактори", fr: "Thème et éditeurs", de: "Design und Editoren", tr: "Tema ve düzenleyiciler", pl: "Motyw i edytory").into(),
             t!("Цвета, затемнение, виды, меню, клавиши и сброс.", "Colors, dimming, looks, bar menu, hotkeys and reset.", ar: "الألوان، والتعتيم، والمظاهر، وقائمة الشريط، ومفاتيح الاختصار، وإعادة التعيين.", zh: "颜色、变暗、外观、菜单、快捷键与重置。", tw: "色彩、變暗、外觀、選單、快速鍵與重設。", es: "Colores, atenuación, aspectos, menú, atajos y reinicio.", ja: "色・減光・外観・メニュー・キー・リセット。", pt: "Cores, escurecimento, visuais, menu, atalhos e reset.", uk: "Кольори, затемнення, вигляди, меню, клавіші й скидання.", fr: "Couleurs, assombrissement, apparences, menu de la barre, raccourcis et réinitialisation.", de: "Farben, Abdunkeln, Designs, Leistenmenü, Tastenkürzel und Zurücksetzen.", tr: "Renkler, karartma, görünümler, çubuk menüsü, kısayollar ve sıfırlama.", pl: "Kolory, przyciemnianie, style, menu paska, skróty i resetowanie.").into()),
@@ -134,6 +154,8 @@ pub(crate) fn card_rect(idx: usize, cw: i32, dpi: i32, scroll: i32) -> RECT {
     let card_w = (area_w - gap * (cols as i32 - 1)) / cols as i32;
     let card_h = p(CARD_H);
     let (c, row) = ((idx % cols) as i32, (idx / cols) as i32);
+    // the last card alone in its line takes the whole line
+    let card_w = if cols > 1 && c == 0 && idx + 1 == VIEWS.len() { area_w } else { card_w };
     let left = start_x + c * (card_w + gap);
     let top = p(CARD_TOP) - scroll + row * (card_h + gap);
     RECT { left, top, right: left + card_w, bottom: top + card_h }

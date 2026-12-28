@@ -75,17 +75,8 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             }
             let x = (lp & 0xffff) as i16 as i32;
             let y = (lp >> 16) as i16 as i32;
-            let dragging = BUTTON_DRAG.with_borrow(|d| d.as_ref().is_some_and(|d| d.moved));
-            let h = if dragging { NONE } else { hit(hwnd, x, y) };
-            let moving = BUTTON_DRAG.with_borrow_mut(|d| d.as_mut()?.track(x, y, || button_key(h)));
-            if let Some(from) = moving {
-                if !arrange::locked() {
-                    if let Some(to) = drag_target(hwnd, x, y) { reorder_buttons(from, to); }
-                }
-                hide_tip(hwnd);
-                InvalidateRect(hwnd, null(), 0);
-                return;
-            }
+            if drag_moving(hwnd, x, y) { return; }
+            let h = hit(hwnd, x, y);
             let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
             TrackMouseEvent(&mut tme);
             if HOT.replace(h) != h {
@@ -158,13 +149,13 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
             tray::hover::leave(hwnd);
             let x = (lp & 0xffff) as i16 as i32;
             let y = (lp >> 16) as i16 as i32;
+            if msg == WM_RBUTTONDOWN && BUTTON_DRAG.with_borrow(|d| d.is_some()) { return cancel_drag(hwnd); }
             let h = hit(hwnd, x, y);
             if msg == WM_LBUTTONDOWN {
-                if let Some(button) = button_key(h) {
-                    if fly::any_open() { fly::close(); }
-                    let grab = if vert() { 0 } else { (x - bar_layout(hwnd).btn_pos(h)).clamp(0, bar_layout(hwnd).bw) };
-                    BUTTON_DRAG.set(Some(ButtonDrag { button, new_instance: shift_click(msg, wp), start_x: x, start_y: y, moved: false, grab, cur_x: x }));
-                    SetCapture(hwnd);
+                if let Some(button) = key_at(h) {
+                    // Start and Search close their own panel by the click, when the button is let go
+                    if fly::any_open() && !matches!(button, DragButton::System(_) | DragButton::Corner(_)) { fly::close(); }
+                    begin_drag(hwnd, h, button, shift_click(msg, wp), x, y);
                     hide_tip(hwnd);
                     thumbs::hide_preview();
                     press(h);
@@ -210,23 +201,9 @@ pub(super) unsafe fn on_input(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) {
                     InvalidateRect(hwnd, null(), 0);
                 }
             }
-            let drag = BUTTON_DRAG.take();
-            if let Some(drag) = drag {
-                ReleaseCapture();
-                let target = hit(hwnd, (lp & 0xffff) as i16 as i32, (lp >> 16) as i16 as i32);
-                if drag.moved {
-                    clear_toggle();
-                    if !arrange::locked() { // "Lock the taskbar" stops the buttons from being dragged into a new order
-                        if let Some(to) = drag_target(hwnd, (lp & 0xffff) as i16 as i32, (lp >> 16) as i16 as i32) { reorder_buttons(drag.button, to); }
-                        save_button_order();
-                    }
-                } else if button_key(target).as_ref() == Some(&drag.button) {
-                    if drag.new_instance { clear_toggle(); launch_instance(drag.button); } else { click(target, true, false); }
-                }
-                InvalidateRect(hwnd, null(), 0);
-            }
+            drop_at(hwnd, (lp & 0xffff) as i16 as i32, (lp >> 16) as i16 as i32);
         }
-        WM_CAPTURECHANGED => { TRAY_DRAG.take(); if BUTTON_DRAG.take().is_some_and(|d| d.moved) { save_button_order(); } }
+        WM_CAPTURECHANGED => { TRAY_DRAG.take(); drag_lost(hwnd); }
         _ => {}
     }
 }

@@ -108,6 +108,7 @@ pub(crate) unsafe fn goto(hwnd: HWND, i: usize) {
             }
             _ => {}
         }
+        sidebar::reveal(hwnd);
         refresh_page(hwnd);
     }
 }

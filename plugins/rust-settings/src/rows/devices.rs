@@ -296,7 +296,8 @@ pub(crate) fn power_rows() -> Vec<Row> {
                     Some(d) => format!("{drive} · {d}"),
                     None => drive,
                 };
-                Row::Info(label, tf!("{} свободно из {}", "{} free of {}", ar: "{} حرة من {}", ja: "{} 空き / {}", pt: "{} livres de {}", zh: "{} 可用，共 {}", es: "{} libres de {}", de: "{} frei von {}", fr: "{} libres sur {}", tr: "{} boş / {} toplam", tw: "可用 {}，共 {}", uk: "{} вільно з {}", pl: "{} wolne z {}", power::size(free), power::size(total)))
+                let used = total.saturating_sub(free) as f32 / total.max(1) as f32;
+                Row::Meter(label, tf!("{} свободно из {}", "{} free of {}", ar: "{} حرة من {}", ja: "{} 空き / {}", pt: "{} livres de {}", zh: "{} 可用，共 {}", es: "{} libres de {}", de: "{} frei von {}", fr: "{} libres sur {}", tr: "{} boş / {} toplam", tw: "可用 {}，共 {}", uk: "{} вільно з {}", pl: "{} wolne z {}", power::size(free), power::size(total)), used)
             })
             .collect(),
         vec![

@@ -121,12 +121,11 @@ pub fn build_rows(d: &Data, c: &BuildCtx) -> Vec<Row> {
             .map(|s| {
                 let exe = exe_from_command(&s.command);
                 let company = exe.as_deref().and_then(|e| d.res.company(e)).unwrap_or_default();
-                // без администратора журнал загрузки не читается: «нет данных», а не «не замедляет»
+                // без администратора журнал загрузки не читается: «нет данных», а не «не замедляет»; почему — в подсказке ячейки
                 let impact = if d.is_admin { crate::startup::boot_impact(s, crate::startup::boot_log()) } else { None };
                 let impact_txt = match impact {
                     Some(ms) => tf!("+{} с", "+{} s", ar: "+{} ث", ja: "+{} 秒", pt: "+{} s", zh: "+{} 秒", es: "+{} s", tr: "+{} sn", tw: "+{} 秒", uk: "+{} с", de: "+{} s", pl: "+{} s", dec(ms as f64 / 1000.0, 1)),
-                    None if d.is_admin => "—".into(),
-                    None => t!("нужен администратор", "administrator needed", ar: "يلزم المسؤول", ja: "管理者権限が必要です", pt: "requer administrador", zh: "需要管理员权限", es: "se necesita administrador", de: "Administrator erforderlich", fr: "droits d’administrateur requis", tr: "yönetici izni gerekiyor", tw: "需要系統管理員權限", uk: "потрібен адміністратор", pl: "wymagany administrator").into(),
+                    None => "—".into(),
                 };
                 Row {
                     key: s.key(),

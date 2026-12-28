@@ -235,7 +235,7 @@ pub(super) unsafe fn paint(hw: HWND) {
     });
 
     winrust_common::dwrite::finish_text_frame();
-    BitBlt(wdc, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+    crate::paint::see::blit(hw as _, wdc as _, dc as _, w, h);
     for f in [f_title, f_body, f_small, f_btn, f_glyph, f_glyph_lg] {
         DeleteObject(f as _);
     }

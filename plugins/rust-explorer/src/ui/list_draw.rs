@@ -113,6 +113,7 @@ pub(crate) const USAGE_W: i32 = 110;
 /// The colour of a row or tile card: the selection (stronger while the list has the focus), a soft one under the pointer.
 pub(crate) fn card_bg(sel: bool, hot: bool, focus: bool) -> u32 {
     match (sel, focus) {
+        (true, _) if skin::tall() => mix(listbg(), pal().accent, if focus { 0.30 } else { 0.14 }), // tiles keep their text dark or light
         (true, true) => mix(listbg(), pal().accent, if hot { 0.26 } else { 0.20 }),
         (true, false) => mix(listbg(), pal().text, 0.10),
         _ if hot => mix(listbg(), pal().text, 0.055),
@@ -169,14 +170,6 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             if !hdr.is_null() { GetClientRect(hdr, &mut hr); top = hr.bottom; }
             let n = SendMessageW(list, LVM_GETITEMCOUNT, 0, 0);
             clear_below_rows(list, dc, cr, n);
-            // The Explorer list theme draws column lines in the body, but the rows painted above cover them. Draw the
-            // dividers over the whole body so they pass over the rows too, aligned with the header separators.
-            let cw = get_metrics().1;
-            let mut x = 0;
-            for w in cw {
-                x += w;
-                if x > 1 && x < cr.right { fill(dc, rc(x - 1, top, x, cr.bottom), pal().line, 0); }
-            }
             if n == 0 {
                 // an empty folder says so instead of showing a blank list
                 let (f_big, f_txt) = (kept_font(40, 400, winrust_common::style::icon_face()) as HFONT, kept_font(14, 400, ui_face()) as HFONT);
@@ -230,7 +223,7 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             let base = listbg();
             let row_bg = zebra::stripe_bg(base, winrust_common::style::style().light(), zebra::on(), i, hdr);
             let row_r = rc(0, r.top, cr.right, r.bottom);
-            fill_rect_solid(dc, &row_r, row_bg);
+            fill_rect_solid(dc, &row_r, if skin::tall() { base } else { row_bg });
             if hdr {
                 // a group heading: a chevron (folded / unfolded) and its name in the accent colour, never highlighted
                 let folded = ST.with_borrow(|st| st.collapsed.contains(&name[1..]));
@@ -242,14 +235,16 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             let focus = GetFocus() == list;
             let spacing = compact::cur();
             let pill = rc(sc(CARD_X), r.top + sc(spacing.card_top), right - sc(CARD_X), r.bottom - sc(spacing.card_bottom));
-            let bg = card_bg(sel, hot, focus);
+            let (bg, ink) = if sel && skin::tall() { skin::picked(focus) } else { (card_bg(sel, hot, focus), None) };
+            let corner = skin::row_corner();
+            if skin::tall() && row_bg != base { fill(dc, pill, row_bg, corner); } // a stripe has the shape of the selection
             let card = if bg != base { bg } else { row_bg };
             if clip == clipcue::COPY {
                 // a copied file waiting to be pasted: a thin accent outline round the row
-                fill(dc, pill, mix(base, pal().accent, 0.55), sc(10));
-                fill(dc, rc(pill.left + 1, pill.top + 1, pill.right - 1, pill.bottom - 1), card, sc(10) - 2);
-            } else if bg != base { fill(dc, pill, bg, sc(10)); }
-            if sel { fill(dc, rc(pill.left, pill.top + sc(8), pill.left + sc(3), pill.bottom - sc(8)), if focus { pal().accent } else { pal().dim }, sc(3)); }
+                fill(dc, pill, mix(base, pal().accent, 0.55), corner);
+                fill(dc, rc(pill.left + 1, pill.top + 1, pill.right - 1, pill.bottom - 1), card, corner - 2);
+            } else if bg != base { fill(dc, pill, bg, corner); }
+            if sel && !skin::tall() { fill(dc, rc(pill.left, pill.top + sc(8), pill.left + sc(3), pill.bottom - sc(8)), if focus { pal().accent } else { pal().dim }, sc(3)); }
             if checks::on() && !drives && (sel || hot) { checks::draw(dc, checks::row_box(r.left, pill), sel); }
             // columns from the header widths cached in CDDS_PREPAINT (left of the row = minus the horizontal scroll)
             let (_, cw, himl, iw, ih) = get_metrics();
@@ -269,10 +264,10 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
                 fill(dc, rc(frame.left + 1, frame.top + 1, frame.right - 1, frame.bottom - 1), self::pill(), sc(4));
                 fill(dc, rc(frame.left + 1, frame.bottom - sc(2), frame.right - 1, frame.bottom), pal().accent, sc(2));
             } else if seen(rc(x[0], r.top, x[1], r.bottom)) {
-                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, x[1] - sc(8), pill.bottom), pal().text, DT_LEFT);
+                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, x[1] - sc(8), pill.bottom), ink.unwrap_or(pal().text), DT_LEFT);
             }
             SelectObject(dc, f_det as HFONT);
-            let dim = if sel { mix(pal().dim, pal().text, 0.45) } else { pal().dim };
+            let dim = if let Some(ink) = ink { mix(ink, bg, 0.15) } else if sel { mix(pal().dim, pal().text, 0.45) } else { pal().dim };
             let details = if drives { drive_text(&name, 1) } else { friendly_date(time) };
             text(dc, &details, rc(x[1] + sc(CELL_LEFT), pill.top, x[2] - sc(CELL_RIGHT), pill.bottom), dim, DT_LEFT);
             if let Some(cap) = if drives { drive_info(&name).and_then(|d| d.2) } else { None } {

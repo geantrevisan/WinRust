@@ -101,6 +101,7 @@ pub(super) unsafe extern "system" fn win_event(_: windows_sys::Win32::UI::Access
         return; // only whole windows (not carets, cursors, parts of controls)
     }
     center_open_with_once(ev, w);
+    native_toast::on_event(ev, w);
     if ev == 0x8001 || (ev == 0x8003 && IsWindowVisible(w) == 0) {
         snap_group::remove_window(w);
         switcher::recent::forget(w);
@@ -144,6 +145,7 @@ pub(super) unsafe extern "system" fn win_event(_: windows_sys::Win32::UI::Access
             second::notches();
             clear_bar_reveal();
             fs_update(bar); // EVENT_SYSTEM_FOREGROUND: the active button and fullscreen may change
+            menubar::wake(); // the menus of the app now in front
             paint::sync_opaque_maximized(bar);
             if opt(Opt::NoLang) == 0 || mac_dock() {
                 refresh_lang();

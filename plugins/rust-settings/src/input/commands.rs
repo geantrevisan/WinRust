@@ -104,7 +104,7 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
                 return;
             }
             if let Some(m) = topbar_opts::editors::run_action(hwnd, id) { say(m); }
-            if matches!(id, 0 | 5 | 6 | 10..=25 | 30..=45) { refresh_page(hwnd); }
+            if matches!(id, 0 | 5..=25 | 30..=77) { refresh_page(hwnd); }
         }
         Cmd::UiFont => {
             let cur = winrust_common::style::ui_face();
@@ -112,7 +112,7 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
                 match winrust_common::style::set_custom_ui_font(&name) {
                     Ok(()) => {
                         sync_ui_font_row(hwnd);
-                        say(tf!("Шрифт изменён: {}", "UI font changed: {}", ar: "تغيّر خط واجهة المستخدم: {}", zh: "界面字体已改为 {}", es: "Fuente de la interfaz cambiada: {}", tw: "介面字型已變更：{}", uk: "Шрифт змінено: {}", fr: "Police de l’interface modifiée : {}", de: "Schriftart der Oberfläche geändert: {}", tr: "Arayüz yazı tipi değişti: {}", pl: "Zmieniono czcionkę interfejsu: {}", name));
+                        say(tf!("Шрифт изменён: {}", "UI font changed: {}", pt: "Fonte da interface alterada: {}", ar: "تغيّر خط واجهة المستخدم: {}", zh: "界面字体已改为 {}", es: "Fuente de la interfaz cambiada: {}", tw: "介面字型已變更：{}", uk: "Шрифт змінено: {}", fr: "Police de l’interface modifiée : {}", de: "Schriftart der Oberfläche geändert: {}", tr: "Arayüz yazı tipi değişti: {}", pl: "Zmieniono czcionkę interfejsu: {}", name));
                     }
                     Err(e) => say(e),
                 }
@@ -122,7 +122,7 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
             match winrust_common::style::set_custom_ui_font("") {
                 Ok(()) => {
                     sync_ui_font_row(hwnd);
-                    say(t!("Шрифт интерфейса сброшен", "UI font reset to default", ar: "أُعيد خط واجهة المستخدم إلى الافتراضي", zh: "界面字体已恢复默认", es: "Fuente de la interfaz restablecida a la predeterminada", tw: "介面字型已重設為預設值", uk: "Шрифт інтерфейсу скинуто", fr: "Police de l’interface par défaut rétablie", de: "Schriftart der Oberfläche zurückgesetzt", tr: "Arayüz yazı tipi varsayılana döndürüldü", pl: "Przywrócono domyślną czcionkę interfejsu").into());
+                    say(t!("Шрифт интерфейса сброшен", "UI font reset to default", pt: "Fonte da interface restaurada ao padrão", ar: "أُعيد خط واجهة المستخدم إلى الافتراضي", zh: "界面字体已恢复默认", es: "Fuente de la interfaz restablecida a la predeterminada", tw: "介面字型已重設為預設值", uk: "Шрифт інтерфейсу скинуто", fr: "Police de l’interface par défaut rétablie", de: "Schriftart der Oberfläche zurückgesetzt", tr: "Arayüz yazı tipi varsayılana döndürüldü", pl: "Przywrócono domyślną czcionkę interfejsu").into());
                 }
                 Err(e) => say(e),
             }

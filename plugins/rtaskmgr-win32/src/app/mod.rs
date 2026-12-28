@@ -4,6 +4,7 @@ use native_windows_gui as nwg;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
+    rc::Rc,
     time::Instant,
 };
 use winapi::um::winuser::*;
@@ -11,7 +12,11 @@ use winapi::um::winuser::*;
 mod actions;
 mod clicks;
 mod columns;
+mod fault_page;
+pub use fault_page::{DAYS, FaultKind, FaultLay, copy_text, folder_text, picked};
 mod hscroll;
+mod insight;
+pub use insight::{InsightLay, metric_col};
 pub(crate) use hscroll::draw_bar;
 mod keyboard;
 mod layout;
@@ -22,8 +27,10 @@ mod mouse;
 mod navigate;
 mod row_actions;
 mod search_edit;
+mod side;
 
 pub use columns::HeadDrag;
+pub use mouse::state_dot;
 pub use layout::{ICON_BTN_W, REPAINT_TIMER, TOAST_TIMER};
 pub use menus::set_menu_theme;
 pub use navigate::{EDIT_KEYS, LIST_KEYS};
@@ -70,6 +77,14 @@ pub enum Hit {
     HBar,
     PerfItem(usize),
     Setting(usize),
+    /// On "What's slow": a part of the computer, a hint, a row of one of the lists.
+    Health(usize),
+    Advice(usize),
+    Top(usize, usize),
+    /// On "Crashes and freezes": a fault and the two buttons of the picked one.
+    Fault(usize),
+    FaultCopy,
+    FaultFolder,
 }
 
 #[derive(Clone)]
@@ -101,6 +116,8 @@ pub struct Lay {
     pub perf_content_h: f64,
     pub perf_last_bottom: i32,
     pub setting_cards: Vec<(R, SettingId)>,
+    pub insights: InsightLay,
+    pub faults: FaultLay,
     /// Окно «Запустить новую задачу»: панель, поле ввода (настоящий контрол поверх), кнопки.
     pub run_panel: R,
     pub run_label: R,
@@ -112,7 +129,6 @@ pub struct Lay {
 
 pub struct Ui {
     pub page: Page,
-    pub nav_open: bool,
     pub th: Theme,
     pub last_style: winrust_common::style::Style,
     pub rows: Vec<Row>,
@@ -131,6 +147,9 @@ pub struct Ui {
     pub hscroll: f64,
     pub hdrag: Option<(i32, f64)>,
     pub perf_sel: PerfKind,
+    /// The picked fault (`Fault::key`) and how far its explanation is scrolled.
+    pub fault_sel: Option<String>,
+    pub fault_scroll: f64,
     pub toast: Option<(String, Instant)>,
     pub tip: Option<(String, (i32, i32))>,
     pub lay: Option<Lay>,
@@ -251,6 +270,7 @@ pub struct App {
     /// Background readings of the startup list: the number of the last one asked for, and of the last one that arrived.
     pub startup_asked: Cell<u32>,
     pub startup_got: Cell<u32>,
+    pub fault_read: (std::sync::mpsc::Sender<Vec<crate::faults::Fault>>, std::sync::mpsc::Receiver<Vec<crate::faults::Fault>>),
     pub startup_read: (std::sync::mpsc::Sender<StartupRead>, std::sync::mpsc::Receiver<StartupRead>),
 }
 
@@ -258,6 +278,7 @@ pub type StartupRead = (u32, Vec<crate::startup::Item>);
 
 pub const GATHERED: u32 = WM_APP + 0x51;
 pub const STARTUP_READ: u32 = WM_APP + 0x52;
+pub const FAULTS_READ: u32 = WM_APP + 0x54;
 pub const STARTUP_SET: u32 = WM_APP + 0x53;
 
 pub(super) fn layout_log_path() -> Option<&'static std::ffi::OsString> {

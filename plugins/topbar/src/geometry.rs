@@ -110,9 +110,7 @@ pub(super) unsafe fn fit_content_w() -> Option<i32> {
     // Reserving the wrong one left the bar narrower than the row it holds and its last buttons under the tray
     // chevron and the widget pills (#540, #1915). Labeled buttons are accounted for separately below.
     let compact_w = fit::compact_reserve(show_labels(), icon_slot, fit::compact_width(icon_px(), icon_air()));
-    let left = sc(GEAR_X.0)
-        + if start_left { compact_w + gap } else { 0 }
-        + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
+    let left = sc(ROW_INSET) + if start_left { compact_w + gap } else { 0 };
     let right = sc(6) + clock_w() + sc(4) + sc(32) * power_keys().len() as i32
         + sc(4) + sys_w() + widgets::width() + argus::width() + sc(24) * tray_count() as i32 + sc(16)
         + sc(i32::from(win7() && !vert()) * showdesk_w()); // the strip is right of the clock (buttons.rs layout)
@@ -173,19 +171,36 @@ pub(super) fn lang_slot() -> i32 {
     tray_grid::metrics().lang
 }
 
+/// What the bar's right group shows: not what is switched off, nor what stands in the menu bar instead.
+pub(super) fn net_shown() -> bool {
+    opt(Opt::NoNet) == 0 && !menubar::instead(menubar::Part::Network)
+}
+
+pub(super) fn sound_shown() -> bool {
+    opt(Opt::NoSound) == 0 && !menubar::instead(menubar::Part::Sound)
+}
+
+pub(super) fn battery_shown() -> bool {
+    BAT.get().0 >= 0 && !menubar::instead(menubar::Part::Battery)
+}
+
+pub(super) fn clock_hidden() -> bool {
+    opt(Opt::NoClock) != 0 || second::hides().clock || menubar::instead(menubar::Part::Clock)
+}
+
 /// The network icon's slot, 0 when it is hidden (topbar-no-network.txt).
 pub(super) fn net_slot() -> i32 {
-    if opt(Opt::NoNet) != 0 { 0 } else { tray_grid::metrics().wifi }
+    if net_shown() { tray_grid::metrics().wifi } else { 0 }
 }
 
 /// The sound icon's slot, 0 when it is hidden (topbar-no-sound.txt).
 pub(super) fn vol_slot() -> i32 {
-    if opt(Opt::NoSound) != 0 { 0 } else { tray_grid::metrics().vol }
+    if sound_shown() { tray_grid::metrics().vol } else { 0 }
 }
 
 /// The PC battery slot (icon + percentage), 0 when no battery is present.
 pub(super) fn bat_slot() -> i32 {
-    if BAT.get().0 >= 0 { tray_grid::metrics().bat } else { 0 }
+    if battery_shown() { tray_grid::metrics().bat } else { 0 }
 }
 
 /// One connected device's battery slot (icon + percentage).
@@ -202,9 +217,9 @@ pub(super) fn sys_w() -> i32 {
     let g = tray_grid::metrics();
     let total = g.sys_logical_width(
         opt(Opt::NoLang) == 0,
-        opt(Opt::NoNet) == 0,
-        opt(Opt::NoSound) == 0,
-        BAT.get().0 >= 0,
+        net_shown(),
+        sound_shown(),
+        battery_shown(),
         devbat::list().len(),
         vert(),
     );
@@ -220,7 +235,7 @@ pub(super) unsafe fn text_size(dc: HDC, f: HFONT, s: &str) -> (i32, i32) {
 /// The clock cell: along a horizontal bar, the wider of the time and the date in the bar's own fonts (with equal air on
 /// both sides); along a vertical side bar, the stacked clock height.
 pub(super) fn clock_w() -> i32 {
-    if opt(Opt::NoClock) != 0 || second::hides().clock {
+    if clock_hidden() {
         return 0;
     }
     if vert() {

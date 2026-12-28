@@ -84,7 +84,7 @@ pub(super) fn proc_row(d: &Data, key: String, depth: u8, name: String, members: 
         expanded,
         icon_path: members.iter().find_map(|p| p.exe.clone()),
         cells: vec![name, status.into(), fmt_cpu(cpu), fmt_mem_ru(mem), fmt_disk_ru(disk), fmt_net_ru(net, etw), if gpu >= 0.05 { format!("{}%", dec(gpu as f64, 0)) } else { "0%".into() }, suspect::label(sev).to_string()],
-        heat: vec![None, None, Some((cpu as f64, 40.0)), Some((mem as f64, 1.5e9)), Some((disk, 5e6)), Some((net, 5e6)), Some((gpu as f64, 40.0)), None],
+        heat: vec![None, None, Some((cpu as f64, 40.0)), Some((mem as f64, 3e9)), Some((disk, 5e6)), Some((net, 5e6)), Some((gpu as f64, 40.0)), None],
         sortv: vec![f64::NAN, f64::NAN, tenths(cpu as f64), shown_mem(mem), tenths(disk / 1_048_576.0), tenths(net * 8.0 / 1e6), (gpu as f64).round(), sev as f64],
         sev,
         tip: tip_for(members, members.len() > 1),

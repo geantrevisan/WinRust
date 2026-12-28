@@ -67,6 +67,8 @@ pub struct Settings {
     pub summary: bool,      // сводка графиков: только графики, без списка слева и чисел
     /// Частота обновления: 0 — высокая (0,5 с), 1 — обычная (1 с), 2 — низкая (4 с), 3 — приостановлено.
     pub speed: u8,
+    /// The names in the side bar: 0 when the window is wide, 1 always, 2 never.
+    pub nav: u8,
     /// Ширины колонок, заданные перетаскиванием: номер страницы → ширины по колонкам (логические px).
     /// Нет записи или 0 — ширина по умолчанию из `columns()`.
     pub colw: HashMap<usize, Vec<f64>>,
@@ -81,7 +83,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { view: 0, sort: 2, desc: true, pos: (150, 60), size: (1000, 740), to_tray: false, tray_asked: false, theme: 2, etw: true, gpu_temp_always: false, ask_end: true, cpu_graph: 0, kernel_times: false, summary: false, speed: 1, colw: HashMap::new(), cols: HashMap::new(), hide_gpu: vec![], hide_virtual_gpu: false, rules: vec![] }
+        Self { view: 0, sort: 2, desc: true, pos: (150, 60), size: (1150, 780), to_tray: false, tray_asked: false, theme: 2, etw: true, gpu_temp_always: false, ask_end: true, cpu_graph: 0, kernel_times: false, summary: false, speed: 1, nav: 0, colw: HashMap::new(), cols: HashMap::new(), hide_gpu: vec![], hide_virtual_gpu: false, rules: vec![] }
     }
 }
 
@@ -92,8 +94,8 @@ pub fn dir() -> PathBuf {
 
 pub fn render(s: &Settings) -> String {
     let mut t = format!(
-        "view={}\npsort={}\ndesc={}\nx={}\ny={}\nw={}\nh={}\nto_tray={}\ntray_asked={}\ntheme={}\nnetproc={}\ngputemp={}\naskend={}\ncpugraph={}\nkerneltimes={}\nsummary={}\nspeed={}\nhide_virtual_gpu={}\n",
-        s.view, s.sort, s.desc as u8, s.pos.0, s.pos.1, s.size.0, s.size.1, s.to_tray as u8, s.tray_asked as u8, s.theme, s.etw as u8, s.gpu_temp_always as u8, s.ask_end as u8, s.cpu_graph, s.kernel_times as u8, s.summary as u8, s.speed, s.hide_virtual_gpu as u8
+        "view={}\npsort={}\ndesc={}\nx={}\ny={}\nw={}\nh={}\nto_tray={}\ntray_asked={}\ntheme={}\nnetproc={}\ngputemp={}\naskend={}\ncpugraph={}\nkerneltimes={}\nsummary={}\nspeed={}\nnav={}\nhide_virtual_gpu={}\n",
+        s.view, s.sort, s.desc as u8, s.pos.0, s.pos.1, s.size.0, s.size.1, s.to_tray as u8, s.tray_asked as u8, s.theme, s.etw as u8, s.gpu_temp_always as u8, s.ask_end as u8, s.cpu_graph, s.kernel_times as u8, s.summary as u8, s.speed, s.nav, s.hide_virtual_gpu as u8
     );
     for name in &s.hide_gpu {
         let clean = name.trim().replace(['\r', '\n'], "");
@@ -148,6 +150,7 @@ pub fn parse(text: &str) -> Settings {
             "kerneltimes" => s.kernel_times = v == "1",
             "summary" => s.summary = v == "1",
             "speed" => s.speed = v.parse().unwrap_or(1).min(3),
+            "nav" => s.nav = v.parse().unwrap_or(0).min(2),
             "hide_virtual_gpu" => s.hide_virtual_gpu = v == "1",
             "hide_gpu" => {
                 for name in crate::gpu::filter::parse_hide_gpu_value(v) {

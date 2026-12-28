@@ -76,11 +76,11 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
     let top = SCROLL.get();
     if cap_h() > 0 && !f.is_empty() {
         let cap = if top < seg.at {
-            t!("Закреплённые", "Pinned", ar: "المثبتة", tw: "已釘選", zh: "已固定", es: "Fijado", uk: "Закріплені", fr: "Épinglées", de: "Angeheftet", tr: "Sabitlenenler", pl: "Przypięte")
+            t!("Закреплённые", "Pinned", pt: "Fixados", ar: "المثبتة", tw: "已釘選", zh: "已固定", es: "Fijado", uk: "Закріплені", fr: "Épinglées", de: "Angeheftet", tr: "Sabitlenenler", pl: "Przypięte")
         } else if top < seg.at + seg.n {
-            t!("Недавние", "Recent", ar: "الأخيرة", tw: "最近使用", zh: "最近使用", es: "Recientes", uk: "Нещодавні", fr: "Récentes", de: "Zuletzt verwendet", tr: "Son kullanılanlar", pl: "Ostatnie")
+            t!("Недавние", "Recent", pt: "Recentes", ar: "الأخيرة", tw: "最近使用", zh: "最近使用", es: "Recientes", uk: "Нещодавні", fr: "Récentes", de: "Zuletzt verwendet", tr: "Son kullanılanlar", pl: "Ostatnie")
         } else {
-            t!("Все приложения", "All apps", ar: "جميع التطبيقات", tw: "所有應用程式", zh: "所有应用", es: "Todas las aplicaciones", uk: "Усі програми", fr: "Toutes les applications", de: "Alle Apps", tr: "Tüm uygulamalar", pl: "Wszystkie aplikacje")
+            t!("Все приложения", "All apps", pt: "Todos os apps", ar: "جميع التطبيقات", tw: "所有應用程式", zh: "所有应用", es: "Todas las aplicaciones", uk: "Усі програми", fr: "Toutes les applications", de: "Alle Apps", tr: "Tüm uygulamalar", pl: "Wszystkie aplikacje")
         };
         SelectObject(dc, f_small);
         text(dc, cap, r(24, list_y() - cap_h() + 4, w - 24, list_y() - 2), pal().dim, DT_LEFT);
@@ -148,7 +148,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
             }
         }
         // at the right: what Enter does, or that the app is new; the name has the rest of the row
-        let kind = if chosen { "↵" } else if fresh { t!("Новое", "New", ar: "جديد", tw: "新增", zh: "新增", es: "Nuevo", uk: "Нове", fr: "Nouveau", de: "Neu", tr: "Yeni", pl: "Nowe") } else { "" };
+        let kind = if chosen { "↵" } else if fresh { t!("Новое", "New", pt: "Novo", ar: "جديد", tw: "新增", zh: "新增", es: "Nuevo", uk: "Нове", fr: "Nouveau", de: "Neu", tr: "Yeni", pl: "Nowe") } else { "" };
         let tag = if kind.is_empty() { sc(14) } else { sc(58) };
         SelectObject(dc, f_txt);
         text(dc, &app.name, RECT { left: rc.left + sc(46), top: rc.top, right: rc.right - tag, bottom: rc.bottom }, ink(pal().text), DT_LEFT | DT_END_ELLIPSIS);
@@ -178,16 +178,16 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
     SelectObject(dc, f_small);
     let note = NOTE.with_borrow(|n| n.clone());
     let hint = match CONFIRM.get() {
-        2 if update => t!("Нажмите ещё раз: обновить и перезагрузить", "Click again to update and restart", ar: "انقر مرة أخرى للتحديث وإعادة التشغيل", tw: "再按一下即可更新並重新啟動", zh: "再次点击以更新并重启", es: "Haz clic de nuevo para actualizar y reiniciar", uk: "Натисніть ще раз: оновити та перезавантажити", fr: "Cliquez encore pour mettre à jour et redémarrer", de: "Zum Aktualisieren und Neustarten erneut klicken", tr: "Güncelleyip yeniden başlatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby zaktualizować i uruchomić ponownie").to_string(),
-        3 if update => t!("Нажмите ещё раз: обновить и выключить", "Click again to update and shut down", ar: "انقر مرة أخرى للتحديث وإيقاف التشغيل", tw: "再按一下即可更新並關機", zh: "再次点击以更新并关机", es: "Haz clic de nuevo para actualizar y apagar", uk: "Натисніть ще раз: оновити та вимкнути", fr: "Cliquez encore pour mettre à jour et arrêter", de: "Zum Aktualisieren und Herunterfahren erneut klicken", tr: "Güncelleyip kapatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby zaktualizować i zamknąć system").to_string(),
+        2 if update => t!("Нажмите ещё раз: обновить и перезагрузить", "Click again to update and restart", pt: "Clique de novo para atualizar e reiniciar", ar: "انقر مرة أخرى للتحديث وإعادة التشغيل", tw: "再按一下即可更新並重新啟動", zh: "再次点击以更新并重启", es: "Haz clic de nuevo para actualizar y reiniciar", uk: "Натисніть ще раз: оновити та перезавантажити", fr: "Cliquez encore pour mettre à jour et redémarrer", de: "Zum Aktualisieren und Neustarten erneut klicken", tr: "Güncelleyip yeniden başlatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby zaktualizować i uruchomić ponownie").to_string(),
+        3 if update => t!("Нажмите ещё раз: обновить и выключить", "Click again to update and shut down", pt: "Clique de novo para atualizar e desligar", ar: "انقر مرة أخرى للتحديث وإيقاف التشغيل", tw: "再按一下即可更新並關機", zh: "再次点击以更新并关机", es: "Haz clic de nuevo para actualizar y apagar", uk: "Натисніть ще раз: оновити та вимкнути", fr: "Cliquez encore pour mettre à jour et arrêter", de: "Zum Aktualisieren und Herunterfahren erneut klicken", tr: "Güncelleyip kapatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby zaktualizować i zamknąć system").to_string(),
         2 => t!("Нажмите ещё раз для перезагрузки", "Click again to restart", ar: "انقر مرة أخرى لإعادة التشغيل", ja: "もう一度クリックで再起動", pt: "Clique de novo para reiniciar", zh: "再次点击以重启", es: "Haz clic de nuevo para reiniciar", tw: "再按一下即可重新啟動", uk: "Натисніть ще раз для перезавантаження", fr: "Cliquez encore pour redémarrer", de: "Zum Neustarten erneut klicken", tr: "Yeniden başlatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby uruchomić ponownie").to_string(),
         3 => t!("Нажмите ещё раз для выключения", "Click again to shut down", ar: "انقر مرة أخرى لإيقاف التشغيل", ja: "もう一度クリックでシャットダウン", pt: "Clique de novo para desligar", zh: "再次点击以关机", es: "Haz clic de nuevo para apagar", tw: "再按一下即可關機", uk: "Натисніть ще раз для вимкнення", fr: "Cliquez encore pour arrêter", de: "Zum Herunterfahren erneut klicken", tr: "Kapatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby zamknąć system").to_string(),
         5 => t!("Нажмите ещё раз для выхода", "Click again to sign out", ar: "انقر مرة أخرى لتسجيل الخروج", ja: "もう一度クリックでサインアウト", pt: "Clique de novo para sair", zh: "再次点击以注销", es: "Haz clic de nuevo para cerrar sesión", tw: "再按一下即可登出", uk: "Натисніть ще раз для виходу", fr: "Cliquez encore pour vous déconnecter", de: "Zum Abmelden erneut klicken", tr: "Oturumu kapatmak için tekrar tıklayın", pl: "Kliknij ponownie, aby się wylogować").to_string(),
         _ if !note.is_empty() => note,
         // the buttons are bare icons: the one under the pointer says what it does
         _ => match rs.iter().find_map(|(_, a)| if let Act::Power(p) = *a { hot(*a).then_some(p) } else { None }) {
-            Some(2) if update => t!("Обновить и перезагрузить", "Update and restart", ar: "التحديث وإعادة التشغيل", tw: "更新並重新啟動", zh: "更新并重启", es: "Actualizar y reiniciar", uk: "Оновити та перезавантажити", fr: "Mettre à jour et redémarrer", de: "Aktualisieren und neu starten", tr: "Güncelle ve yeniden başlat", pl: "Zaktualizuj i uruchom ponownie").to_string(),
-            Some(3) if update => t!("Обновить и выключить", "Update and shut down", ar: "التحديث وإيقاف التشغيل", tw: "更新並關機", zh: "更新并关机", es: "Actualizar y apagar", uk: "Оновити та завершити роботу", fr: "Mettre à jour et arrêter", de: "Aktualisieren und herunterfahren", tr: "Güncelle ve kapat", pl: "Zaktualizuj i zamknij system").to_string(),
+            Some(2) if update => t!("Обновить и перезагрузить", "Update and restart", pt: "Atualizar e reiniciar", ar: "التحديث وإعادة التشغيل", tw: "更新並重新啟動", zh: "更新并重启", es: "Actualizar y reiniciar", uk: "Оновити та перезавантажити", fr: "Mettre à jour et redémarrer", de: "Aktualisieren und neu starten", tr: "Güncelle ve yeniden başlat", pl: "Zaktualizuj i uruchom ponownie").to_string(),
+            Some(3) if update => t!("Обновить и выключить", "Update and shut down", pt: "Atualizar e desligar", ar: "التحديث وإيقاف التشغيل", tw: "更新並關機", zh: "更新并关机", es: "Actualizar y apagar", uk: "Оновити та завершити роботу", fr: "Mettre à jour et arrêter", de: "Aktualisieren und herunterfahren", tr: "Güncelle ve kapat", pl: "Zaktualizuj i zamknij system").to_string(),
             Some(p) => power_face(p).1.to_string(),
             None => String::new(),
         },

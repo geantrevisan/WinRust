@@ -5,6 +5,7 @@ pub(crate) use events::dispatch_loop_key;
 
 pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
+        if !desk() { if let Some(r) = ui::caption::message(h, m, wp, lp) { return r; } }
         if !desk() && m != WM_NULL && m == pins::changed_msg() { if wp != h as usize { ui::nav_refresh_pins(); } return 0; }
         if !desk() && m != WM_NULL && m == folders::changed_msg() { if wp != h as usize && !ui::searching() && folders::changed_is(lp, &cur_dir()) { reload_kept(h); } return 0; }
         if !desk() && m == WM_ACTIVATE {
@@ -51,6 +52,7 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                 rowicons::refresh_types();
                 thumbicons::clear_cache(); listing::pictures::clear_caches();
                 ui::restyle(h);
+                look_menu::apply(h);
                 winrust_common::icons::apply_explorer(h);
             }
             return 0;
@@ -136,6 +138,7 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                 } else {
                     static WAS_MINIMIZED: AtomicBool = AtomicBool::new(false);
                     ui::layout_children(cw, ch);
+                    notice::place(h);
                     InvalidateRect(h, ptr::null(), 0);
                     if wp == SIZE_MINIMIZED as usize {
                         WAS_MINIMIZED.store(true, Relaxed);
@@ -161,6 +164,13 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                 }
                 // later: a slow folder must not hold up the sender
                 let _ = wm::TAB.post(h as isize, s);
+                1
+            }
+            wm::WM_FIND if !desk() => {
+                if IsIconic(h) != 0 { ShowWindow(h, SW_RESTORE); }
+                winrust_common::fg::force(h);
+                ui::set_search_scope(finding::SearchScope::All);
+                search_focus();
                 1
             }
             WM_TAB_DRAG if !desk() => {
@@ -233,16 +243,20 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
             WM_JOB => {
                 let done = wm::JOB.take(wp);
                 if done.invalidate_undo { record_unsupported(); }
+                let said = done.undo.as_ref().and_then(|u| notice::done_text(u, &cur_dir()));
                 if let Some(undo) = done.undo { arrived(&undo); record(undo); }
                 actions::finish_job_transfer(h, done.err.is_none() && !jobs::last_cancelled());
                 show_pasted(h);
                 ui::status_dirty(h);
-                if let Some(e) = done.err { MessageBoxW(h, w(&e).as_ptr(), w("WinRust Explorer").as_ptr(), MB_ICONWARNING); }
+                notice::done(h, said);
+                if let Some(e) = done.err { warn(h, &e); }
                 if let Some(seq) = done.cut { actions::cut_arrived(seq); }
                 if let Some((files, open)) = done.taken { actions::taken(h, files, open); }
                 actions::drain_queued(h); // a paste that waited for this job
                 0
             }
+            wm::WM_NOTICE => { notice::arrived(h, wm::NOTICE.take(wp)); 0 }
+            WM_MOVE if !desk() => { notice::place(h); DefWindowProcW(h, m, wp, lp) }
             WM_NAV => events::on_nav(h, wp),
             wm::WM_SIZE_WATCH => { listing::size_watch::ready(h, wp as u32); 0 }
             WM_DIRSIZE => events::on_dirsize(h, wp),

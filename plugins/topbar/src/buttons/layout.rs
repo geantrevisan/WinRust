@@ -31,24 +31,19 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let bw = fit::dock_cell(n - 1, room, mac::cell(), sc(16));
         let btn_x = (0..n).map(|i| if i == 0 { pad } else { a0 + (i - 1) * bw }).collect();
         let btn_w = (0..n).map(|i| if i == 0 { start_w } else { bw }).collect();
-        return Layout { lead: 0, gear_x: -100_000, start_x: pad, x0: a0 - bw, bw, gap: 0, power, apps, sys, wid, clock, showdesk_x: clock.1, btn_x, btn_w, edge: false };
+        return Layout { lead: 0, start_x: pad, x0: a0 - bw, bw, gap: 0, power, apps, sys, wid, clock, showdesk_x: clock.1, corner: apps.0, corner_end: clock.1, btn_x, btn_w, edge: false };
     }
     let gap = bar_gap();
     // Keep Show Desktop at the screen edge. Only the clock and the groups to its left move.
     let (pad, sliver) = if win7() && !vert() { (sc(6), sc(showdesk_w())) } else { (sc(6), 0) };
     let showdesk_x = w - pad - sliver;
     let end = showdesk_x - inset;
-    let clock = (end - clock_w(), end);
-    let power = if power_keys().is_empty() {
-        (clock.0, clock.0)
-    } else {
-        (clock.0 - sc(4) - sc(32) * power_keys().len() as i32, clock.0 - sc(4))
-    };
-    let sys = (power.0 - sc(4) - sys_w(), power.0 - sc(4));
-    let wid = (sys.0 - widgets::width() - argus::width(), sys.0);
     let count = tray_count();
     let span = if side_titles() { tray::Rows::side(thickness, count).height() } else { sc(24) * count as i32 };
-    let apps = (wid.0 - span, wid.0);
+    let spans = corner::spans(end, span);
+    let (corner, corner_end) = (spans[0].1.0, end);
+    let of = |key| spans.iter().find(|s| s.0 == key).map_or((end, end), |s| s.1);
+    let (apps, wid, sys, power, clock) = (of(TAPP), of(CPU_METER), of(SYS_GRP), of(POW_S), of(CLOCK));
     let sl = i18n::style::start_left();
     let btns_len = primary_n() as i32;
     let lead = lead_keys().len() as i32;
@@ -58,24 +53,18 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
         let labeled_n = labeled.iter().filter(|&&on| on).count() as i32;
         let idle_pins = labeled.iter().skip(1).filter(|&&on| !on).count() as i32;
         let compact_n = lead + i32::from(!sl) + idle_pins;
-        let right_edge = apps.0 - sc(8);
-        let base_left = sc(GEAR_X.0) + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
+        let right_edge = corner - sc(8);
+        let base_left = sc(ROW_INSET);
         let avail = (right_edge - (base_left + if sl { icon_max + gap } else { 0 })).max(1);
         let (bw, lw) = compute_widths(avail, gap, compact_n, labeled_n, icon_min, icon_max, label_max, fit_mode());
-        let (start_left_x, gear_x) = if sl {
-            let sx = sc(GEAR_X.0);
-            (sx, sx + bw + gap)
-        } else {
-            (0, sc(GEAR_X.0))
-        };
-        let left_min = gear_x + if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
+        let left_min = base_left + if sl { bw + gap } else { 0 };
         let gaps = (compact_n + labeled_n - 1).max(0) * gap;
         let row_w = compact_n * bw + labeled_n * lw + gaps;
         let right_limit = right_edge - row_w;
         let centered = (w - row_w) / 2;
         let x0 = if i18n::style::align_left() { left_min } else { centered }.min(right_limit).max(left_min);
         let edge = x0 == left_min;
-        let start_x = if sl { start_left_x } else { x0 + if opt(Opt::StartFirst) != 0 { 0 } else { lead * (bw + gap) } };
+        let start_x = start_slot().map_or(base_left, |s| x0 + s * (bw + gap));
         let mut btn_x = Vec::with_capacity(labeled.len());
         let mut btn_w = Vec::with_capacity(labeled.len());
         if !labeled.is_empty() {
@@ -89,7 +78,7 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
             btn_w.push(w_i);
             cur += w_i + gap;
         }
-        return Layout { lead, gear_x, start_x, x0, bw, gap, power, apps, sys, wid, clock, showdesk_x, btn_x, btn_w, edge };
+        return Layout { lead, start_x, x0, bw, gap, power, apps, sys, wid, clock, showdesk_x, corner, corner_end, btn_x, btn_w, edge };
     }
     // A Win 11 taskbar button has one fixed width: the icon plus the same air on both sides. Deriving it from "whatever is
     // left" made the whole row breathe with the tray, the clock and the widgets, so one digit more in "CPU 100%" shrank
@@ -98,38 +87,17 @@ fn measured(w: i32, inset: i32, thickness: i32) -> Layout {
     let total_n = (btns_len + lead).max(1); // + the search and Task View slots
     let group_n = (total_n - i32::from(sl)).max(1);
     let pitch = fit::compact_width(icon_px(), icon_air()); // the number `fit_content_w()` reserves per compact button
-    let gear_air = if gear_on_bar() { sc(GEAR_X.1 + 6) } else { 0 };
-    let left_min = sc(GEAR_X.0) + if sl { pitch + gap } else { 0 } + gear_air; // clear of the gear (and Start if pinned left)
-    let room = (apps.0 - sc(8) - left_min).max(sc(16)); // from the left end of the row to the tray icons
+    let left_min = sc(ROW_INSET) + if sl { pitch + gap } else { 0 }; // clear of Start if pinned left
+    let room = (corner - sc(8) - left_min).max(sc(16)); // from the left end of the row to the tray icons
     // A content-fit bar is capped by the screen, so it squeezes its row like every other bar once the row is wider
     // than the room left of the tray, instead of painting its last buttons under the tray icons (#1915).
     let bw = fit::compact_slot(group_n, room, gap, pitch, sc(16));
     let group_w = group_n * (bw + gap) - gap;
     // ...but never so far right that the windows' buttons run into the tray: then the whole row shifts left
-    let right_limit = (apps.0 - sc(8) - group_w).max(left_min);
-    let start_left_x = if sl { sc(GEAR_X.0) } else { 0 };
-    let gear_x = if sl { sc(GEAR_X.0) + bw + gap } else { sc(GEAR_X.0) };
+    let right_limit = (corner - sc(8) - group_w).max(left_min);
     let x0 = if i18n::style::align_left() { left_min } else { ((w - group_w) / 2).clamp(left_min, right_limit) };
-    let start_x = if sl { start_left_x } else { x0 + if opt(Opt::StartFirst) != 0 { 0 } else { lead * (bw + gap) } };
-    Layout { lead, gear_x, start_x, x0, bw, gap, power, apps, sys, wid, clock, showdesk_x, btn_x: Vec::new(), btn_w: Vec::new(), edge: x0 == left_min }
-}
-
-pub(crate) fn system_center(h: i32) -> i32 {
-    match h {
-        LANG => sc(lang_slot()) / 2,
-        WIFI_I => sc(lang_slot()) + sc(net_slot()) / 2,
-        VOL_I => sc(lang_slot()) + sc(net_slot()) + sc(vol_slot()) / 2,
-        BAT_I => sc(lang_slot()) + sc(net_slot()) + sc(vol_slot()) + sc(bat_slot()) / 2,
-        _ => 0,
-    }
-}
-
-pub(crate) fn system_hit(d: i32) -> i32 {
-    let (lw, ww, vw) = (sc(lang_slot()), sc(net_slot()), sc(vol_slot()));
-    let vol_end = lw + ww + vw;
-    let bat_end = vol_end + sc(bat_slot());
-    let devs = !vert() && !devbat::list().is_empty();
-    if d < lw { LANG } else if ww > 0 && d < lw + ww { WIFI_I } else if vw > 0 && d < vol_end { VOL_I } else if BAT.get().0 >= 0 && (d < bat_end || !devs) { BAT_I } else if devs { DEV_I } else { NONE }
+    let start_x = start_slot().map_or(sc(ROW_INSET), |s| x0 + s * (bw + gap));
+    Layout { lead, start_x, x0, bw, gap, power, apps, sys, wid, clock, showdesk_x, corner, corner_end, btn_x: Vec::new(), btn_w: Vec::new(), edge: x0 == left_min }
 }
 
 pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
@@ -139,7 +107,7 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
     // a side bar runs the same layout along its height
     let cross = x;
     let (x, l) = (if vert() { y } else { x }, client_layout(r));
-    let (sl, gear) = (i18n::style::start_left(), gear_on_bar());
+    let sl = i18n::style::start_left();
     if mac_dock() {
         let n = primary_n() as i32;
         let (sx, sw, _) = mac::search();
@@ -165,34 +133,28 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         if x < l.apps.0 {
             return NONE; // a divider's air
         }
-    } else if sl {
-        if x < l.start_x + l.bw {
-            return 0; // Start reaches all the way to the screen corner
-        }
-        if gear && x >= l.gear_x && x < l.gear_x + sc(GEAR_X.1) {
-            return GEAR;
-        }
-    } else if gear && x < l.gear_x + sc(GEAR_X.1) {
-        return GEAR;
+    } else if sl && x < l.start_x + l.bw {
+        return 0; // Start reaches all the way to the screen corner
     }
-    // Start pinned left and the gear already reach the corner. Without them the row's first button takes the padding
+    // Start pinned left already reaches the corner. Without it the row's first button takes the padding
     // before it when the row starts at the bar's start and the bar at the screen's edge: the corner pixel opens it (#675)
-    let corner = x >= 0 && !sl && !gear && l.edge && { // x < 0: a captured drag that left the bar, not the corner
+    let corner = x >= 0 && !sl && l.edge && { // x < 0: a captured drag that left the bar, not the corner
         let (bx, by) = bar_pos();
         if vert() { by <= 0 } else { bx <= 0 }
     };
-    let first = || slot_key(0, lead_keys(), opt(Opt::StartFirst) != 0, sl);
-    if x >= l.clock.1 {
+    let first = || slot_key(0, &lead_keys(), start_slot());
+    if x >= l.corner_end {
         // The transparent parts of the player must not trigger Show Desktop.
         return if mac_dock() || x < l.showdesk_x { NONE } else { SHOWDESK };
     }
-    if x >= l.clock.0 && l.clock.1 > l.clock.0 {
+    let on = |(from, to): (i32, i32)| x >= from && x < to;
+    if on(l.clock) {
         return CLOCK;
     }
-    if x >= l.power.0 {
+    if on(l.power) {
         return power_keys().get(((x - l.power.0) / sc(32).max(1)) as usize).copied().unwrap_or(NONE);
     }
-    if x >= l.sys.0 {
+    if on(l.sys) {
         let d = x - l.sys.0;
         if mac_dock() {
             let st = mac::status().0;
@@ -202,9 +164,9 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
                 WIFI_I
             } else if d >= st.dev_cut {
                 DEV_I
-            } else if vol_slot() > 0 && (d < st.cuts.1 || BAT.get().0 < 0) {
+            } else if vol_slot() > 0 && (d < st.cuts.1 || !battery_shown()) {
                 VOL_I
-            } else if BAT.get().0 >= 0 {
+            } else if battery_shown() {
                 BAT_I
             } else {
                 NONE
@@ -212,16 +174,19 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         }
         return system_hit(d);
     }
-    if x >= l.wid.0 {
+    if on(l.wid) {
         return if x < l.wid.0 + widgets::meter_width() { CPU_METER } else { NONE };
     }
-    if x >= l.apps.0 {
+    if on(l.apps) {
         // no chevron when nothing is hidden: the first kept icon then sits in its slot
         let slot = if side_titles() {
             let Some(k) = tray::Rows::side(r.right, tray_count()).hit(l.apps.0, cross, y) else { return NONE };
             k as i32
         } else { (x - l.apps.0) / sc(24).max(1) };
         return TAPP + slot + i32::from(!tray::chevron_shown());
+    }
+    if x >= l.corner {
+        return NONE; // the air between two groups
     }
     if !l.btn_x.is_empty() {
         let lead_n = l.lead + i32::from(!sl);
@@ -232,7 +197,7 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         let step = (l.bw + l.gap).max(1);
         let slot = d / step;
         if slot < lead_n {
-            return if d % step >= l.bw { NONE } else { slot_key(slot, lead_keys(), opt(Opt::StartFirst) != 0, sl) };
+            return if d % step >= l.bw { NONE } else { slot_key(slot, &lead_keys(), start_slot()) };
         }
         for i in 1..l.btn_x.len() {
             let bx = l.btn_x[i];
@@ -245,5 +210,5 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
     let n = primary_n() as i32 + l.lead - i32::from(sl);
     let step = (l.bw + l.gap).max(1);
     let (d, i) = (x - l.x0, (x - l.x0) / step);
-    if d < 0 && corner && n > 0 { first() } else if d < 0 || d % step >= l.bw || i >= n { NONE } else { slot_key(i, lead_keys(), opt(Opt::StartFirst) != 0, sl) }
+    if d < 0 && corner && n > 0 { first() } else if d < 0 || d % step >= l.bw || i >= n { NONE } else { slot_key(i, &lead_keys(), start_slot()) }
 }

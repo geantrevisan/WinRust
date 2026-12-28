@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The heights of the cards that stand side by side: Display is as high as Sound and Power together.
+const DEVICE_H: i32 = 76;
+const DISPLAY_H: i32 = 270;
+const SOUND_H: i32 = 150;
+
 pub(super) struct Layout {
     pub(super) cards: Vec<RECT>,
     pub(super) parts: Vec<(Part, RECT)>,
@@ -14,51 +19,54 @@ pub(super) fn layout(w: i32, rates: usize, bright: bool) -> Layout {
     let half = if two { (w - GAP) / 2 } else { w };
     let at = |x: i32, y: i32, w: i32, h: i32| RECT { left: x, top: y, right: x + w, bottom: y + h };
     let (mut cards, mut parts) = (vec![], vec![]);
+    // The computer
+    cards.push(at(0, 0, w, DEVICE_H));
+    parts.push((Part::Device, at(0, 0, w, DEVICE_H)));
     // Display
-    let iw = half - 2 * PAD;
-    cards.push(at(0, 0, half, 250));
-    parts.push((Part::Title(0), at(PAD, 8, iw, 28)));
-    parts.push(if bright { (Part::Bright, at(PAD, 60, iw, 28)) } else { (Part::Scale, at(PAD + iw / 2, 50, iw - iw / 2, 30)) });
+    let (iw, y0) = (half - 2 * PAD, DEVICE_H + GAP);
+    cards.push(at(0, y0, half, DISPLAY_H));
+    parts.push((Part::Title(0), at(PAD, y0 + 10, iw, 28)));
+    parts.push(if bright { (Part::Bright, at(PAD, y0 + 66, iw, 28)) } else { (Part::Scale, at(PAD + iw / 2, y0 + 54, iw - iw / 2, 32)) });
     for k in 0..rates {
         let n = rates as i32;
         let (l, r) = (iw * k as i32 / n, iw * (k as i32 + 1) / n);
-        parts.push((Part::Hz(k), at(PAD + l, 116, r - l, 30)));
+        parts.push((Part::Hz(k), at(PAD + l, y0 + 126, r - l, 32)));
     }
-    parts.push((Part::Night, at(PAD, 154, iw, 34)));
-    parts.push((Part::Res, at(PAD, 204, iw, 34)));
+    parts.push((Part::Night, at(PAD, y0 + 170, iw, 36)));
+    parts.push((Part::Res, at(PAD, y0 + 218, iw, 36)));
     // Sound, Power & storage
-    let (x, y) = if two { (w - half, 0) } else { (0, 250 + GAP) };
-    cards.push(at(x, y, half, 156));
-    parts.push((Part::Title(1), at(x + PAD, y + 8, iw, 28)));
-    parts.push((Part::Vol, at(x + PAD, y + 60, iw, 28)));
-    parts.push((Part::Out, at(x + PAD, y + 112, iw, 30)));
-    let y = y + 156 + GAP;
-    cards.push(at(x, y, half, 80));
-    parts.push((Part::Title(2), at(x + PAD, y + 8, iw, 28)));
-    parts.push((Part::Disk, at(x + PAD, y + 40, (iw - 10) / 2, 28)));
-    parts.push((Part::Power, at(x + PAD + (iw + 10) / 2, y + 40, (iw - 10) / 2, 28)));
+    let (x, y) = if two { (w - half, y0) } else { (0, y0 + DISPLAY_H + GAP) };
+    cards.push(at(x, y, half, SOUND_H));
+    parts.push((Part::Title(1), at(x + PAD, y + 10, iw, 28)));
+    parts.push((Part::Vol, at(x + PAD, y + 62, iw, 28)));
+    parts.push((Part::Out, at(x + PAD, y + 110, iw, 32)));
+    let (y, h) = (y + SOUND_H + GAP, DISPLAY_H - SOUND_H - GAP);
+    cards.push(at(x, y, half, h));
+    parts.push((Part::Title(2), at(x + PAD, y + 10, iw, 28)));
+    parts.push((Part::Disk, at(x + PAD, y + 46, (iw - 10) * 3 / 5, 48)));
+    parts.push((Part::Power, at(x + PAD + (iw - 10) * 3 / 5 + 10, y + 46, iw - 10 - (iw - 10) * 3 / 5, 48)));
     // Network & devices
-    let (y, iw) = (y + 80 + GAP, w - 2 * PAD);
-    cards.push(at(0, y, w, 86));
-    parts.push((Part::Title(NET_PAGE), at(PAD, y + 8, iw, 28)));
-    parts.push((Part::Net, at(PAD, y + 42, (iw - 10) / 2, 32)));
-    parts.push((Part::Bt, at(PAD + (iw + 10) / 2, y + 42, (iw - 10) / 2, 32)));
+    let (y, iw) = (y + h + GAP, w - 2 * PAD);
+    cards.push(at(0, y, w, 94));
+    parts.push((Part::Title(NET_PAGE), at(PAD, y + 10, iw, 28)));
+    parts.push((Part::Net, at(PAD, y + 46, (iw - 10) / 2, 34)));
+    parts.push((Part::Bt, at(PAD + (iw + 10) / 2, y + 46, (iw - 10) / 2, 34)));
     // Windows Update
-    let y = y + 86 + GAP;
-    cards.push(at(0, y, w, 86));
-    parts.push((Part::Title(WU_PAGE), at(PAD, y + 8, iw, 28)));
-    parts.push((Part::Update, at(PAD, y + 42, (iw - 10) * 2 / 3, 32)));
-    parts.push((Part::Check, at(w - PAD - (iw - 10) / 3, y + 42, (iw - 10) / 3, 32)));
+    let y = y + 94 + GAP;
+    cards.push(at(0, y, w, 94));
+    parts.push((Part::Title(WU_PAGE), at(PAD, y + 10, iw, 28)));
+    parts.push((Part::Update, at(PAD, y + 46, (iw - 10) * 2 / 3, 34)));
+    parts.push((Part::Check, at(w - PAD - (iw - 10) / 3, y + 46, (iw - 10) / 3, 34)));
     // Security & settings
-    let y = y + 86 + GAP;
+    let y = y + 94 + GAP;
     let cols = if w >= 600 { 4 } else { 2 };
     let lines = TILES.len() as i32 / cols;
-    cards.push(at(0, y, w, 44 + lines * 58));
+    cards.push(at(0, y, w, 48 + lines * 58));
     let tw = (iw - 10 * (cols - 1)) / cols;
     for k in 0..TILES.len() as i32 {
-        parts.push((Part::Tile(k as usize), at(PAD + (k % cols) * (tw + 10), y + 42 + (k / cols) * 58, tw, 48)));
+        parts.push((Part::Tile(k as usize), at(PAD + (k % cols) * (tw + 10), y + 46 + (k / cols) * 58, tw, 48)));
     }
-    Layout { cards, parts, height: y + 44 + lines * 58 }
+    Layout { cards, parts, height: y + 48 + lines * 58 }
 }
 
 /// Which of `rates` (lowest first) become buttons, as indices: all of up to four, else the current one, the lowest from

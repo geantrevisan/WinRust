@@ -112,7 +112,7 @@ pub(crate) unsafe fn bar_fonts() -> [HFONT; 4] {
 pub(super) unsafe fn layer_matches(hwnd: HWND, per_pixel: bool) -> bool {
     (GetLayeredWindowAttributes(hwnd, null_mut(), null_mut(), null_mut()) != 0) != per_pixel
 }
-unsafe fn reset_layered(hwnd: HWND) {
+pub(super) unsafe fn reset_layered(hwnd: HWND) {
     let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !(WS_EX_LAYERED as isize));
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
@@ -261,6 +261,12 @@ pub(crate) fn bar_btn_rad() -> i32 {
 /// Distance from a button's bottom edge to the running-app mark.
 pub(crate) fn bar_mark_gap() -> i32 {
     sc(if win7() { 3 } else { 4 })
+}
+
+/// How far an `isz` px icon in the middle of a button, `mid`, moves up to stay clear of the running app's mark. Most need
+/// not: they share their middle with Start, the symbols beside them and the tray.
+pub(crate) fn icon_lift(mid: i32, isz: i32, bot: i32) -> i32 {
+    (mid + isz / 2 + sc(2) - (bot - bar_mark_gap())).clamp(0, sc(2))
 }
 
 /// Left padding of a labeled button and the gap between its icon and its label.

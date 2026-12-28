@@ -91,8 +91,9 @@ unsafe fn hit_test(sx: i32, sy: i32) -> (Option<u64>, Option<(u64, CardAction)>,
         for (c, slot) in h.queue.visible.iter().zip(layout.cards.iter()) {
             let frame = h.anims.get(&c.uid).map_or(
                 ShapeFrame { shape: slot.target_shape, opacity: 1.0, content_alpha: 1.0 },
-                |a| a.sample(now),
+                |a| h.swipe.place(c.uid, a.sample(now), now),
             );
+            if h.swipe.is_out(c.uid) { continue; }
             if hover_uid.is_none() && pointer_in_frame(frame, sx, sy) {
                 hover_uid = Some(c.uid);
             }
@@ -122,7 +123,8 @@ unsafe fn dispatch_action(hwnd: HWND, uid: u64, action: CardAction) {
     let bar = BAR.load(Relaxed) as HWND;
     let Some(card) = HOST.with_borrow(|h| h.queue.find(uid).filter(|c| !c.leaving).cloned()) else { return };
     match (action, &card.source) {
-        (CardAction::Dismiss, _) => { HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); tick_and_render(hwnd); }
+        (CardAction::Write | CardAction::Send | CardAction::Press(_), _) => super::reply::answer(&card, action),
+        (CardAction::Dismiss, _) => { super::reply::close(&card); HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); tick_and_render(hwnd); }
         (CardAction::ToggleExpand, _) => { HOST.with_borrow_mut(|h| { h.queue.toggle_expand(uid); h.dirty = true; }); tick_and_render(hwnd); }
         (CardAction::OpenApp | CardAction::OpenCard, ToastSource::App { notif_id, aumid }) => {
             activate_app(hwnd, uid, *notif_id, aumid, &card.app);
@@ -174,7 +176,7 @@ unsafe fn actionable_card_at(sx: i32, sy: i32) -> Option<(u64, Option<CardAction
     HOST.with_borrow(|h| {
         let layout = h.last_layout.as_ref()?;
         for (c, slot) in h.queue.visible.iter().zip(layout.cards.iter()) {
-            let frame = h.anims.get(&c.uid).map_or(ShapeFrame { shape: slot.target_shape, opacity: 1.0, content_alpha: 1.0 }, |a| a.sample(now));
+            let frame = h.anims.get(&c.uid).map_or(ShapeFrame { shape: slot.target_shape, opacity: 1.0, content_alpha: 1.0 }, |a| h.swipe.place(c.uid, a.sample(now), now));
             let fallback;
             let (bx, bw): (i32, &[(CardAction, i32)]) = match h.measures.get(&c.uid) {
                 Some((_, m)) => (m.btn_x, &m.btn_widths),
@@ -205,8 +207,12 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         WM_MOUSEMOVE => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
             ClientToScreen(hwnd, &mut pt);
-            let (hover, hot, chip_hot) = hit_test(pt.x, pt.y);
             let now = Instant::now();
+            if HOST.with_borrow_mut(|h| { let on = h.swipe.drag(pt.x, SCALE.get().max(0.5), now); if on { h.pressed = None; } on }) {
+                tick_and_render(hwnd);
+                return 0;
+            }
+            let (hover, hot, chip_hot) = hit_test(pt.x, pt.y);
             let changed = HOST.with_borrow_mut(|h| {
                 if !h.tracking {
                     let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
@@ -224,9 +230,11 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             if changed { tick_and_render(hwnd); }
             0
         }
+        WM_MOUSELEAVE if HOST.with_borrow(|h| h.swipe.holding()) => { HOST.with_borrow_mut(|h| h.tracking = false); 0 } // a held card stays held
         WM_MOUSELEAVE | WM_CANCELMODE | WM_CAPTURECHANGED => {
             let now = Instant::now();
             HOST.with_borrow_mut(|h| {
+                h.swipe.release(f32::MAX, now, false); // taken away from the pointer: back to its place
                 h.flush_elapsed(now);
                 (h.tracking, h.hover_uid, h.hot, h.pressed, h.chip_hot) = (false, None, None, None, false);
                 h.queue.set_hover(None);
@@ -239,13 +247,27 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             ClientToScreen(hwnd, &mut pt);
             let target = press_target_at(pt.x, pt.y);
             let changed = HOST.with_borrow_mut(|h| { let prev = h.pressed; h.pressed = target; prev != h.pressed });
+            if let Some(PressTarget::CardBody(uid) | PressTarget::CardBtn(uid, _)) = target {
+                HOST.with_borrow_mut(|h| h.swipe.press(uid, pt.x, Instant::now()));
+                SetCapture(hwnd);
+            }
             if changed { tick_and_render(hwnd); }
             0
         }
         WM_LBUTTONUP => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
             ClientToScreen(hwnd, &mut pt);
-            let down = HOST.with_borrow_mut(|h| h.pressed.take());
+            let (now, reduced) = (Instant::now(), !winrust_common::motion::enabled());
+            let (down, thrown) = HOST.with_borrow_mut(|h| {
+                let w = h.last_layout.as_ref().and_then(|l| l.cards.first()).map_or(1.0, |c| c.target_shape.w);
+                (h.pressed.take(), h.swipe.release(w, now, reduced))
+            });
+            if GetCapture() == hwnd { ReleaseCapture(); } // clears the hover too: the next move sets it again
+            if let Some((uid, out)) = thrown {
+                if out { super::reply::close_uid(uid); HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); }
+                tick_and_render(hwnd);
+                return 0;
+            }
             let up = press_target_at(pt.x, pt.y);
             match match_press_release(down, up) {
                 Some(PressTarget::ClearAll) => super::api::clear_all(),

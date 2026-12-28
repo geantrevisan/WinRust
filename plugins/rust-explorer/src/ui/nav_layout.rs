@@ -6,7 +6,7 @@ use super::nav_pins::NAV;
 pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
     let (active_list, main_list, glist) = ST.with(|c| c.try_borrow().map_or((ptr::null_mut(), ptr::null_mut(), ptr::null_mut()), |s| (s.list, s.main_list, s.glist)));
     let nav = NAVWND.get() as HWND;
-    let (top, status) = (chrome_height(cw), sc(STATUS_H));
+    let status = sc(STATUS_H);
     let (mut nc_w, mut rest, mut old_client_w) = (0, 0, 0);
     let main_details = !main_list.is_null() && SendMessageW(main_list, LVM_GETVIEW, 0, 0) == LV_VIEW_DETAILS as isize;
     if !main_list.is_null() {
@@ -23,7 +23,18 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
         let max_nw = (cw - rest - nc_w - sc(80) - sc(LIST_MARGIN)).max(sc(NAV_MIN_W));
         nw = nw.min(max_nw);
     }
+    let moved = skin::set_pane(nw); // the top strip begins where a full-height pane ends
+    let top = chrome_height(cw);
+    let chrome = ST.with(|c| c.try_borrow().map_or(ptr::null_mut(), |s| s.tab));
+    if moved && !chrome.is_null() {
+        MoveWindow(chrome, 0, 0, cw, top, 1);
+        place_edit(chrome);
+        InvalidateRect(chrome, ptr::null(), 0);
+        status_dirty(GetParent(chrome));
+    }
     let h = (ch - top - status).max(0);
+    let nav_top = skin::pane_top(top);
+    let (nav_h, nav_after) = if skin::tall() { ((ch - nav_top).max(0), HWND_TOP) } else { (h, HWND_BOTTOM) }; // over the strip, or beside it
     let lx = nw + sc(LIST_MARGIN);
     let side = crate::details::window();
     let dw = crate::details::pane_w((cw - sc(LIST_MARGIN)).max(0), nw);
@@ -51,7 +62,7 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
     let count = 1 + (!main_list.is_null() as i32) + (!glist.is_null() as i32) + (!side.is_null() as i32);
     let mut hdwp = BeginDeferWindowPos(count);
     if !hdwp.is_null() {
-        hdwp = DeferWindowPos(hdwp, nav, ptr::null_mut(), 0, top, nw, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        hdwp = DeferWindowPos(hdwp, nav, nav_after, 0, nav_top, nw, nav_h, SWP_NOACTIVATE);
         if !hdwp.is_null() && !side.is_null() {
             hdwp = DeferWindowPos(hdwp, side, ptr::null_mut(), cw - dw, top, dw, h, SWP_NOZORDER | SWP_NOACTIVATE | if live { SWP_NOCOPYBITS } else { 0 });
         }
@@ -63,7 +74,7 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
         }
         if !hdwp.is_null() { EndDeferWindowPos(hdwp); }
     } else {
-        MoveWindow(nav, 0, top, nw, h, 1);
+        SetWindowPos(nav, nav_after, 0, nav_top, nw, nav_h, SWP_NOACTIVATE);
         if !side.is_null() { MoveWindow(side, cw - dw, top, dw, h, 1); }
         if !main_list.is_null() { MoveWindow(main_list, lx, top, new_list_w, h, 1); }
         if !glist.is_null() { MoveWindow(glist, lx, top, new_list_w, h, 1); }
@@ -101,9 +112,9 @@ pub(crate) unsafe fn relayout_pane(h: HWND) {
 
 /// Chrome on top, the pane on the left (hidden when the window is narrow), the list takes the rest.
 pub unsafe fn layout_children(cw: i32, ch: i32) {
+    layout_nav_and_list(cw, ch); // first: the height of the top strip depends on the pane's width
     let chrome = ST.with(|c| c.try_borrow().map_or(ptr::null_mut(), |s| s.tab));
     MoveWindow(chrome, 0, 0, cw, chrome_height(cw), 1);
-    layout_nav_and_list(cw, ch);
 }
 
 /// The pane's scroll offset after moving by `by` px: never past the first or the last item.

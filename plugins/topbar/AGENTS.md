@@ -12,13 +12,13 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `edge.rs` | the pointer at the screen's edge: when the hidden dock comes back or leaves. |
 | `app_icon.rs` | The app-icon size rule, kept free of Windows calls so it can be tested on any host. |
 | `appmenu/` | the right click menu of a button and moving the bar between monitors. |
-| `apps/` | programs, shortcuts, package ids and their icons. |
+| `apps/` | programs, shortcuts, package ids and their icons (`even.rs`: trims wide transparent margins, so app icons look equally large). |
 | `bar_click.rs` | primary bar click dispatch. |
 | `bar_input.rs` | mouse, wheel, button drag, and capture handlers for the main bar window. |
 | `bar_proc.rs` | main bar window procedure (`wndproc`). |
 | `bar_state.rs` | core bar constants, option table, and shared thread-local/atomic state. |
 | `bar_timer.rs` | `WM_TIMER` dispatch for the main bar window. |
-| `buttons/` | the window list, the buttons, their order, layout and hit testing. |
+| `buttons/` | the window list, the buttons, their order, layout and hit testing. `lead.rs`: the system items (Start, search, Task View, bin, gear) and their order, saved in `%APPDATA%\topbar-system-order.txt`; `carry.rs`: hold, drag and drop of an item, which pins a running app dropped among the pins; `drag.rs`: the sliding of the others. |
 | `clip.rs` + `clip/` | Win+Shift+S: interactive snip overlay (`actions.rs`, `capture.rs`, `draw.rs`, `input.rs`, `paint_view.rs`, `text_tool.rs`, `wnd.rs`), Region/Window/Full, inline annotations (Pen/Box/Ellipse/Arrow/Text/Blur/Redact), Pin, Edit, Save, OCR, Copy. Win+Shift+R opens it on Video: the selection is recorded by `rec.rs`. `topbar --clip [video]` opens it without a bar. |
 | `clip/ui.rs` | Pure layout, hit-testing, and geometry for the snip overlay (host-tested). |
 | `clock.rs` | clock texts, their settings, and the Discord badge. |
@@ -70,9 +70,16 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `mac/mod.rs` | macOS dock sizing, status layout, bell, width animation, and submodule re-exports. |
 | `mac/shapes.rs` | macOS dock rounded primitives and vector glyphs. |
 | `mac/system.rs` | macOS dock welcome page, user avatar, DIB helper, and update-aware power actions. |
+| `buttons/corner.rs` | The order of the groups and symbols in the corner by the clock, and dragging them (file format: `common/src/corner.rs`). |
+| `menubar/` | The optional menu bar at the top of the screen: `model`/`appmenus` (what it shows, the front program's own menus), `menus`, `wnd`, `draw`, `skin` (its macOS look), `meters/` (CPU, memory, GPU, disk, network and the panel with the programs that use them), `meter_menu` (how a meter looks). Safe look: `topbar --preview menubar <hwnd>`. |
+| `paint/see.rs` | How much shows through panels, menus and tips. Oxid has its own glass and ignores it. |
+| `search_with.rs` | What Search opens: our card, the file manager's search (`rust-explorer --find`), Start or Windows' own. |
+| `settings/rows_strip.rs` | Bar settings rows of the menu bar, the search choice, the place of notifications and the opacities. |
+| `notify_ui/` | The notification cards: `queue` (which show), `place` (where), `anim`/`spring`, `card`/`draw`, `input`, `reply` (the app's buttons, the field to write in, who wrote), `swipe` (a card dragged sideways past half is dismissed). |
+| `native_toast/` | Windows' own notification banners while our bar is the taskbar: made see-through and replaced by our card, shown beside the bar when they have something the card cannot show (a list) or no card came (`rules.rs` pure, `read.rs` UI Automation: what a banner says, its click; `live.rs` keeps the buttons and reply field of a card in step with the banner; `picture.rs` cuts the sender's photo out of it). |
 | `notif.rs` | The notifications under the calendar (#126): Windows keeps them, UserNotificationListener reads and dismisses |
 | `options.rs` | the settings files and use counters. |
-| `paint/` | drawing the bar (`mod.rs`, `bar.rs`, `icons.rs`, `logo.rs`, `side_clock.rs`, `surface.rs`, `vertical.rs`, `paint_tests.rs`). |
+| `paint/` | drawing the bar (`mod.rs`, `bar.rs`, `icons.rs`, `logo.rs`, `side_clock.rs`, `surface.rs`, `vertical.rs`, `paint_tests.rs`; `bar_view.rs`: a test that paints the whole bar without a bar and, with `WINRUST_BAR_VIEW` set to a folder, keeps the pictures there). |
 | `pinmatch.rs` | Which pin a window belongs to: the rule that puts a window on a pinned button, kept apart from the Win32 code |
 | `pins.rs` | pinned apps: load, pin, unpin, drop a file on the bar. |
 | `placement/` | the work area and how windows fit around the bar (`mod.rs`, `fit.rs`, `unlock.rs`, `explorer_appbar.rs`: direct Explorer `Shell_TrayWnd` AppBar registration for native Windows snapping). |
@@ -120,6 +127,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `week.rs` | the week number of a date by the region's rule (pure, tested) |
 | `widgets/gpu.rs` | GPU utilization and VRAM usage via PDH and DXGI, sampled on a worker. |
 | `widgets/net.rs` | the network speed: adapter counters read on a worker. |
+| `widgets/disk.rs` | the disks' load, read on a worker. |
 | `widgets.rs` | widgets: the built-in processor and memory ones (#205) and the mods'. The `widget` blocks of the mods run in r |
 | `wmi.rs` | WMI over COM: what used to be a PowerShell `Get-CimInstance` (~0.5 s and a new process per call). / Connects t |
 | `workarea.rs` | The strip the bar reserves on a monitor: pure geometry, kept apart from the Win32 code so it also compiles and |

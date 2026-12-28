@@ -40,7 +40,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: &RECT) {
     let lit = hv(4998, held || HOT.get());
     let w = sc(4) + (sc(4) as f32 * lit).round() as i32;
     let right = cr.right - sc(NAV_GRIP + 1);
-    fill(dc, rc(right - w, top, right, bottom), mix(pal().bg, pal().text, if held { 0.55 } else { 0.28 + 0.14 * lit }), w);
+    fill(dc, rc(right - w, top, right, bottom), mix(skin::pane(), pal().text, if held { 0.55 } else { 0.28 + 0.14 * lit }), w);
 }
 
 /// The pointer is on the strip or left it; gives `on` back.

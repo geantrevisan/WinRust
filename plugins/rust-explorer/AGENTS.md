@@ -37,8 +37,10 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `menus/` | the context menus and "open terminal here". |
 | `navigate/` | going to folders, the address bar, tabs, views and drive names (`mod.rs`, `view.rs`, `zoom.rs` = frame-paced Ctrl+wheel zoom, `tabs.rs`, `scrolls.rs`, `targets.rs` = names of the places and what is above each, `typed.rs` makes a full path of what is typed there (`..`, `Sub`, `shell:startup`), `ejected.rs` closes the tabs of an ejected drive). |
 | `newfile/` | "New" submenu: registry ShellNew file types with their icons, plus "Shortcut…" (`shortcut.rs`, #1888) and "New file type…". |
+| `notice/` | the card at the bottom of the window that tells what was done or what failed, with Undo (`rules.rs`: texts, times and places, pure; `window.rs`: the card itself). |
 | `openwith.rs` | "Open with…" (#667): Windows' picker when Explorer is the shell, else our own list of the file type's programs (`IAssocHandler`) and "Choose another app…". |
 | `ownstyle.rs` | the file manager's own theme (#1426, "Theme" in the View menu): as the bar, as Windows' app mode, or a fixed style. |
+| `look_menu.rs` | "Appearance" and "Window opacity" in the View menu; `ui/skin.rs` holds what the looks (macOS, Deepin, GNOME, Windows) differ in: colours, corners, the full-height left pane. Unit tests see the Windows look unless they set `skin::TRY`. |
 | `pins.rs` | Rust Explorer's ordered Quick access list, independent of the Windows Shell's pins. |
 | `places.rs` | wallpaper, the saved window place and where the desktop icons may go. |
 | `power.rs` | The shut-down box behind Alt+F4 on the desktop (#189). |
@@ -51,11 +53,11 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `share/` | The Share submenu: the Windows share dialog, the share window of the program that syncs the files (`cloud.rs`), apps, `share.txt`. |
 | `shellwin.rs` | Makes the file manager findable as a shell window (`SHOpenFolderAndSelectItems`). |
 | `slideshow.rs` | Windows' desktop slideshow (`slideshow.ini`, `Desktop Slideshow` key), moved on by a background thread while Explorer is not the shell (#1934). |
-| `startup.rs` | the command line and handing a folder to an open window. |
+| `startup.rs` | the command line and handing a folder to an open window (`--find`: with the search box ready). |
 | `state.rs` | shared types (`Row`, `Hist`, `Tab`, `State`), constants (`MENU_*`, `BIN`) and TLS state. |
 | `thumbicons/` | asynchronous, cached placeholder icons for the thumbnail and grouped icon views (`mod.rs`, `cache.rs`, `queue.rs`: extracts high-DPI shell icons off the UI thread and installs them in paced UI slices). |
 | `thumbq.rs` | which picture of a folder is made next: on-screen rows first, those more than a screenful away wait (pure, tested). |
-| `ui/` | window look and controls (`mod.rs`, `dialog_dpi.rs` = a dialog at the scale of its own monitor, `frame.rs`, `thumb_rename.rs`, `list_draw.rs`, `overlays/` (`mod.rs`, `checks.rs`: shortcut arrows and item check boxes (#2759)), `groups.rs`, `columns.rs`, `column_drag.rs`, `fitted.rs` = the columns next to the names (off by default), `marquee.rs`, `list_proc.rs`, `tab_bar.rs`, `layout.rs`, `paint.rs`, `status.rs`, `tips.rs`, `chrome.rs`, `nav_pins.rs`, `drives.rs`, `nav_sections.rs` = the three folding sections of the left pane, `nav_sections/save.rs` = the row that saves the `\\server` place on screen, `drive_tiles.rs`, `nav_layout.rs`, `nav_bar.rs` = the scrollbar of the left pane, `nav_paint.rs`, `nav_icons.rs` = the pane's coloured icons (off by default), `tests.rs`). |
+| `ui/` | window look and controls (`mod.rs`, `caption.rs` = the caption buttons, `usable.rs` = which toolbar commands can be used now, `dialog_dpi.rs` = a dialog at the scale of its own monitor, `frame.rs`, `thumb_rename.rs`, `list_draw.rs`, `overlays/` (`mod.rs`, `checks.rs`: shortcut arrows and item check boxes (#2759)), `groups.rs`, `columns.rs`, `column_drag.rs`, `fitted.rs` = the columns next to the names (off by default), `marquee.rs`, `list_proc.rs`, `tab_bar.rs`, `layout.rs`, `paint.rs`, `status.rs`, `tips.rs`, `chrome.rs`, `nav_pins.rs`, `drives.rs`, `nav_sections.rs` = the three folding sections of the left pane, `nav_sections/save.rs` = the row that saves the `\\server` place on screen, `drive_tiles.rs`, `nav_layout.rs`, `nav_bar.rs` = the scrollbar of the left pane, `nav_paint.rs`, `nav_icons.rs` = the pane's coloured icons (off by default), `tests.rs`). |
 | `undo/` | Ctrl+Z / Ctrl+Y undo and redo of file operations; `menu.rs` = their rows in the folder's menu. |
 | `viewmode.rs` | the named views (extra large, large, medium, small icons, details) and their menu. |
 | `wall.rs` | desktop wallpaper painting. |

@@ -1,6 +1,6 @@
 //! То, что опрос читает не каждый такт или может ждать другую программу, диск или драйвер: службы, заголовки окон,
 //! зависшие окна, пользователи, сведения о дисках, файлы процессов, температура GPU. Идёт в потоке опроса (`gather`), не в окне.
-use crate::{gpu, hw, suspect, sys};
+use crate::{faults::{Cause, Fault, Hung, Watch}, gpu, hw, suspect, sys};
 use std::collections::{HashMap, HashSet};
 use sysinfo::System;
 
@@ -24,6 +24,7 @@ pub struct Slow {
     users: HashMap<u32, (u64, Option<String>)>,
     /// Last-queried drive letters per physical disk number.
     disks: HashMap<u32, String>,
+    watch: Watch,
 }
 
 /// `None` — на этом такте не читалось, остаётся прежнее.
@@ -32,7 +33,10 @@ pub(super) struct SlowSample {
     pub svcs: Option<Vec<sys::Svc>>,
     pub titles: Option<HashMap<u32, String>>,
     pub storage: Option<hw::StorageTopology>,
-    pub hung: Vec<(u32, String)>,
+    pub hung: Vec<Hung>,
+    /// Why the hung ones do not answer, as far as it can be seen, and the freezes and leaks that are over.
+    pub causes: Vec<(u32, Cause)>,
+    pub faults: Vec<Fault>,
     pub temps: HashMap<Luid, f32>,
     /// Процессы, файла которых нет.
     pub gone: HashSet<u32>,
@@ -61,11 +65,15 @@ impl Slow {
             },
             hw::volumes_total,
         );
+        let hung = sys::hung_windows();
+        let (faults, causes) = self.watch.look(dt, sys, &hung);
         SlowSample {
             svcs: self.every(5.0).then(sys::services),
             titles: self.every(2.0).then(sys::window_titles),
             storage,
-            hung: sys::hung_windows(),
+            hung,
+            causes,
+            faults,
             temps: self.temps(),
             gone: self.gone(sys.processes().values().map(|p| (p.pid().as_u32(), p.exe().map(|e| e.display().to_string()).unwrap_or_default()))),
             new_users: resolve_users_with(&mut self.users, sys.processes().values().map(|p| (p.pid().as_u32(), p.start_time())), sys::process_user),

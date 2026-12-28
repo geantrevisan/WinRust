@@ -6,6 +6,7 @@ mod boost;
 mod data;
 mod draw;
 mod events;
+mod faults;
 mod gpu;
 mod hw;
 mod model;
@@ -121,7 +122,8 @@ fn main() {
     // Без прав администратора диспетчер не закроет защищённые процессы (Malwarebytes и т.п.): перезапускаемся через
     // задачу планировщика — с правами и без UAC. "--tray" передаём файлом: у задачи нет аргументов.
     let tray_flag = store::dir().join("tray.flag");
-    if !sys::is_admin() {
+    let preview = winrust_common::style::previewing() && !sys::is_admin();
+    if !sys::is_admin() && !preview {
         if args.iter().any(|a| a == "--tray") {
             let _ = std::fs::create_dir_all(store::dir());
             let _ = std::fs::write(&tray_flag, "");
@@ -136,7 +138,7 @@ fn main() {
     // Мьютекс берём после перезапуска с правами администратора: иначе его держал бы промежуточный процесс.
     let title = t!("Диспетчер задач", "Task Manager", ar: "إدارة المهام", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器", es: "Administrador de tareas", de: "Task-Manager", fr: "Gestionnaire des tâches", tr: "Görev Yöneticisi", tw: "工作管理員", uk: "Диспетчер завдань", pl: "Menedżer zadań");
     let restarting = sys::is_admin() && args.first().is_some_and(|a| a == "--restart-admin");
-    if !single::claim(restarting) {
+    if !preview && !single::claim(restarting) {
         // consumed here too: a flag left behind would keep every later launch hidden
         let from_tray = sys::is_admin() && std::fs::remove_file(&tray_flag).is_ok();
         if !args.iter().any(|a| a == "--tray") && !from_tray && !tray_flag.exists() {
@@ -153,7 +155,7 @@ fn main() {
         sys::start_real_taskmgr(&fallback_args, true);
     }));
     let hidden = args.iter().any(|a| a == "--tray") || (sys::is_admin() && std::fs::remove_file(&tray_flag).is_ok()); // запуск из автозагрузки: сразу в трей
-    if bring_running_forward(hidden) {
+    if !preview && bring_running_forward(hidden) {
         return; // одно окно, как у системного диспетчера: каждый Ctrl+Shift+Esc не плодит копии (#172)
     }
     nwg::enable_visual_styles();
@@ -216,7 +218,6 @@ fn main() {
 
     let ui = Ui {
         page,
-        nav_open: false,
         th: ui::current_theme(true),
         last_style: winrust_common::style::style(),
         rows: vec![],
@@ -232,6 +233,8 @@ fn main() {
         drag: None,
         hscroll: 0.0,
         hdrag: None,
+        fault_sel: None,
+        fault_scroll: 0.0,
         perf_sel: draw::PerfKind::Cpu,
         toast: None,
         tip: None,
@@ -266,6 +269,7 @@ fn main() {
         startup_asked: Cell::new(0),
         startup_got: Cell::new(0),
         startup_read: std::sync::mpsc::channel(),
+        fault_read: std::sync::mpsc::channel(),
     });
     app.apply_theme();
     app.update_tray_meter();
@@ -274,6 +278,7 @@ fn main() {
         Page::History => app.data.borrow_mut().load_history(),
         _ => {}
     }
+    app.load_faults();
     app.rebuild();
     events::run_loop(app, !hidden);
 }

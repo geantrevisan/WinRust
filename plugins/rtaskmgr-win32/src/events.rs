@@ -150,6 +150,10 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
                 a.on_gathered();
                 Some(0)
             }
+            FAULTS_READ => {
+                a.on_faults_read();
+                Some(0)
+            }
             STARTUP_READ => {
                 a.on_startup_read();
                 Some(0)

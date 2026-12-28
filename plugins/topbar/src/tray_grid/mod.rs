@@ -6,7 +6,7 @@ use super::*;
 mod glyph;
 mod paint;
 
-pub(crate) use glyph::{ink_glyph, ink_text, invalidate, metrics};
+pub(crate) use glyph::{ink_glyph, ink_glyph_in, ink_text, invalidate, metrics};
 pub(crate) use paint::{paint_system_h, paint_system_v};
 
 pub(crate) const SYS_LANG_FULL: i32 = 42;
@@ -50,9 +50,10 @@ impl Grid {
         Self { icon, slot, gap, pct, lang, wifi: slot, vol: slot, bat, dev, end: SYS_END_PAD }
     }
 
-    /// Logical `(width, height)` box into which every status glyph's ink bounds are uniformly fitted.
+    /// Logical `(width, height)` box into which every status glyph's ink bounds are uniformly fitted: as tall as a tray
+    /// icon's own drawing, wide enough for a battery.
     pub(crate) fn glyph_box(self) -> (i32, i32) {
-        (self.icon + 4, (self.icon * 11 / 16).max(11))
+        (self.icon + 4, self.icon * 13 / 16)
     }
 
     /// Total logical length of the system status group for the visible items.
@@ -162,7 +163,7 @@ mod tests {
         assert_eq!(g.lang, SYS_LANG_FULL);
         assert_eq!(g.bat, 24 + 4 + 30);
         assert_eq!(g.dev, g.bat);
-        assert_eq!(g.glyph_box(), (20, 11));
+        assert_eq!(g.glyph_box(), (20, 13));
 
         // Single CJK character ("中" / "英") shares the uniform icon slot horizontally.
         let cjk = Grid::new(16, 30, "中", false, true);
@@ -176,7 +177,7 @@ mod tests {
         assert_eq!((lo.icon, lo.slot, lo.pct), (16, 24, 20));
         let hi = Grid::new(32, 48, "ENG", false, true);
         assert_eq!((hi.icon, hi.slot, hi.pct), (22, 30, 48));
-        assert_eq!(hi.glyph_box(), (26, 15));
+        assert_eq!(hi.glyph_box(), (26, 17));
 
         // Hiding the PC battery percentage collapses the battery slot to the icon slot on both orientations.
         let no_pct_h = Grid::new(16, 30, "ENG", false, false);
@@ -197,9 +198,9 @@ mod tests {
         assert!(large_text.bat > small_text.bat);
 
         let (bw, bh) = small_text.glyph_box();
-        assert_eq!((glyph_px_for_dpi(1.0, bw), glyph_px_for_dpi(1.0, bh)), (20, 11));
-        assert_eq!((glyph_px_for_dpi(1.5, bw), glyph_px_for_dpi(1.5, bh)), (30, 17));
-        assert_eq!((glyph_px_for_dpi(2.0, bw), glyph_px_for_dpi(2.0, bh)), (40, 22));
+        assert_eq!((glyph_px_for_dpi(1.0, bw), glyph_px_for_dpi(1.0, bh)), (20, 13));
+        assert_eq!((glyph_px_for_dpi(1.5, bw), glyph_px_for_dpi(1.5, bh)), (30, 20));
+        assert_eq!((glyph_px_for_dpi(2.0, bw), glyph_px_for_dpi(2.0, bh)), (40, 26));
     }
 
     #[test]

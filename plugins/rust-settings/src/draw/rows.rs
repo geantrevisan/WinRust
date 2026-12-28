@@ -5,6 +5,10 @@ use super::values::{Value, groups, value, value_switch, value_text};
 use super::video::walls_row;
 use super::*;
 
+fn loading_text() -> &'static str {
+    t!("Загрузка…", "Loading…", ar: "جارٍ التحميل…", ja: "読み込み中…", pt: "Carregando…", zh: "正在加载…", cs: "Načítání…", es: "Cargando…", de: "Wird geladen…", fr: "Chargement…", tr: "Yükleniyor…", tw: "載入中…", ko: "불러오는 중…", uk: "Завантаження…", pl: "Wczytywanie…")
+}
+
 pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll: i32, hover: Option<usize>, ink: &mut Ink) {
     unsafe {
         let Some(pg) = a.pages.get(a.page) else { return };
@@ -32,6 +36,11 @@ pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll:
                 }
             }
         });
+        if pg.rows.is_empty() {
+            // its reading takes a moment
+            ink.icon(26.0, "\u{E895}", RECT { left: cl, top: view.top + p(96), right: cr, bottom: view.top + p(132) }, t.dim, DT_CENTER);
+            ink.body(14.5, loading_text(), RECT { left: cl, top: view.top + p(136), right: cr, bottom: view.top + p(164) }, t.dim, DT_CENTER);
+        }
         let mut playing: Option<winrust_common::live_wallpaper::Live> = None;
         let mut preview: Option<(Option<std::path::PathBuf>, Option<std::time::SystemTime>)> = None;
         let found = a.found.as_ref().and_then(|(section, name)| find::place(&pg.rows, section, name));
@@ -123,6 +132,14 @@ pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll:
                         glass::fill_rounded_on(g, RECT { right: bar.left + w, ..bar }, t.accent, 1.0, rd(6));
                     });
                 }
+                Row::Meter(label, value, share) => {
+                    let line = RECT { top: r.top + p(6), bottom: r.top + p(30), ..inner };
+                    let vw = text_width(mem, body, value);
+                    ink.body(14.5, label, RECT { right: (line.right - vw - p(12)).max(line.left), ..line }, t.fg, DT_LEFT);
+                    ink.body(14.5, value, line, t.dim, DT_RIGHT);
+                    let bar = RECT { left: inner.left, top: r.bottom - p(16), right: inner.right, bottom: r.bottom - p(10) };
+                    glass::with_canvas(mem, |g| glass::meter(g, bar, *share, &t));
+                }
                 Row::Cycle(label, value, op) => {
                     let chev = !matches!(op, Op::Nop | Op::Hidden) && (listed(*op) || !matches!(op, Op::Topology));
                     let vr = RECT { right: inner.right - if chev { p(22) } else { 0 }, ..inner };
@@ -131,19 +148,19 @@ pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll:
                         else { a.pick.as_ref().is_some_and(|pk| pk.row == i) };
                     let value = value_text(i, || if let Op::AppOut(pid) = op { audio::app_out::text(*pid) } else { value() });
                     let list = gallery || listed(*op);
-                    let fw = if list || hint.is_some() || t.themed { (text_width(mem, body, &value) + p(42)).min((inner.right - inner.left) * 3 / 5) } else { 0 };
+                    let fw = if list || hint.is_some() || t.themed { (text_width(mem, body, &value) + p(46)).min((inner.right - inner.left) * 3 / 5) } else { 0 };
                     let lr = if hint.is_some() || t.themed { RECT { right: (inner.right - fw - p(10)).max(inner.left), ..inner } } else { inner };
                     row_label(ink, label, hint, r, lr, if matches!(op, Op::Hidden) { t.accent } else { t.fg }, t.dim, &p);
                     if list {
-                        let f = RECT { left: inner.right - fw, right: inner.right + p(6), top: r.top + p(10), bottom: r.bottom - p(10) };
+                        let f = RECT { left: inner.right - fw, right: inner.right, top: r.top + p(10), bottom: r.bottom - p(10) };
                         glass::with_canvas(mem, |g| glass::field(g, f, &t, rd(16), if open { 1.0 } else { 0.0 }));
                     }
-                    let vr = RECT { left: inner.right - (inner.right - inner.left) * 3 / 5 + p(12), right: vr.right - if list { p(4) } else { 0 }, ..vr };
+                    let vr = RECT { left: inner.right - (inner.right - inner.left) * 3 / 5 + p(12), right: vr.right - if list { p(10) } else { 0 }, ..vr };
                     ink.body(14.5, &value, vr, if open { t.accent } else if list { t.fg } else { t.dim }, DT_RIGHT);
                     if chev {
                         // a list opens (chevron down, up while open); other rows act on a click
                         let g = if !list { "\u{E76C}" } else if open { "\u{E70E}" } else { "\u{E70D}" };
-                        ink.icon(13.0, g, inner, if open { t.accent } else { t.dim }, DT_RIGHT);
+                        ink.icon(13.0, g, RECT { right: inner.right - if list { p(10) } else { 0 }, ..inner }, if open { t.accent } else { t.dim }, DT_RIGHT);
                     }
                 }
                 Row::Adapter(ad, open) => {
@@ -205,6 +222,7 @@ pub(super) unsafe fn paint_rows(mem: HDC, a: &App, t: Theme, view: RECT, scroll:
                     RestoreDC(mem, sv);
                 }
                 Row::PowerOrder => topbar_opts::position_ui::paint_power_order(mem, ink, r, &t, a.dpi),
+                Row::CornerOrder(kind) => topbar_opts::corner_ui::paint(mem, ink, r, *kind, &t, a.dpi),
                 Row::BarMenuItem(ci, sep, first) => topbar_opts::barmenu_ui::paint_row(mem, ink, r, *ci, *sep, *first, &t, a.dpi),
                 Row::BarPreview(_, k) | Row::BarPosition(k) => {
                     let (top, sv, whole) = (r.top - p(ROW_H * *k as i32), SaveDC(mem), ink.clip);

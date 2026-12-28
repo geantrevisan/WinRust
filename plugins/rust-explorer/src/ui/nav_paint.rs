@@ -18,12 +18,13 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
-    let bg = CreateSolidBrush(pal().bg);
-    FillRect(dc, &cr, bg);
-    DeleteObject(bg);
+    let card = skin::pane_card(cr.right, skin::pane_top(0), cr.bottom);
+    skin::paint_pane(dc, cr, card);
+    if let Some(c) = card { IntersectClipRect(dc, c.left, 0, c.right, c.bottom - sc(4)); } // no row over its round corners
     winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
     SetBkMode(dc, TRANSPARENT as i32);
     let (f_txt, f_head, f_glyph, f_small) = (kept_font(13, 400, ui_face()) as HFONT, kept_font(12, 600, ui_face()) as HFONT, kept_font(16, 400, winrust_common::style::icon_face()) as HFONT, kept_font(11, 400, ui_face()) as HFONT);
+    let f_chevron = kept_font(10, 400, winrust_common::style::icon_face()) as HFONT;
     let f_pin = kept_font(11, 400, winrust_common::style::icon_face()) as HFONT;
     let of = SelectObject(dc, f_txt);
     // where we are = the deepest item that contains the current folder
@@ -36,21 +37,24 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let gap = NAVGAP.get().filter(|_| drag_sec.is_some());
     let gap_line = |dc: HDC, y: i32| fill(dc, rc(sc(24), y - sc(1), cr.right - sc(24), y + sc(1)), pal().accent, sc(1));
     let spacing = compact::cur();
-    let right = cr.right - sc(8) - nav_bar::room(&cr); // where the rows end
+    let edge = skin::pane_inset();
+    let right = cr.right - sc(8) - edge / 2 - nav_bar::room(&cr); // where the rows end
     NAV.with_borrow(|n| {
         let here = n.iter().enumerate().filter(|(_, it)| !it.path.as_os_str().is_empty() && is_inside(&cur, &it.path.to_string_lossy().to_lowercase())).max_by_key(|(_, it)| (it.path.as_os_str().len(), it.glyph != FAVORITE_GLYPH)).map(|(i, _)| i);
+        let docked = docked_drives(n, cr.bottom, NAVSCROLL.get()).is_some(); // a line then parts the rows that stay from those that scroll
         for (i, it, y) in pane_rows(n, cr.bottom, NAVSCROLL.get()) {
-            if this_pc(&it.path) { fill(dc, rc(sc(12), y, cr.right - sc(12), y + 1), pal().line, 0); }
+            if docked && this_pc(&it.path) { fill(dc, rc(sc(12) + edge, y, cr.right - sc(12) - edge, y + 1), pal().line, 0); }
             if it.path.as_os_str().is_empty() {
-                paint_heading(dc, it, i, y, right, hot, pin_hot, f_head, f_glyph);
+                paint_heading(dc, it, i, y, right, hot, pin_hot, f_head, f_chevron);
                 continue;
             }
             let hgt = nav_h(it);
-            let r = rc(sc(8), y, right, y + hgt);
+            let r = rc(sc(8) + edge, y, right, y + hgt);
+            let (lit, lit_ink) = skin::here();
             let (th, ta) = (hv(5000 + i as i32, hot == i as i32), hv(6000 + i as i32, here == Some(i)));
             let p = press_t(5000 + i as i32);
-            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
-            if ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
+            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(skin::pane(), pal().hover, th), lit, ta), pal().accent, 0.3 * p), skin::row_corner()); }
+            if ta > 0.01 && !skin::tall() { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
             let label = labels::color(&it.path);
             let inset = if it.glyph == FAVORITE_GLYPH { sc(12) } else { 0 }; // below "Favorites"
             let line = rc(r.left + inset, y, r.right, y + sc(spacing.nav_row)); // the title line (a drive has its usage bar below it)
@@ -65,7 +69,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 ImageList_Draw(himl as _, icon, dc, line.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
             } else {
                 SelectObject(dc, f_glyph);
-                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| mix(pal().dim, pal().accent, ta));
+                let ink = label.filter(|_| inset > 0).unwrap_or_else(|| mix(skin::glyph_ink(it.glyph), lit_ink.unwrap_or(pal().accent), ta));
                 text(dc, it.glyph, rc(line.left + sc(10), line.top, line.left + sc(40), line.bottom), ink, DT_CENTER);
             }
             SelectObject(dc, f_txt);
@@ -78,12 +82,12 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 end -= sc(18);
             }
             if let Some(c) = label.filter(|_| inset == 0) { spot(dc, end - sc(8), (line.top + line.bottom) / 2, c); end -= sc(18); }
-            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), mix(pal().dim, pal().text, ta.max(th)), DT_LEFT);
+            text(dc, &it.title, rc(line.left + sc(48), line.top, end, line.bottom), mix(mix(pal().dim, pal().text, ta.max(th).max(0.7)), lit_ink.unwrap_or(pal().text), ta), DT_LEFT);
             if let Some(drive) = it.cap {
                 let bar = rc(r.left + sc(48), y + sc(spacing.nav_bar), r.right - sc(14), y + sc(spacing.nav_bar + 4));
-                usage_bar(dc, bar, pal().bg, drive);
+                usage_bar(dc, bar, mix(skin::pane(), lit, ta), drive);
                 SelectObject(dc, f_small);
-                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), pal().dim, DT_LEFT);
+                text(dc, &free_text(drive), rc(bar.left, bar.bottom + sc(1), r.right - sc(8), y + hgt - sc(2)), mix(pal().dim, lit_ink.unwrap_or(pal().dim), ta), DT_LEFT);
             }
             if let Some(ref sec) = drag_sec {
                 if sec.contains(&i) && gap == Some(i - sec.start) { gap_line(dc, y); }
@@ -91,10 +95,11 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             }
         }
     });
+    SelectClipRgn(dc, ptr::null_mut());
     nav_bar::paint(dc, &cr);
     let grip = hv(4999, NAV_DRAG.get().is_some() || NAV_GRIP_HOT.get());
     let gw = if grip > 0.05 { sc(2).max(2) } else { 1 };
-    fill(dc, rc(cr.right - gw, 0, cr.right, cr.bottom), mix(pal().line, pal().accent, grip), 0); // hairline/splitter between the pane and the list
+    if !skin::tall() || grip > 0.05 { fill(dc, rc(cr.right - gw, 0, cr.right, cr.bottom), mix(pal().line, pal().accent, grip), 0); } // hairline/splitter between the pane and the list
     FRAME.with(|f| f.show(wdc, &cr));
     SelectObject(dc, of);
     if BUSY.get() { winrust_common::frames::next(hwnd, 4); } else { KillTimer(hwnd, 4); }

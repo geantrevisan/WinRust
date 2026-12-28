@@ -4,7 +4,7 @@
 use super::*;
 use std::path::PathBuf;
 
-pub(crate) mod barmenu_ui; pub(crate) mod cards; pub(crate) mod editors;
+pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod notice_ui; mod themes_ui; mod top_ui; pub(crate) mod cards; pub(crate) mod editors;
 pub(crate) mod position_ui;
 pub(crate) mod preview;
 mod preview_buttons;
@@ -83,6 +83,13 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (99, "topbar-join-copies.txt", false), // 90..=96 are the Start power buttons, 97 the tiler
     (102, "topbar-cal-jump.txt", true), (108, "topbar-no-aot-border.txt", true), // on: the months glide; accent border on always-on-top windows
     (109, "topbar-opaque-maximized.txt", false), // 1: bar turns 100% opaque while a window is maximized on its monitor (#4153)
+    (112, "topbar-menu-bar.txt", false), (113, "topbar-menu-bar-no-status.txt", true), // the menu bar at the top of the screen
+    (114, "topbar-toast-no-reply.txt", true), (115, "topbar-toast-no-picture.txt", true), (116, "topbar-toast-no-text.txt", true),
+    (117, "topbar-menu-bar-look.txt", false), (118, "topbar-menu-bar-once.txt", false), // like on a Mac; nothing twice
+    (119, "topbar-menu-bar-cpu.txt", false), (120, "topbar-menu-bar-memory.txt", false), (121, "topbar-menu-bar-gpu.txt", false),
+    (122, "topbar-menu-bar-disk.txt", false), (123, "topbar-menu-bar-traffic.txt", false), // 130..=132 are top_ui.rs's
+    (124, "topbar-menu-bar-no-network.txt", true), (125, "topbar-menu-bar-no-sound.txt", true), (126, "topbar-menu-bar-no-battery.txt", true),
+    (127, "topbar-menu-bar-no-search.txt", true), (128, "topbar-menu-bar-no-clock.txt", true), (129, "topbar-menu-bar-no-menus.txt", true),
     (110, "topbar-no-tray-line.txt", false), // 1: no hairline between the app buttons and the tray side
 ];
 fn appdata_dir() -> Option<PathBuf> {
@@ -219,6 +226,7 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
         56 => clock_format().date_first,
         57 => clock_format().inline,
         70..=77 => return enhancements::flag(id),
+        130..=132 => return top_ui::flag(id),
         60..=69 => return editors::extra_flag_state(id),
         START_POWER_FLAG_BASE..=96 => appdata_dir().is_none_or(|d| start_power_shown_in(&d, id - START_POWER_FLAG_BASE)),
         _ => {
@@ -260,6 +268,7 @@ pub(crate) fn toggle_flag(id: u8) {
             set_clock_format(f);
         }
         70..=77 => enhancements::toggle(id),
+        130..=132 => top_ui::toggle(id),
         60..=69 => editors::extra_toggle_flag(id),
         START_POWER_FLAG_BASE..=96 => {
             if let Some(d) = appdata_dir() {
@@ -285,12 +294,12 @@ pub(crate) fn choice_value<const ID: u8>() -> String {
 
 pub(crate) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
     if matches!(id, 80..=84) { return enhancements::choices(id); }
-    sections::choices(id)
+    themes_ui::choices(id).or_else(|| top_ui::choices(id)).unwrap_or_else(|| sections::choices(id))
 }
 
 pub(crate) fn choose(id: u8, i: usize) {
     if matches!(id, 80..=84) { return enhancements::choose(id, i); }
-    sections::choose(id, i);
+    if !themes_ui::choose(id, i) && !top_ui::choose(id, i) { sections::choose(id, i); }
 }
 
 pub(crate) fn rows() -> Vec<Row> {
@@ -339,7 +348,7 @@ mod tests {
         assert_eq!(cards::grid_cols(460), 2);
         assert_eq!(cards::grid_cols(680), 2);
         assert_eq!(cards::grid_cols(860), 2);
-        assert_eq!(card_count(), 9);
+        assert_eq!(card_count(), 13);
     }
 
     #[test]
@@ -442,7 +451,7 @@ mod tests {
         assert!(sel.is_some_and(|i| i < 3));
         // Choice 29 must not collide with any other BarOpt choice ID in sections, editors, or enhancements.
         let mut seen = HashSet::new();
-        for view in [cards::TopbarView::Island, cards::TopbarView::Position, cards::TopbarView::Buttons, cards::TopbarView::Windows, cards::TopbarView::Shots, cards::TopbarView::Clock, cards::TopbarView::More, cards::TopbarView::Enhancements] {
+        for view in [cards::TopbarView::Island, cards::TopbarView::Position, cards::TopbarView::Buttons, cards::TopbarView::Corner, cards::TopbarView::Windows, cards::TopbarView::Notices, cards::TopbarView::Shots, cards::TopbarView::Clock, cards::TopbarView::More, cards::TopbarView::Enhancements] {
             for row in sections::rows_for(view) {
                 let inner = match row { Row::Hint(r, _) => *r, other => other };
                 if let Row::Cycle(_, _, Op::BarOpt(id)) = inner {
@@ -506,8 +515,8 @@ mod tests {
         for (id, file) in want {
             assert!(FLAGS.contains(&(id, file, false)), "missing or inverted flag ({id}, {file})");
         }
-        let buttons = sections::rows_for(cards::TopbarView::Buttons);
-        assert!(buttons.iter().any(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::BarFlag(88))))));
+        let corner = sections::rows_for(cards::TopbarView::Corner);
+        assert!(corner.iter().any(|r| matches!(r, Row::Hint(inner, _) if matches!(inner.as_ref(), Row::Switch(_, _, Op::BarFlag(88))))));
         let clock = sections::rows_for(cards::TopbarView::Clock);
         for id in [80u8, 81, 82] {
             assert!(clock.iter().any(|r| matches!(r, Row::Switch(_, _, Op::BarFlag(x)) if *x == id)), "missing clock toggle {id}");
@@ -524,8 +533,8 @@ mod tests {
         assert!(!(START_POWER_FLAG_BASE..=96).contains(&98));
         assert_ne!(98, tiler::FLAG);
         assert!(editors::extra_flag_state(98).is_none());
-        let buttons = sections::rows_for(cards::TopbarView::Buttons);
-        assert!(buttons.iter().any(|r| matches!(r, Row::Switch(_, _, Op::BarFlag(98)))));
+        let corner = sections::rows_for(cards::TopbarView::Corner);
+        assert!(corner.iter().any(|r| matches!(r, Row::Switch(_, _, Op::BarFlag(98)))));
         // Reset in editors.rs deletes every file in FLAGS.
         assert!(include_str!("editors.rs").contains("for &(_, f, _) in FLAGS"));
         let dir = std::env::temp_dir().join(format!("wr_bar_hibernate_opt_test_{}", std::process::id()));
@@ -634,8 +643,8 @@ mod tests {
         assert!(!(START_POWER_FLAG_BASE..=96).contains(&107));
         assert_ne!(107, tiler::FLAG);
         assert!(editors::extra_flag_state(107).is_none());
-        let buttons = sections::rows_for(cards::TopbarView::Buttons);
-        assert!(buttons.iter().any(|r| matches!(r, Row::Switch(_, _, Op::BarFlag(107)))));
+        let corner = sections::rows_for(cards::TopbarView::Corner);
+        assert!(corner.iter().any(|r| matches!(r, Row::Switch(_, _, Op::BarFlag(107)))));
         let dir = std::env::temp_dir().join(format!("wr_vram_opt_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

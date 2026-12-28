@@ -48,9 +48,9 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Вырез (у края)", "Notch (on the edge)", ar: "نتوء (على الحافة)", ja: "ノッチ (端に接する)", pt: "Entalhe (na borda)", zh: "刘海（贴边）", es: "Muesca (en el borde)", tw: "瀏海（貼齊邊緣）", uk: "Виріз (біля краю)", fr: "Encoche (au bord)", de: "Notch (am Rand)", tr: "Çentik (kenarda)", pl: "Wcięcie (przy krawędzi)").into(),
         ], Some(read_opt("topbar-island-notch.txt").min(1) as usize)),
         1 => (vec![
-            t!("Тонкая черта", "A tiny line", ar: "خط صغير جدًا", tw: "細線", zh: "细线", es: "Una línea fina", uk: "Тонка риска", fr: "Un petit trait", de: "Eine kleine Linie", tr: "Küçük bir çizgi", pl: "Cienka kreska").into(),
-            t!("Ничего", "Nothing", ar: "لا شيء", tw: "無", zh: "不显示", es: "Nada", uk: "Нічого", fr: "Rien", de: "Nichts", tr: "Hiçbir şey", pl: "Nic").into(),
-            t!("Часы", "The clock", ar: "الساعة", tw: "時鐘", zh: "时钟", es: "El reloj", uk: "Годинник", fr: "L’horloge", de: "Die Uhr", tr: "Saat", pl: "Zegar").into(),
+            t!("Тонкая черта", "A tiny line", pt: "Uma linha fina", ar: "خط صغير جدًا", tw: "細線", zh: "细线", es: "Una línea fina", uk: "Тонка риска", fr: "Un petit trait", de: "Eine kleine Linie", tr: "Küçük bir çizgi", pl: "Cienka kreska").into(),
+            t!("Ничего", "Nothing", pt: "Nada", ar: "لا شيء", tw: "無", zh: "不显示", es: "Nada", uk: "Нічого", fr: "Rien", de: "Nichts", tr: "Hiçbir şey", pl: "Nic").into(),
+            t!("Часы", "The clock", pt: "O relógio", ar: "الساعة", tw: "時鐘", zh: "时钟", es: "El reloj", uk: "Годинник", fr: "L’horloge", de: "Die Uhr", tr: "Saat", pl: "Zegar").into(),
         ], Some(island_rest() as usize)),
         2 => (vec!["80%", "100%", "125%", "150%", "180%"].into_iter().map(Into::into).collect(), idx(&ISLAND_SIZES, read_opt("topbar-island-alert-size.txt"))),
         3 => (vec![
@@ -107,9 +107,9 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("График", "Graph", ar: "رسم بياني", ja: "グラフ", pt: "Gráfico", zh: "波形", es: "Gráfico", tw: "圖表", uk: "Графік", fr: "Graphique", de: "Diagramm", tr: "Grafik", pl: "Wykres").into(),
         ], Some(read_opt("topbar-widget-cpu.txt").min(2) as usize)),
         14 => (vec![
-            t!("Выкл", "Off", ar: "إيقاف", zh: "关闭", es: "Desactivado", tw: "關閉", uk: "Вимк", fr: "Désactivé", de: "Aus", tr: "Kapalı", pl: "Wył.").into(),
-            t!("Значки в ряд", "Horizontal icons", ar: "أيقونات أفقية", zh: "横排图标", es: "Iconos horizontales", tw: "橫排圖示", uk: "Значки в ряд", fr: "Icônes en ligne", de: "Symbole nebeneinander", tr: "Yatay simgeler", pl: "Ikony w rzędzie").into(),
-            t!("Список", "Vertical list", ar: "قائمة عمودية", zh: "竖排列表", es: "Lista vertical", tw: "直向清單", uk: "Список", fr: "Liste verticale", de: "Senkrechte Liste", tr: "Dikey liste", pl: "Lista pionowa").into(),
+            t!("Выкл", "Off", pt: "Desligado", ar: "إيقاف", zh: "关闭", es: "Desactivado", tw: "關閉", uk: "Вимк", fr: "Désactivé", de: "Aus", tr: "Kapalı", pl: "Wył.").into(),
+            t!("Значки в ряд", "Horizontal icons", pt: "Ícones na horizontal", ar: "أيقونات أفقية", zh: "横排图标", es: "Iconos horizontales", tw: "橫排圖示", uk: "Значки в ряд", fr: "Icônes en ligne", de: "Symbole nebeneinander", tr: "Yatay simgeler", pl: "Ikony w rzędzie").into(),
+            t!("Список", "Vertical list", pt: "Lista vertical", ar: "قائمة عمودية", zh: "竖排列表", es: "Lista vertical", tw: "直向清單", uk: "Список", fr: "Liste verticale", de: "Senkrechte Liste", tr: "Dikey liste", pl: "Lista pionowa").into(),
         ], Some(match read_opt("topbar-start-recent.txt") { 2 => 1, 1 => 2, _ => 0 })),
         15 => (power_orders(), Some(read_opt("topbar-power-order.txt").min(5) as usize)),
         16 => { let d = delay_names(); (vec![d[1].clone(), d[0].clone(), d[2].clone()], Some(read_opt("topbar-preview-delay.txt").min(2) as usize)) }
@@ -154,10 +154,7 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Windows 10", "Windows 10", ja: "Windows 10", pt: "Windows 10", zh: "Windows 10", cs: "Windows 10", es: "Windows 10", de: "Windows 10", fr: "Windows 10", tr: "Windows 10", tw: "Windows 10", ko: "Windows 10", uk: "Windows 10", pl: "Windows 10").into(),
             t!("Windows 11", "Windows 11", ja: "Windows 11", pt: "Windows 11", zh: "Windows 11", cs: "Windows 11", es: "Windows 11", de: "Windows 11", fr: "Windows 11", tr: "Windows 11", tw: "Windows 11", ko: "Windows 11", uk: "Windows 11", pl: "Windows 11").into(),
         ], Some(start_logo_index(read_opt("topbar-start-icon.txt")))),
-        32 => (vec![
-            t!("Справа", "Right", ar: "يمين", ja: "右", pt: "Direita", zh: "右侧", es: "Derecha", de: "Rechts", fr: "Droite", tr: "Sağ", tw: "右側", ko: "오른쪽", uk: "Справа", pl: "Po prawej").into(),
-            t!("Слева", "Left", ar: "يسار", ja: "左", pt: "Esquerda", zh: "左侧", es: "Izquierda", de: "Links", fr: "Gauche", tr: "Sol", tw: "左側", ko: "왼쪽", uk: "Зліва", pl: "Po lewej").into(),
-        ], Some(read_opt("topbar-notify-side.txt").min(1) as usize)),
+        32 => (winrust_common::bar_presets::notice_places().map(Into::into).to_vec(), Some(read_opt("topbar-notify-side.txt").min(7) as usize)),
         34 => (vec![
             t!("Авто", "Auto", ar: "تلقائي", ja: "自動", pt: "Auto", zh: "自动", cs: "Automaticky", es: "Automático", de: "Auto", fr: "Auto", tr: "Otomatik", tw: "自動", ko: "자동", uk: "Авто", pl: "Auto").into(),
             t!("Всегда", "Always", ar: "دائمًا", ja: "常に", pt: "Sempre", zh: "始终", cs: "Vždy", es: "Siempre", de: "Immer", fr: "Toujours", tr: "Her zaman", tw: "始終", ko: "항상", uk: "Завжди", pl: "Zawsze").into(),
@@ -204,7 +201,7 @@ pub(super) fn choose(id: u8, i: usize) {
         25 => { let f = clock_format(); set_clock_format(ClockFormat { date: i.min(3) as u8, ..f }); }
         29 => write_opt(super::HIDE_SLIDE_FILE, if i <= 2 { i as u32 } else { 0 }, 0),
         30 => write_opt("topbar-start-icon.txt", match i { 1 => 1, 2 => 2, _ => 0 }, 0),
-        32 => write_opt("topbar-notify-side.txt", i.min(1) as u32, 0),
+        32 => write_opt("topbar-notify-side.txt", i.min(7) as u32, 0),
         34 => write_opt(NO_TOASTS_FILE, toast_mode_value(i), 0),
         _ => { super::editors::extra_choose(id, i); }
     }
@@ -224,7 +221,7 @@ pub(super) fn rows_for(view: super::cards::TopbarView) -> Vec<Row> {
                 sw_h::<0>(t!("Показывать вверху экрана", "Show at the top of the screen", ar: "إظهار أعلى الشاشة", ja: "画面上部に表示", pt: "Mostrar no topo da tela", zh: "在屏幕顶部显示", es: "Mostrar en la parte superior de la pantalla", tw: "顯示於螢幕頂端", uk: "Показувати вгорі екрана", fr: "Afficher en haut de l’écran", de: "Oben auf dem Bildschirm anzeigen", tr: "Ekranın üstünde göster", pl: "Pokazuj u góry ekranu"),
                     t!("Наведите на верхний край; клик держит 10 с, ПКМ закрывает", "Hover top edge to open · click holds 10 s · right-click closes", ar: "مرّر فوق الحافة العلوية للفتح · النقر يُبقيه 10 ثوانٍ · النقر الأيمن يُغلق", zh: "悬停顶部边缘展开 · 单击保持 10 秒 · 右键关闭", tw: "游標移至頂端展開 · 按一下維持 10 秒 · 右鍵關閉", es: "Pasa por el borde superior · clic mantiene 10 s · clic der. cierra", ja: "上端に合わせると展開・クリックで10秒固定・右クリックで閉じる", pt: "Passe no topo · clique mantém 10 s · botão direito fecha", uk: "Наведіть на верхній край · клік тримає 10 с · ПКМ закриває", fr: "Pointez le bord supérieur pour ouvrir · un clic maintient 10 s · clic droit pour fermer", de: "Zum Öffnen auf den oberen Rand zeigen · Klick hält 10 s · Rechtsklick schließt", tr: "Açmak için üst kenarın üzerine gel · tıklama 10 sn tutar · sağ tık kapatır", pl: "Najedź na górną krawędź, aby otworzyć · kliknięcie przytrzymuje 10 s · prawy przycisk zamyka")),
                 ch::<0>(t!("Форма", "Shape", ar: "الشكل", ja: "形", pt: "Forma", zh: "形状", es: "Forma", tw: "形狀", uk: "Форма", fr: "Forme", de: "Form", tr: "Şekil", pl: "Kształt")),
-                ch_h::<1>(t!("В покое", "When idle", ar: "عند الخمول", tw: "閒置時", zh: "空闲时", es: "En reposo", uk: "У спокої", fr: "Au repos", de: "Im Leerlauf", tr: "Boştayken", pl: "W spoczynku"),
+                ch_h::<1>(t!("В покое", "When idle", pt: "Em repouso", ar: "عند الخمول", tw: "閒置時", zh: "空闲时", es: "En reposo", uk: "У спокої", fr: "Au repos", de: "Im Leerlauf", tr: "Boştayken", pl: "W spoczynku"),
                     t!("Что показывает свёрнутая капсула", "What the collapsed pill shows", ar: "ما تُظهره الكبسولة المطوية", zh: "收起时胶囊显示的内容", tw: "收合時膠囊顯示的內容", es: "Qué muestra la cápsula contraída", ja: "折りたたみ時に表示する内容", pt: "O que a cápsula recolhida mostra", uk: "Що показує згорнута капсула", fr: "Ce que montre la pastille repliée", de: "Was die eingeklappte Pille zeigt", tr: "Kapalı hapın gösterdiği", pl: "Co pokazuje zwinięta pigułka")),
                 ch_h::<31>(t!("Непрозрачность острова", "Island opacity", ar: "عتامة الجزيرة", ja: "アイランドの不透明度", pt: "Opacidade da ilha", zh: "灵动岛不透明度", cs: "Krytí ostrova", es: "Opacidad de la isla", de: "Deckkraft der Insel", fr: "Opacité de l’île", tr: "Ada opaklığı", tw: "動態島不透明度", ko: "아일랜드 불투명도", uk: "Непрозорість острова", pl: "Krycie wyspy"),
                     t!("Независимо от прозрачности панели задач", "Independent of taskbar opacity", ar: "بشكل مستقل عن عتامة شريط المهام", ja: "タスクバーの不透明度とは独立して設定", pt: "Independente da opacidade da barra de tarefas", zh: "独立于任务栏不透明度", cs: "Nezávisle na krytí hlavního panelu", es: "Independiente de la opacidad de la barra de tareas", de: "Unabhängig von der Deckkraft der Taskleiste", fr: "Indépendant de l’opacité de la barre des tâches", tr: "Görev çubuğu opaklığından bağımsız", tw: "獨立於工作列不透明度", ko: "작업 표시줄 불투명도와 별도로 설정", uk: "Незалежно від прозорості панелі завдань", pl: "Niezależnie od krycia paska zadań")),

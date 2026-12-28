@@ -56,7 +56,7 @@ pub fn boot_log() -> &'static BootLog {
 }
 
 /// "2026-07-22 20:22" of the event log, which is UTC, on this computer's clock.
-fn local_time(utc: &str) -> Option<String> {
+pub(crate) fn local_time(utc: &str) -> Option<String> {
     use windows_sys::Win32::{Foundation::SYSTEMTIME, System::Time::SystemTimeToTzSpecificLocalTime};
     let n: Vec<u16> = utc.split(['-', ' ', ':']).map(|p| p.parse().ok()).collect::<Option<_>>()?;
     let &[y, m, d, h, min] = n.as_slice() else { return None };
@@ -67,7 +67,7 @@ fn local_time(utc: &str) -> Option<String> {
 }
 
 /// The newest `max` events of a channel as XML, one `<Event>` after another (what `wevtutil qe /f:xml /rd:true` prints).
-pub(super) fn events_xml(channel: &str, query: &str, max: usize) -> String {
+pub(crate) fn events_xml(channel: &str, query: &str, max: usize) -> String {
     use windows_sys::Win32::System::EventLog::*;
     let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let mut out = String::new();

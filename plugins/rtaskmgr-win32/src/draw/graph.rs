@@ -45,10 +45,12 @@ impl GraphBuffers {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw(&mut self, g: &G, r: R, series: &[(&VecDeque<f32>, Rgb)], shade: Option<(&VecDeque<f32>, Rgb)>, ymax: f32, grid: bool, tag: Option<&str>) {
         let th = g.th;
-        g.fill(r, th.bg.lerp(if th.dark { Rgb(0, 0, 0) } else { Rgb(255, 255, 255) }, 0.12));
+        // small ones are rounded less
+        let radius = g.px(10.0).min(r.h() / 7);
+        g.round(r, radius, Some(th.panel.lerp(th.bg, 0.45)), None);
         if grid {
-            let (cols, rows) = (20, 10);
-            let gc = th.border.lerp(th.bg, 0.25);
+            let (cols, rows) = (6, 4);
+            let gc = th.border.lerp(th.bg, 0.15);
             for i in 1..cols {
                 g.vline(r.l + r.w() * i / cols, r.t, r.b, gc);
             }
@@ -56,23 +58,23 @@ impl GraphBuffers {
                 g.hline(r.l, r.r, r.t + r.h() * i / rows, gc);
             }
         }
-        g.with_clip(r.inset(1), || {
+        g.with_round_clip(r, radius, || {
             let lines = series.iter().filter(|(data, _)| data.len() >= 2).enumerate();
             for (i, &(data, color)) in lines.clone() {
-                g.polygon(self.polygon(i, r, data, ymax), th.bg.lerp(color, 0.28));
+                g.shade(self.polygon(i, r, data, ymax), r, color, (0.42, 0.05));
             }
             if let Some((data, color)) = shade.filter(|(d, _)| d.len() >= 2) {
-                g.polygon(self.polygon(series.len(), r, data, ymax), th.bg.lerp(color, 0.55));
+                g.shade(self.polygon(series.len(), r, data, ymax), r, color, (0.5, 0.35));
             }
             for (i, &(_, color)) in lines {
-                g.polyline(self.line(i), color, g.px(1.5).max(1));
+                g.polyline(self.line(i), color, g.px(1.6).max(1));
             }
         });
         let first = series.first().map_or(th.border, |s| s.1);
         if let Some(tag) = tag {
             let bar = g.px(2.0).max(2);
             if r.w() > 4 && r.h() > bar + 2 {
-                g.fill(R::new(r.l + 1, r.t + 1, r.r - 1, r.t + 1 + bar), first);
+                g.with_round_clip(r, radius, || g.fill(R::new(r.l, r.t, r.r, r.t + 1 + bar), first));
             }
             if r.w() >= g.px(32.0) && r.h() >= g.px(26.0) {
                 let pad_x = g.px(4.0);
@@ -81,11 +83,11 @@ impl GraphBuffers {
                 let bh = g.px(14.0);
                 let badge = R::new(r.l + pad_x, r.t + pad_y, (r.l + pad_x + bw).min(r.r - g.px(2.0)), (r.t + pad_y + bh).min(r.b - g.px(2.0)));
                 let bg = th.bg.lerp(first, if th.dark { 0.22 } else { 0.14 });
-                g.fill(badge, bg);
+                g.round(badge, g.px(4.0), Some(bg), None);
                 g.text_center(badge, tag, Font::Small, first.readable_on(bg, th.text));
             }
         }
-        g.frame(r, th.bg.lerp(first, 0.75));
+        g.round(r, radius, None, Some(th.border.lerp(first, 0.30)));
     }
 }
 

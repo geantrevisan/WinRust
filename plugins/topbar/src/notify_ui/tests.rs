@@ -175,6 +175,44 @@ fn floating_mode_emerges_horizontally_from_selected_dock_endpoint() {
 }
 
 #[test]
+fn a_place_of_its_own_does_not_depend_on_the_bar() {
+    let two = |mode, edge, v: u32| {
+        let inp = anchor(mode, edge, 1.0, true).placed(v, 28);
+        (inp, stack_rects(&inp, &[96, 96], 0))
+    };
+    for (mode, edge) in [(PresentMode::Standard, BarEdge::Bottom), (PresentMode::Floating, BarEdge::Bottom), (PresentMode::Standard, BarEdge::Left)] {
+        for v in 2..=7 {
+            let (inp, lay) = two(mode, edge, v);
+            let (a, b) = (lay.cards[0].target, lay.cards[1].target);
+            let top = v < 5;
+            if top {
+                assert_eq!(a[1], inp.work[1] + 14, "{mode:?} {edge:?} {v}");
+                assert!(a[1] >= 28 && b[1] > a[3], "under the menu bar, the older one below");
+            } else {
+                assert!(a[3] <= inp.work[3] - 14 && b[3] < a[1], "{mode:?} {edge:?} {v}");
+            }
+            match v % 3 {
+                2 => assert_eq!(a[2], inp.work[2] - 14),
+                0 => assert_eq!(a[0], inp.work[0] + 14),
+                _ => {
+                    assert!((a[0] + a[2] - inp.work[0] - inp.work[2]).abs() <= 1, "in the middle");
+                    let seed = lay.cards[0].seed;
+                    assert_eq!(seed.x, a[0] as f32, "comes over the edge");
+                    assert!(if top { seed.y + seed.h <= inp.work[1] as f32 } else { seed.y >= inp.work[3] as f32 });
+                }
+            }
+            assert!(lay.cards[0].bridge.is_none());
+        }
+    }
+    // the middle of the bottom edge is where a floating dock stands: the cards stay above it, in the corners they need not
+    let (dock, lay) = two(PresentMode::Floating, BarEdge::Bottom, 7);
+    assert!(lay.cards[0].target[3] <= dock.bar[1] - 14);
+    assert_eq!(two(PresentMode::Floating, BarEdge::Bottom, 5).1.cards[0].target[3], 1032 - 14);
+    // 0 and 1 stay with the bar
+    assert_eq!(anchor(PresentMode::Floating, BarEdge::Bottom, 1.0, true).placed(0, 28).mode, PresentMode::Floating);
+}
+
+#[test]
 fn long_dock_falls_back_above_endpoint_and_stays_inside_monitor() {
     let long_dock = AnchorInput {
         mon: [1920, 0, 3840, 1080],

@@ -1,7 +1,7 @@
 use super::*;
 
 /// Queues the menu header's back button (and Esc) action for the next `menu(...)` so it renders on the first frame.
-pub(in crate::fly) fn menu_back(act: impl FnOnce() + 'static) { MBACK_NEXT.set(Some(Box::new(act))); }
+pub(crate) fn menu_back(act: impl FnOnce() + 'static) { MBACK_NEXT.set(Some(Box::new(act))); }
 
 pub(in crate::fly) fn run_menu_back() {
     let back = MBACK.take();

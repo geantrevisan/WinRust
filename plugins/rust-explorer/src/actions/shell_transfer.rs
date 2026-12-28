@@ -179,7 +179,9 @@ pub(crate) fn finish_shell_transfer(h: HWND, done: ShellTransferDone) {
     let Some(pending) = unregister(done.id) else { return };
     sh::end_async_drop(pending.async_drop, done.done);
     if done.invalidate_undo { record_unsupported(); }
+    let mut said = None;
     if let Some(action) = done.undo {
+        said = notice::done_text(&action, &cur_dir());
         arrived(&action);
         record(action);
     }
@@ -191,6 +193,7 @@ pub(crate) fn finish_shell_transfer(h: HWND, done: ShellTransferDone) {
         AfterTransfer::Refresh => after_job(h),
         AfterTransfer::Fence(fence_hwnd) => fences::after_transfer(fence_hwnd as HWND),
     }
+    notice::done(h, said);
     if let Some(err) = done.error { warn(h, &err); }
 }
 

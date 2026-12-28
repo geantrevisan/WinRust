@@ -30,6 +30,7 @@ use handlers::*;
 mod zipx; // our own ZIP engine (deflate, inflate, container)
 mod jobs; // our own copier, ZIP packer, ZIP/7z unpacker (background, progress in the status line)
 mod in_use; mod exact; // exact: files whose name an ordinary path cannot say
+mod notice; // what failed / what was done, in a card over the list instead of a message box
 mod progress; // the Windows 11 style file-operation dialog: percentage, speed, remaining time, Pause / Resume and Cancel
 mod shellwin; // registers the window as a shell window: "Show in folder" from other apps selects the file
 mod classic; // the desktop hands Explorer's own folder windows (explorer.exe /select) over to us (#342)
@@ -68,7 +69,7 @@ mod finding;
 mod edits;
 mod clipboard_file;
 mod clipcue; // the cue on files waiting on the clipboard: cut = dimmed icon, copy = outline (#681)
-mod share; mod ownstyle; // ownstyle: the file manager's own theme (#1426)
+mod share; mod ownstyle; mod look_menu; // ownstyle: the file manager's own theme (#1426)
 mod thumbq; // which picture is made next: the rows on screen first
 mod viewmode; mod selmenu; mod compact; // compact (#1786): "Decrease space between items", spacing numbers, pure and tested
 mod folder_dates; mod folders; mod shellbags; // each folder's sort order, view, visits, and Windows Explorer ShellBags fallback
@@ -141,13 +142,15 @@ fn main() {
         None
     };
     let new_window = winrust_common::launch::args().skip(1).any(|arg| arg == "--new-window");
+    let find = !bin && !desktop && winrust_common::launch::args().skip(1).any(|arg| arg == startup::FIND);
+    if find && startup::find_in_open_window() { return; }
     if !bin && !new_window && !desktop && single_marker().exists() && startup::hand_over_start() { return; }
     sh::init();
     if !bin { pins::import_explorer_once(&pins::known_folders()); }
     unsafe {
         // DPI awareness is declared in the manifest. The screen DPI is just the startup default.
         ui::init_scale();
-        ui::gdiplus_start(); ownstyle::load(); icons_only::reload(); desk_arrow::reload(); date_format::reload();
+        ui::gdiplus_start(); ownstyle::load(); ui::skin::load(); icons_only::reload(); desk_arrow::reload(); date_format::reload();
         ui::dark_mode();
         InitCommonControlsEx(&INITCOMMONCONTROLSEX { dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_LISTVIEW_CLASSES });
         if bin { sh::init(); return recycle::run(); } // OLE: for dragging out
@@ -197,6 +200,7 @@ fn main() {
             });
             // a folder opened from another app came up behind the window in front: Windows refused it the foreground (#272)
             if IsIconic(win) == 0 && GetForegroundWindow() != win { winrust_common::fg::force(win); }
+            if find { PostMessageW(win, wm::WM_FIND, 0, 0); }
             jump_list::refresh(); win
         };
         let mut msg = std::mem::zeroed();

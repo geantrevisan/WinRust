@@ -9,11 +9,11 @@ pub(crate) fn connected_text() -> &'static str {
 }
 
 pub(crate) fn title() -> &'static str {
-    t!("Экран и система", "Display & System", ar: "العرض والنظام", ja: "ディスプレイとシステム", pt: "Tela e sistema", zh: "显示与系统", cs: "Displej a systém", es: "Pantalla y sistema", de: "Anzeige und System", fr: "Écran et système", tr: "Ekran ve sistem", tw: "顯示與系統", ko: "디스플레이 및 시스템", uk: "Екран і система", pl: "Ekran i system")
+    t!("Главная", "Home", ar: "الرئيسية", ja: "ホーム", pt: "Início", zh: "主页", cs: "Domů", es: "Inicio", de: "Startseite", fr: "Accueil", tr: "Giriş", tw: "首頁", ko: "홈", uk: "Головна", pl: "Start")
 }
 
 pub(crate) fn subtitle() -> String {
-    let what = t!("Управление системой", "System controls", ar: "عناصر التحكم في النظام", ja: "システムの操作", pt: "Controles do sistema", zh: "系统控制", cs: "Ovládání systému", es: "Controles del sistema", de: "Systemfunktionen", fr: "Commandes du système", tr: "Sistem denetimleri", tw: "系統控制", ko: "시스템 제어", uk: "Керування системою", pl: "Sterowanie systemem");
+    let what = t!("Самое нужное в одном месте", "What you use most, in one place", ar: "الأكثر استخدامًا في مكان واحد", ja: "よく使う設定をひとつに", pt: "O que você mais usa, em um só lugar", zh: "常用设置，集中一处", cs: "Nejpoužívanější na jednom místě", es: "Lo que más usas, en un solo lugar", de: "Das Wichtigste an einem Ort", fr: "L’essentiel au même endroit", tr: "En çok kullandıklarınız tek yerde", tw: "常用設定，集中一處", ko: "자주 쓰는 설정을 한곳에", uk: "Найпотрібніше в одному місці", pl: "Najczęściej używane w jednym miejscu");
     DISP.with_borrow(|d| if d.name.is_empty() { what.into() } else { format!("{what} • {}", d.name) })
 }
 
@@ -21,6 +21,11 @@ pub(crate) fn subtitle() -> String {
 fn disk_text(letter: char, free: u64, total: u64) -> String {
     let gb = |b: u64| (b as f64 / (1u64 << 30) as f64).round() as u64;
     format!("{letter}: {}", drive_used_text(&gb(total.saturating_sub(free)).to_string(), &format!("{} GB", gb(total))))
+}
+
+/// The row itself, without the description it may come with.
+fn bare(r: &Row) -> &Row {
+    if let Row::Hint(inner, _) = r { bare(inner) } else { r }
 }
 
 pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scroll: i32, ink: &mut Ink) {
@@ -33,7 +38,7 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
     let night = fx::FX.with_borrow_mut(|f| f.knob(usize::MAX, d.night));
     let on = |r: &RECT| place(r, cw, a.dpi, scroll);
     let visible = |r: &RECT| r.bottom > p(HEAD) && r.top < ch;
-    let label = |page: usize, want: &dyn Fn(&Row) -> bool| a.pages[page].rows.iter().find(|r| want(r)).and_then(find::label).unwrap_or_default();
+    let label = |page: usize, want: &dyn Fn(&Row) -> bool| a.pages[page].rows.iter().find(|r| want(bare(r))).and_then(find::label).unwrap_or_default();
     let above = |r: RECT, dy: i32| RECT { top: r.top - p(dy), bottom: r.top - p(dy) + p(20), ..r };
     let white = rgb(255, 255, 255);
     let icon = |page: usize| if t.themed { mix(t.fg, t.accent, 0.22) } else if t.square { t.accent } else if t.light { ICONS[page].1 } else { mix(ICONS[page].1, white, 0.35) };
@@ -51,13 +56,23 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                 let box_text = RECT { left: r.left + p(12), right: r.right - p(12), ..r };
                 let row = above(r, 20);
                 match *part {
+                    Part::Device => {
+                        glass::fill_rounded_on(g, r, t.fg, 0.06 * lit, rd(28));
+                        let line = RECT { left: r.left + p(PAD), ..r };
+                        let at = tile_at(line, TILE_HEAD, a.dpi);
+                        tile(g, ink, at, "\u{E977}", rgb(94, 92, 230), t, a.dpi);
+                        let tr = RECT { left: at.right + p(14), right: r.right - p(PAD + 24), ..r };
+                        ink.bold(17.0, &snap.pc.0, RECT { top: r.top + p(14), bottom: r.top + p(40), ..tr }, t.fg, DT_LEFT);
+                        ink.body(13.0, &snap.pc.1, RECT { top: r.top + p(40), bottom: r.top + p(62), ..tr }, t.dim, DT_LEFT);
+                        ink.icon(11.0, "\u{E76C}", RECT { right: r.right - p(PAD), ..r }, mix(t.dim, t.accent, lit), DT_RIGHT);
+                    }
                     Part::Title(page) => {
                         let name = match page {
                             NET_PAGE => t!("Сеть и устройства", "Network & devices", ar: "الشبكة والأجهزة", ja: "ネットワークとデバイス", pt: "Rede e dispositivos", zh: "网络和设备", cs: "Síť a zařízení", es: "Red y dispositivos", de: "Netzwerk und Geräte", fr: "Réseau et appareils", tr: "Ağ ve aygıtlar", tw: "網路與裝置", ko: "네트워크 및 장치", uk: "Мережа та пристрої", pl: "Sieć i urządzenia"),
                             _ => &a.pages[page].title,
                         };
-                        ink.icon(16.0, ICONS[page].0, RECT { right: r.left + p(18), ..r }, icon(page), DT_LEFT);
-                        ink.bold(14.5, name, RECT { left: r.left + p(26), right: r.right - p(20), ..r }, t.fg, DT_LEFT);
+                        tile(g, ink, tile_at(r, TILE_CARD, a.dpi), ICONS[page].0, ICONS[page].1, t, a.dpi);
+                        ink.bold(14.5, name, RECT { left: r.left + p(36), right: r.right - p(20), ..r }, t.fg, DT_LEFT);
                         ink.icon(11.0, "\u{E76C}", r, mix(t.dim, t.accent, lit), DT_RIGHT);
                     }
                     Part::Bright => {
@@ -85,7 +100,7 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                     Part::Hz(k) => {
                         let hz = d.rates[d.segs[k]];
                         if k == 0 {
-                            let band = RECT { right: r.left + p(lay.cards[0].right - lay.cards[0].left - 2 * PAD), ..r };
+                            let band = RECT { right: r.left + p(lay.cards[1].right - lay.cards[1].left - 2 * PAD), ..r };
                             glass::field(g, band, t, rd(16), 0.0);
                             ink.body(13.5, label(0, &|r| matches!(r, Row::Cycle(_, _, Op::Hz))), above(band, 24), mix(t.dim, t.fg, 0.6), DT_LEFT);
                         } else {
@@ -106,10 +121,9 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                     Part::Night => {
                         ink.body(13.5, label(0, &|r| matches!(r, Row::Cycle(_, _, Op::Night))), r, t.fg, DT_LEFT);
                         glass::switch(g, r.right, (r.top + r.bottom) / 2, Some(night), t, a.dpi, true);
-                        glass::fill_rounded_on(g, RECT { top: r.bottom + p(8), bottom: r.bottom + p(8) + 1, ..r }, t.fg, 0.12, 0);
                     }
                     Part::Res => {
-                        glass::fill_rounded_on(g, r, t.fg, 0.07 * lit, rd(16));
+                        glass::field(g, r, t, rd(16), lit);
                         let text = d.cur.map_or("?".into(), |c| {
                             let best = d.best == Some((c.w, c.h));
                             format!("{} × {}{}", c.w, c.h, if best { t!(" (рекомендуется)", " (Recommended)", ar: " (موصى به)", ja: " (推奨)", pt: " (recomendada)", zh: "（推荐）", cs: " (doporučeno)", es: " (recomendada)", de: " (empfohlen)", fr: " (recommandée)", tr: " (önerilen)", tw: "（建議）", ko: " (권장)", uk: " (рекомендовано)", pl: " (zalecane)") } else { "" })
@@ -121,14 +135,15 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                         glass::field(g, r, t, rd(16), lit);
                         if let Some((letter, free, total)) = snap.disk.filter(|d| d.2 > 0) {
                             let used = (1.0 - free as f32 / total as f32).clamp(0.0, 1.0);
-                            let full = RECT { right: r.left + ((r.right - r.left) as f32 * used) as i32, ..r };
-                            glass::fill_rounded_on(g, full, if used > 0.92 { t.bad } else { t.accent }, 0.38, rd(16));
-                            ink.body(12.0, &disk_text(letter, free, total), RECT { left: r.left + p(8), right: r.right - p(4), ..r }, t.fg, DT_LEFT);
+                            let bar = RECT { left: box_text.left, right: box_text.right, top: r.bottom - p(15), bottom: r.bottom - p(9) };
+                            glass::meter(g, bar, used, t);
+                            ink.body(12.0, &disk_text(letter, free, total), RECT { top: r.top + p(6), bottom: r.top + p(28), ..box_text }, t.fg, DT_LEFT);
                         }
                     }
                     Part::Power => {
                         glass::field(g, r, t, rd(16), lit);
-                        ink.body(12.0, &snap.power, RECT { left: r.left + p(8), right: r.right - p(4), ..r }, mix(t.dim, t.fg, 0.6), DT_LEFT);
+                        ink.icon(14.0, "\u{E945}", RECT { right: r.left + p(32), ..r }, icon(2), DT_CENTER);
+                        ink.body(12.0, &snap.power, RECT { left: r.left + p(32), right: r.right - p(4), ..r }, t.fg, DT_LEFT);
                     }
                     Part::Net | Part::Bt => {
                         glass::field(g, r, t, rd(16), lit);
@@ -194,8 +209,12 @@ pub(crate) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, scrol
                             (true, Some(false)) => "\u{E7BA}",
                             _ => ICONS[page].0,
                         };
-                        ink.icon(18.0, glyph, RECT { right: r.left + p(38), ..r }, color, DT_CENTER);
-                        let tr = RECT { left: r.left + p(40), right: r.right - p(6), ..r };
+                        if t.themed && ok.is_some() {
+                            ink.icon(18.0, glyph, RECT { right: r.left + p(38), ..r }, color, DT_CENTER);
+                        } else {
+                            tile(g, ink, tile_at(RECT { left: r.left + p(10), ..r }, TILE_CARD, a.dpi), glyph, if ok == Some(false) { rgb(255, 149, 0) } else { ICONS[page].1 }, t, a.dpi);
+                        }
+                        let tr = RECT { left: r.left + p(46), right: r.right - p(6), ..r };
                         if let Some(sub) = sub {
                             ink.body(13.5, &a.pages[page].title, RECT { top: r.top + p(6), bottom: r.top + p(26), ..tr }, t.fg, DT_LEFT);
                             let sr = RECT { top: r.top + p(24), bottom: r.top + p(42), ..tr };

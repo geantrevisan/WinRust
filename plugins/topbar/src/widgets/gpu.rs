@@ -27,7 +27,7 @@ fn cached_sample(last: &'static Mutex<Option<u32>>, busy: &'static AtomicBool, s
 }
 
 /// Read all formatted double instances from a wildcard PDH counter.
-unsafe fn pdh_array(counter: usize) -> Vec<(String, f64)> {
+pub(super) unsafe fn pdh_array(counter: usize) -> Vec<(String, f64)> {
     use windows_sys::Win32::System::Performance::*;
     let (mut size, mut count) = (0u32, 0u32);
     if unsafe { PdhGetFormattedCounterArrayW(counter as _, PDH_FMT_DOUBLE, &mut size, &mut count, null_mut()) } != PDH_MORE_DATA || size == 0 {
@@ -57,11 +57,23 @@ unsafe fn pdh_array(counter: usize) -> Vec<(String, f64)> {
     }).collect()
 }
 
+type Query = OnceLock<Option<(usize, usize)>>;
+
 /// Busy percent of the graphics card as Task Manager counts it: the processes of one engine add up, the busiest engine wins.
 fn gpu_sample() -> u32 {
+    static QUERY: Query = OnceLock::new();
+    busiest_engine(engines(&QUERY).into_iter())
+}
+
+/// Percent busy of every engine for every process since the last call: the menu bar's own look, apart from the pill's.
+pub(crate) fn gpu_engines() -> Vec<(String, f64)> {
+    static QUERY: Query = OnceLock::new();
+    engines(&QUERY)
+}
+
+fn engines(query: &Query) -> Vec<(String, f64)> {
     use windows_sys::Win32::System::Performance::*;
-    static QUERY: OnceLock<Option<(usize, usize)>> = OnceLock::new();
-    let &Some((query, counter)) = QUERY.get_or_init(|| unsafe {
+    let &Some((query, counter)) = query.get_or_init(|| unsafe {
         let (mut q, mut c) = (null_mut(), null_mut());
         let path = wide(r"\GPU Engine(*)\Utilization Percentage");
         if PdhOpenQueryW(null(), 0, &mut q) != 0 {
@@ -72,18 +84,15 @@ fn gpu_sample() -> u32 {
             return None;
         }
         Some((q as usize, c as usize))
-    }) else { return 0 };
+    }) else { return Vec::new() };
     unsafe {
-        if PdhCollectQueryData(query as _) != 0 {
-            return 0;
-        }
-        busiest_engine(pdh_array(counter).into_iter())
+        if PdhCollectQueryData(query as _) != 0 { Vec::new() } else { pdh_array(counter) }
     }
 }
 
 /// The GPU percent as the bar shows it: `gpu_sample` runs on a worker, this hands back the last answer. PDH costs
 /// about a millisecond and grows with the number of GPU processes, so the bar's thread must not pay it every second.
-pub(super) fn gpu_load() -> u32 {
+pub(crate) fn gpu_load() -> u32 {
     static LAST: Mutex<Option<u32>> = Mutex::new(None);
     static BUSY: AtomicBool = AtomicBool::new(false);
     cached_sample(&LAST, &BUSY, gpu_sample)

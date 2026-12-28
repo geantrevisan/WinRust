@@ -12,8 +12,10 @@ mod apps;
 mod boot_log;
 mod sources;
 mod switch;
+pub(crate) use sources::xml_unescape;
 
 pub use boot_log::{BootLog, boot_impact, boot_log};
+pub(crate) use boot_log::{events_xml, local_time};
 #[cfg(test)]
 pub use boot_log::parse_boot_log;
 #[cfg(test)]

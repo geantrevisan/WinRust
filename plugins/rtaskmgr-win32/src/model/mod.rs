@@ -22,10 +22,11 @@ pub enum Page {
     Rules,
     Settings,
     Boost,
+    Faults,
 }
 
 /// Пункты боковой панели: страница, символ значка, подпись.
-pub static NAV: std::sync::LazyLock<[(Page, char, &'static str); 11]> = std::sync::LazyLock::new(|| [
+pub static NAV: std::sync::LazyLock<[(Page, char, &'static str); 12]> = std::sync::LazyLock::new(|| [
     (Page::Processes, '\u{E9D9}', t!("Процессы", "Processes", ar: "العمليات", ja: "プロセス", pt: "Processos", zh: "进程", es: "Procesos", de: "Prozesse", fr: "Processus", tr: "İşlemler", tw: "處理程序", uk: "Процеси", pl: "Procesy")),
     (Page::Performance, '\u{E9D2}', t!("Производительность", "Performance", ar: "الأداء", ja: "パフォーマンス", pt: "Desempenho", zh: "性能", es: "Rendimiento", de: "Leistung", fr: "Performances", tr: "Performans", tw: "效能", uk: "Продуктивність", pl: "Wydajność")),
     (Page::History, '\u{E81C}', t!("Журнал приложений", "App history", ar: "محفوظات التطبيق", ja: "アプリの履歴", pt: "Histórico de apps", zh: "应用历史记录", es: "Historial de aplicaciones", de: "App-Verlauf", fr: "Historique des applications", tr: "Uygulama geçmişi", tw: "應用程式歷程記錄", uk: "Журнал програм", pl: "Historia aplikacji")),
@@ -38,6 +39,7 @@ pub static NAV: std::sync::LazyLock<[(Page, char, &'static str); 11]> = std::syn
     (Page::Settings, '\u{E713}', t!("Параметры", "Settings", ar: "الإعدادات", ja: "設定", pt: "Configurações", zh: "设置", es: "Configuración", de: "Einstellungen", fr: "Paramètres", tr: "Ayarlar", tw: "設定", uk: "Параметри", pl: "Ustawienia")),
     // последней: настройки хранят номер открытой страницы, вставка в середину сдвинула бы его
     (Page::Boost, '\u{E945}', t!("Ускорение", "Speed", ar: "السرعة", ja: "速度", pt: "Velocidade", zh: "速度", es: "Velocidad", de: "Beschleunigung", fr: "Vitesse", tr: "Hız", tw: "速度", uk: "Прискорення", pl: "Przyspieszenie")),
+    (Page::Faults, '\u{E9F9}', t!("Сбои и зависания", "Crashes and freezes", ar: "الأعطال والتجمّد", ja: "クラッシュとフリーズ", pt: "Travamentos e falhas", zh: "崩溃和卡死", es: "Bloqueos y fallos", de: "Abstürze und Hänger", fr: "Plantages et blocages", tr: "Çökmeler ve donmalar", tw: "當機和凍結", ko: "충돌 및 멈춤", uk: "Збої та зависання", pl: "Awarie i zawieszenia")),
 ]);
 
 pub fn page_title(p: Page) -> &'static str {
@@ -79,14 +81,14 @@ pub fn columns(p: Page) -> Vec<Col> {
     use Metric::*;
     match p {
         Page::Processes => vec![
-            col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 270.0, Left),
-            col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 112.0, Left),
+            col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 250.0, Left),
+            col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 100.0, Left),
             mcol(t!("ЦП", "CPU", ar: "CPU", ja: "CPU", pt: "CPU", zh: "CPU", es: "CPU", fr: "Processeur", tw: "CPU", uk: "ЦП", de: "CPU", pl: "Procesor"), Cpu),
             mcol(t!("Память", "Memory", ar: "الذاكرة", ja: "メモリ", pt: "Memória", zh: "内存", es: "Memoria", de: "Arbeitsspeicher", fr: "Mémoire", tr: "Bellek", tw: "記憶體", uk: "Пам'ять", pl: "Pamięć"), Mem),
             mcol(t!("Диск", "Disk", ar: "القرص", ja: "ディスク", pt: "Disco", zh: "磁盘", es: "Disco", de: "Datenträger", fr: "Disque", tw: "磁碟", uk: "Диск", pl: "Dysk"), Disk),
-            Col { w: 120.0, ..mcol(t!("Сеть", "Network", ar: "الشبكة", ja: "ネットワーク", pt: "Rede", zh: "网络", es: "Red", de: "Netzwerk", fr: "Réseau", tr: "Ağ", tw: "網路", ko: "네트워크", uk: "Мережа", pl: "Sieć"), Net) }, // the header holds a speed, not a percent
+            Col { w: 108.0, ..mcol(t!("Сеть", "Network", ar: "الشبكة", ja: "ネットワーク", pt: "Rede", zh: "网络", es: "Red", de: "Netzwerk", fr: "Réseau", tr: "Ağ", tw: "網路", ko: "네트워크", uk: "Мережа", pl: "Sieć"), Net) }, // the header holds a speed, not a percent
             mcol("GPU", Gpu),
-            col(t!("Подозрительное", "Suspicious", ar: "مشبوه", ja: "不審", pt: "Suspeito", zh: "可疑", es: "Sospechoso", de: "Verdächtig", fr: "Suspect", tr: "Şüpheli", tw: "可疑", uk: "Підозріле", pl: "Podejrzane"), 140.0, Left),
+            col(t!("Подозрительное", "Suspicious", ar: "مشبوه", ja: "不審", pt: "Suspeito", zh: "可疑", es: "Sospechoso", de: "Verdächtig", fr: "Suspect", tr: "Şüpheli", tw: "可疑", uk: "Підозріле", pl: "Podejrzane"), 110.0, Left),
         ],
         Page::Users => vec![
             col(t!("Пользователь", "User", ar: "المستخدم", ja: "ユーザー", pt: "Usuário", zh: "用户", es: "Usuario", de: "Benutzer", fr: "Utilisateur", tr: "Kullanıcı", tw: "使用者", uk: "Користувач", pl: "Użytkownik"), 270.0, Left),
@@ -98,7 +100,7 @@ pub fn columns(p: Page) -> Vec<Col> {
             mcol("GPU", Gpu),
         ],
         Page::Details => vec![col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 220.0, Left), col("PID", 70.0, Right), col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 100.0, Left), col(t!("ЦП", "CPU", ar: "CPU", ja: "CPU", pt: "CPU", zh: "CPU", es: "CPU", fr: "Processeur", tw: "CPU", uk: "ЦП", de: "CPU", pl: "Procesor"), 70.0, Right), col(t!("Память", "Memory", ar: "الذاكرة", ja: "メモリ", pt: "Memória", zh: "内存", es: "Memoria", de: "Arbeitsspeicher", fr: "Mémoire", tr: "Bellek", tw: "記憶體", uk: "Пам'ять", pl: "Pamięć"), 110.0, Right), col(t!("Выделено", "Commit size", ar: "حجم التثبيت", ja: "コミット サイズ", pt: "Tamanho da confirmação", zh: "提交大小", es: "Tamaño de confirmación", fr: "Taille de validation", tw: "認可大小", uk: "Виділено", de: "Zugesicherter Speicher", pl: "Zadeklarowana"), 110.0, Right), col(t!("Диск", "Disk", ar: "القرص", ja: "ディスク", pt: "Disco", zh: "磁盘", es: "Disco", de: "Datenträger", fr: "Disque", tw: "磁碟", uk: "Диск", pl: "Dysk"), 100.0, Right), col(t!("Командная строка", "Command line", ar: "سطر الأوامر", ja: "コマンド ライン", pt: "Linha de comando", zh: "命令行", es: "Línea de comandos", de: "Befehlszeile", fr: "Ligne de commande", tr: "Komut satırı", tw: "命令列", uk: "Командний рядок", pl: "Wiersz polecenia"), 0.0, Left)],
-        Page::Services => vec![col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 200.0, Left), col("PID", 70.0, Right), col(t!("Описание", "Description", ar: "الوصف", ja: "説明", pt: "Descrição", zh: "描述", es: "Descripción", de: "Beschreibung", tr: "Açıklama", tw: "描述", uk: "Опис", pl: "Opis"), 360.0, Left), col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 110.0, Left)],
+        Page::Services => vec![col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 200.0, Left), col("PID", 70.0, Right), col(t!("Описание", "Description", ar: "الوصف", ja: "説明", pt: "Descrição", zh: "描述", es: "Descripción", de: "Beschreibung", tr: "Açıklama", tw: "描述", uk: "Опис", pl: "Opis"), 0.0, Left), col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 150.0, Left)],
         Page::Startup => vec![col(t!("Имя", "Name", ar: "الاسم", ja: "名前", pt: "Nome", zh: "名称", es: "Nombre", fr: "Nom", tr: "Ad", tw: "名稱", ko: "이름", uk: "Ім'я", de: "Name", pl: "Nazwa"), 240.0, Left), col(t!("Издатель", "Publisher", ar: "الناشر", ja: "発行元", pt: "Editor", zh: "发布者", es: "Editor", de: "Herausgeber", fr: "Éditeur", tr: "Yayıncı", tw: "發行者", uk: "Видавець", pl: "Wydawca"), 180.0, Left), col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 100.0, Left), col(t!("Замедляет загрузку", "Slows boot by", ar: "يبطئ الإقلاع بمقدار", ja: "起動を遅らせる時間", pt: "Atrasa a inicialização em", zh: "拖慢启动", es: "Retrasa el arranque", de: "Verlangsamt den Start um", fr: "Ralentit le démarrage de", tr: "Açılış gecikmesi", tw: "拖慢開機", uk: "Сповільнює завантаження на", pl: "Spowalnia start o"), 150.0, Right), col(t!("Команда", "Command", ar: "الأمر", ja: "コマンド", pt: "Comando", zh: "命令", es: "Comando", de: "Befehl", fr: "Commande", tr: "Komut", tw: "命令", uk: "Команда", pl: "Polecenie"), 0.0, Left)],
         Page::History => vec![col(t!("Время", "Time", ar: "الوقت", ja: "時刻", pt: "Hora", zh: "时间", es: "Hora", de: "Zeit", fr: "Durée", tr: "Süre", tw: "時間", uk: "Час", pl: "Czas"), 150.0, Left), col(t!("ЦП %", "CPU %", ar: "CPU %", ja: "CPU %", pt: "CPU %", zh: "CPU %", es: "CPU %", fr: "Processeur %", tw: "CPU %", uk: "ЦП %", de: "CPU %", pl: "CPU %"), 80.0, Right), col(t!("Память %", "Memory %", ar: "الذاكرة %", ja: "メモリ %", pt: "Memória %", zh: "内存 %", es: "Memoria %", de: "Arbeitsspeicher %", fr: "Mémoire %", tr: "Bellek %", tw: "記憶體 %", uk: "Пам'ять %", pl: "Pamięć %"), 90.0, Right), col(t!("Ввод-вывод КБ/с", "I/O KB/s", ar: "I/O KB/s", ja: "I/O KB/秒", pt: "E/S KB/s", zh: "I/O KB/s", es: "E/S KB/s", de: "E/A KB/s", fr: "E/S Ko/s", tr: "G/Ç KB/sn", tw: "I/O KB/s", uk: "Ввід-вивід КБ/с", pl: "We/wy KB/s"), 130.0, Right), col(t!("Сеть КБ/с", "Network KB/s", ar: "الشبكة KB/s", ja: "ネットワーク KB/秒", pt: "Rede KB/s", zh: "网络 KB/s", es: "Red KB/s", de: "Netzwerk KB/s", fr: "Réseau Ko/s", tr: "Ağ KB/sn", tw: "網路 KB/s", uk: "Мережа КБ/с", pl: "Sieć KB/s"), 110.0, Right), col(t!("Основной потребитель", "Top consumer", ar: "أكبر مستهلك", ja: "最大の使用元", pt: "Maior consumidor", zh: "占用最多", es: "Mayor consumidor", de: "Größter Verbraucher", fr: "Plus gros consommateur", tr: "En çok kullanan", tw: "耗用最多", uk: "Основний споживач", pl: "Największe użycie"), 0.0, Left)],
         Page::Boost => vec![col(t!("Что", "What", ar: "ماذا", ja: "対象", pt: "O quê", zh: "项目", es: "Qué", de: "Was", fr: "Élément", tr: "Ne?", tw: "項目", uk: "Що", pl: "Co"), 320.0, Left), col(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", fr: "État", tr: "Durum", tw: "狀態", uk: "Стан", de: "Status", pl: "Stan"), 220.0, Left), col(t!("Что делает", "What it does", ar: "ماذا يفعل", ja: "動作", pt: "O que faz", zh: "作用", es: "Qué hace", de: "Was es tut", fr: "Description", tr: "Ne yapıyor?", tw: "用途", uk: "Що робить", pl: "Co robi"), 0.0, Left)],
@@ -143,9 +145,16 @@ pub fn fmt_cpu(v: f32) -> String {
     if v < 0.05 { "0%".into() } else { format!("{}%", dec(v as f64, 1)) }
 }
 
+/// 1,234 the way it is written in the language of the texts.
+pub fn thousands(n: u64) -> String {
+    use winrust_common::Lang::*;
+    let g = group_thousands(n);
+    if dot!() { g } else { g.replace(',', if matches!(lang!(), Pt | Es | De | Tr) { "." } else { " " }) }
+}
+
 pub fn fmt_mem_ru(b: u64) -> String {
     let mb = b as f64 / 1_048_576.0;
-    if mb >= 1000.0 { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", { let g = group_thousands(mb as u64); if dot!() { g } else { g.replace(',', " ") } }) } else if mb >= 100.0 { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", dec(mb, 0)) } else { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", dec(mb, 1)) }
+    if mb >= 1000.0 { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", thousands(mb as u64)) } else if mb >= 100.0 { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", dec(mb, 0)) } else { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", dec(mb, 1)) }
 }
 
 pub fn fmt_disk_ru(bps: f64) -> String {

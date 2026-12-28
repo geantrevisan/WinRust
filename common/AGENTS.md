@@ -28,6 +28,7 @@ Use it with `#[macro_use] extern crate winrust_common;` at the crate root.
 | `mft.rs`, `mft_walk.rs`, `mft_runs.rs` | NTFS MFT reader and data-run decoding, directory-walk fallback for ReFS/other file systems (rust-search, wiztree, rs-du) |
 | `storage/` | shared physical disk topology (`volume_physical_disks`, `probe_physical_disk`, `probe_volume`), media classification (`Nvme`/`Ssd`/`Hdd`/`UnknownConservative`), `recommended_workers`, and path/cache helpers (`mod.rs`, `parse.rs`, no admin) |
 | `search/`, `apps/`, `content/`, `extract.rs` | rust-search pipe client and exclusion/pin rules (`search/{mod,rules}.rs`; `folder.rs` = names inside one folder; `wildcard.rs` = `*` and `?` in a term), Start Menu / AppsFolder catalog (`apps/{mod,shell}.rs`, feature `apps`), search inside files (`content/{mod,stamp,cache}.rs`), text extraction |
+| `proc_usage.rs`, `net_trace.rs` | processor time, memory and disk of every process in one kernel call; network by process through ETW (administrator) |
 | `power_mode.rs` | Windows' power mode (efficiency / balanced / performance), the undocumented overlay calls |
 | `launch/`, `settings/`, `power.rs`, `desktop.rs`, `fg.rs`, `place.rs`, `window_memory.rs` (a window opens with the size and place it closed with) | shell-less versions of what Explorer normally does (`launch/{mod,paths}.rs`, `settings/{mod,explorer,tray}.rs`: `ShellTray` / `find_shell_tray_wnd` validates `Shell_TrayWnd` against `%SystemRoot%\explorer.exe` PID); for elevated programs `launch::trust_env` and `launch::as_user` |
 | `startmenu.rs` | per-user Start menu appearance preferences (`%APPDATA%\WinRust\start-menu.txt`, legacy grid migration, reload broadcast) |
@@ -38,6 +39,10 @@ Use it with `#[macro_use] extern crate winrust_common;` at the crate root.
 | `msg.rs` | `msg::next`: GetMessageW for every message loop. Never write `GetMessageW(..) > 0`: a UAC prompt can fail one call and end the program (#1533) |
 | `frames.rs` | `frames::next(h, id)`: one `WM_TIMER` after the next screen frame. Use it for animation instead of a 15 / 16 ms `SetTimer` |
 | `scrollbar.rs` | the thumb of a scrollbar a window draws itself: its place, a press on the strip, dragging it (pure, tested) |
+| `meter_look.rs` | how each meter of the topbar's menu bar looks: the file, its fields and their ranges, shared by the bar and Settings (pure, tested) |
+| `bar_presets.rs` | whole looks of the bar in one click (macOS, Windows 11/10, Deepin, Linux, Minimal), the user's own ones and the way back. `apply` writes %ProgramData%\WinRust: a preview with an own APPDATA is **not** kept off it |
+| `explorer_look.rs` | the look (macOS, Deepin, GNOME, Windows) and opacity of the rust-explorer windows, shared with Settings |
+| `corner.rs` | the order of the items in the bar's corner by the clock, shared by the bar and Settings (pure, tested) |
 | `quiet.rs` | the "Do not disturb" switch shared by the bar and the notification centre |
 | `crash.rs` | `log_panics(name)`, first in `main`: writes a panic to `%LOCALAPPDATA%\WinRust\<name>-crash.log` |
 | `vulkan.rs` | `avoid()`: a Vulkan driver crashed one of our programs before, or is an old Intel one known to crash, so rust-glass draws without Vulkan (#1727); notes a crash in `%LOCALAPPDATA%\WinRust\vulkan-crash.txt` |

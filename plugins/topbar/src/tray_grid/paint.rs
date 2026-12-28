@@ -2,122 +2,81 @@
 
 use super::*;
 
-/// Paints the horizontal system status group (language, network, volume, PC battery, connected devices) on one grid.
+/// The group on a horizontal bar: the label or symbol of each item, and a battery's percent beside it.
 pub(crate) unsafe fn paint_system_h(dc: HDC, l: &Layout, hot: i32, top: i32, bot: i32, f_txt: HFONT, f_bold: HFONT) {
-    let g = metrics();
-    let cell = |x: i32, len: i32| RECT { left: x, top, right: x + len, bottom: bot };
-    let mid = (top + bot) / 2;
-    let tb = RECT { left: l.sys.0, top, right: l.sys.1, bottom: bot };
-    let lw = sc(lang_slot());
-    if lw > 0 {
-        glow(dc, LANG, hot == LANG, cell(tb.left, lw), pal().bg, pal().hover, sc(8));
-    }
-    let devs = crate::devbat::list();
-    let (pct, ac) = BAT.get();
-    let (nw, vw) = (sc(net_slot()), sc(vol_slot()));
-    let has_grp = nw > 0 || vw > 0 || pct >= 0 || !devs.is_empty();
-    let grp = RECT { left: tb.left + lw + if lw > 0 { sc(2) } else { 0 }, top, right: tb.right, bottom: bot };
-    let (tg, pg) = (
-        hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))),
-        press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)),
-    );
-    if has_grp && (tg > 0.01 || pg > 0.0) {
-        fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8));
-    }
-    if lw > 0 {
-        SelectObject(dc, f_bold);
-        paint_language(dc, cell(tb.left, lw), pal().text);
-    }
-    let themed = opt(Opt::SystemIcons) != 0;
-    let icon_side = glyph_px_for_dpi(display_scale(), g.icon);
-    let mut x = tb.left + lw;
-    if nw > 0 {
-        if !(themed && crate::status::themes::network(dc, x + nw / 2, mid, icon_side, pal().text)) {
-            let (ng, nc) = net_glyph(net());
-            ink_glyph(dc, ng, cell(x, nw), nc.unwrap_or(pal().text));
-        }
-        x += nw;
-    }
-    if vw > 0 {
-        if !(themed && crate::status::themes::speaker(dc, x + vw / 2, mid, icon_side, pal().text)) {
-            let (vol, muted) = VOL.get();
-            ink_glyph(dc, vol_glyph(vol, muted), cell(x, vw), if muted { BAD } else { pal().text });
-        }
-        x += vw;
-    }
-    let slot_px = sc(g.slot);
-    let gap_px = sc(g.gap);
-    let pct_px = sc(g.pct);
-    if pct >= 0 {
-        let col = battery_color(pct, ac, SAVER.load(Relaxed), pal().text);
-        if !(themed && crate::status::themes::battery(dc, x + slot_px / 2, mid, icon_side, col)) {
-            ink_glyph(dc, bat_glyph(pct, ac), cell(x, slot_px), col);
-        }
-        if opt(Opt::NoBatteryPct) == 0 {
-            SelectObject(dc, f_txt);
-            ink_text(dc, &format!("{pct}%"), cell(x + slot_px + gap_px, pct_px), pal().text, DT_LEFT);
-        }
-        x += sc(g.bat);
-    }
-    for d in devs {
-        ink_glyph(dc, d.glyph, cell(x, slot_px), pal().text);
-        SelectObject(dc, f_txt);
-        ink_text(dc, &format!("{}%", d.pct), cell(x + slot_px + gap_px, pct_px), if d.pct <= 15 { BAD } else { pal().text }, DT_LEFT);
-        x += sc(g.dev);
-    }
+    paint_system(dc, l.sys, hot, |x, len| RECT { left: x, top, right: x + len, bottom: bot }, false, f_txt, f_bold);
 }
 
-/// Paints the vertical side-bar system status group (language, network, volume, PC battery) on the same grid.
+/// The group on a side bar: the percent stands under its battery, and the connected devices have no room.
 pub(crate) unsafe fn paint_system_v(dc: HDC, sys: (i32, i32), hot: i32, lft: i32, rgt: i32, f_small: HFONT, f_bold: HFONT) {
+    paint_system(dc, sys, hot, |y, len| RECT { left: lft, top: y, right: rgt, bottom: y + len }, true, f_small, f_bold);
+}
+
+/// Every item except the language opens the same panel, so neighbours among them light up as one pill.
+unsafe fn paint_system(dc: HDC, sys: (i32, i32), hot: i32, cell: impl Fn(i32, i32) -> RECT, upright: bool, f_pct: HFONT, f_bold: HFONT) {
     let g = metrics();
-    let cx = (lft + rgt) / 2;
-    let cell = |y: i32, len: i32| RECT { left: lft, top: y, right: rgt, bottom: y + len };
-    let lw = sc(lang_slot());
-    if lw > 0 {
-        glow(dc, LANG, hot == LANG, cell(sys.0, lw), pal().bg, pal().hover, sc(8));
-    }
-    let (pct, ac) = BAT.get();
-    let (nw, vw) = (sc(net_slot()), sc(vol_slot()));
-    let has_grp = nw > 0 || vw > 0 || pct >= 0;
-    let grp_y = sys.0 + lw + if lw > 0 { sc(2) } else { 0 };
-    let grp = cell(grp_y, (sys.1 - grp_y).max(0));
+    let items = system_symbols_drawn();
     let (tg, pg) = (
         hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))),
         press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)),
     );
-    if has_grp && (tg > 0.01 || pg > 0.0) {
-        fill(dc, grp, mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8));
-    }
-    if lw > 0 {
-        SelectObject(dc, f_bold);
-        paint_language(dc, cell(sys.0, lw), pal().text);
+    if tg > 0.01 || pg > 0.0 {
+        let places = system_symbols(); // where they belong: the pill stands still while an item is dragged over it
+        for run in places.split(|s| s.0 == LANG).filter(|r| !r.is_empty()) {
+            let after_lang = run[0].1 > 0;
+            let from = sys.0 + run[0].1 + if after_lang { sc(2) } else { 0 };
+            let last = run[run.len() - 1];
+            let to = if Some(&last) == places.last() { sys.1 } else { sys.0 + last.1 + last.2 };
+            fill(dc, cell(from, (to - from).max(0)), mix(mix(pal().bg, tray::hover::color(), tg), pal().accent, 0.5 * pg), sc(8));
+        }
     }
     let themed = opt(Opt::SystemIcons) != 0;
-    let icon_side = glyph_px_for_dpi(display_scale(), g.icon);
-    let mut y = sys.0 + lw;
-    if nw > 0 {
-        if !(themed && crate::status::themes::network(dc, cx, y + nw / 2, icon_side, pal().text)) {
-            let (ng, nc) = net_glyph(net());
-            ink_glyph(dc, ng, cell(y, nw), nc.unwrap_or(pal().text));
-        }
-        y += nw;
-    }
-    if vw > 0 {
-        if !(themed && crate::status::themes::speaker(dc, cx, y + vw / 2, icon_side, pal().text)) {
-            let (vol, muted) = VOL.get();
-            ink_glyph(dc, vol_glyph(vol, muted), cell(y, vw), if muted { BAD } else { pal().text });
-        }
-        y += vw;
-    }
-    if pct >= 0 {
-        let slot_px = sc(g.slot);
-        let col = battery_color(pct, ac, SAVER.load(Relaxed), pal().text);
-        if !(themed && crate::status::themes::battery(dc, cx, y + slot_px / 2, icon_side, col)) {
-            ink_glyph(dc, bat_glyph(pct, ac), cell(y, slot_px), col);
-        }
-        if opt(Opt::NoBatteryPct) == 0 {
-            SelectObject(dc, f_small);
-            ink_text(dc, &format!("{pct}%"), cell(y + slot_px, sc(VERT_BAT_PCT_H)), pal().text, DT_CENTER);
+    let side = glyph_px_for_dpi(display_scale(), g.icon);
+    let middle = |r: RECT| ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    let (slot, gap, pct_w) = (sc(g.slot), sc(g.gap), sc(g.pct));
+    let percent = |at: i32, pct: i32, color: u32| {
+        SelectObject(dc, f_pct);
+        let (r, align) = if upright { (cell(at + slot, sc(VERT_BAT_PCT_H)), DT_CENTER) } else { (cell(at + slot + gap, pct_w), DT_LEFT) };
+        ink_text(dc, &format!("{pct}%"), r, color, align);
+    };
+    for (key, at, len) in items {
+        let r = cell(sys.0 + at, len);
+        let (cx, cy) = middle(r);
+        match key {
+            LANG => {
+                glow(dc, LANG, hot == LANG, r, pal().bg, pal().hover, sc(8));
+                SelectObject(dc, f_bold);
+                paint_language(dc, r, pal().text);
+            }
+            WIFI_I => {
+                if !(themed && crate::status::themes::network(dc, cx, cy, side, pal().text)) {
+                    let (glyph, color) = net_glyph(net());
+                    ink_glyph(dc, glyph, r, color.unwrap_or(pal().text));
+                }
+            }
+            VOL_I => {
+                if !(themed && crate::status::themes::speaker(dc, cx, cy, side, pal().text)) {
+                    let (vol, muted) = VOL.get();
+                    ink_glyph(dc, vol_glyph(vol, muted), r, if muted { BAD } else { pal().text });
+                }
+            }
+            BAT_I => {
+                let (pct, ac) = BAT.get();
+                let color = battery_color(pct, ac, SAVER.load(Relaxed), pal().text);
+                let r = cell(sys.0 + at, slot);
+                let (cx, cy) = middle(r);
+                if !(themed && crate::status::themes::battery(dc, cx, cy, side, color)) {
+                    ink_glyph(dc, bat_glyph(pct, ac), r, color);
+                }
+                if opt(Opt::NoBatteryPct) == 0 { percent(sys.0 + at, pct, pal().text); }
+            }
+            _ => {
+                for (i, d) in crate::devbat::list().iter().enumerate() {
+                    let x = sys.0 + at + i as i32 * sc(g.dev);
+                    ink_glyph(dc, d.glyph, cell(x, slot), pal().text);
+                    percent(x, d.pct as i32, if d.pct <= 15 { BAD } else { pal().text });
+                }
+            }
         }
     }
 }

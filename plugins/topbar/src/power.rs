@@ -12,7 +12,7 @@ mod paint;
 pub(crate) use actions::{power_keys, power_name, hibernate_glyph, power_shown, set_power_shown, power_confirm, power_question, power_verb, power_cancel, ask_power, power_click, restart_menu, sleep_menu, start_power, start_power_shown, visible_start_power, toggle_power_bit, has_other_accounts, switch_user};
 pub(crate) use close::{close_bar};
 pub(crate) use dialog::{Button, ask_choice, confirm};
-pub(crate) use paint::{paint_power, tools_keys, lead_icon, lead_keys, paint_lead, search_field, search_slots, SEARCH_GLYPH};
+pub(crate) use paint::{paint_power, tools_keys, lead_icon, paint_lead, paint_held, free_slot, lifted, search_field, search_slots_anywhere, search_slots, SEARCH_GLYPH};
 #[cfg(test)]
 use actions::{pill_keys};
 #[cfg(test)]
@@ -54,7 +54,7 @@ mod tests {
             assert!(!bitmap.is_null() && !dc.is_null());
             let old = SelectObject(dc, bitmap);
             let mut l = layout(1920);
-            l.power = (304, 400);
+            l.power = (340, 436);
             l.x0 = 80;
             l.bw = 48;
             l.gap = 4;
@@ -72,7 +72,7 @@ mod tests {
                     let first = cols.next().expect("missing taskbar icon");
                     cols.next_back().unwrap_or(first) - first + 1
                 };
-                [span(cell(l.gear_x, GEAR_X.1)), span(cell(l.lead_pos(SEARCH).unwrap(), l.bw)),
+                [span(cell(l.lead_pos(GEAR).unwrap(), l.bw)), span(cell(l.lead_pos(SEARCH).unwrap(), l.bw)),
                     span(cell(l.lead_pos(TASKVIEW).unwrap(), l.bw)), span(cell(l.lead_pos(TRASH).unwrap(), l.bw)),
                     span(cell(l.power.0 + 3, 26))]
             };

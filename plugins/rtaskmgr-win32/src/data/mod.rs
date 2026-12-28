@@ -18,6 +18,7 @@ mod slow;
 mod warm;
 
 pub use gather::{Gathered, gather};
+pub use hints::{Advice, Go};
 pub use pools::PoolState;
 
 
@@ -187,7 +188,10 @@ pub struct Data {
     pub dpc_pct: f32,
     pub intr_pct: f32,
     /// Зависшие окна: (PID, заголовок)
-    pub hung: Vec<(u32, String)>,
+    pub hung: Vec<crate::faults::Hung>,
+    pub causes: Vec<(u32, crate::faults::Cause)>,
+    /// What crashed or froze, newest first. None: not read yet.
+    pub faults: Option<Vec<crate::faults::Fault>>,
 }
 
 pub fn timestamp() -> String {
@@ -280,6 +284,8 @@ impl Data {
             dpc_pct: 0.0,
             intr_pct: 0.0,
             hung: vec![],
+            causes: vec![],
+            faults: None,
         }
     }
 
@@ -429,6 +435,6 @@ mod tests {
         assert!(!d.series.cores.is_empty() && d.series.cores.len() == d.series.core_kernel.len());
         assert!(d.series.cores.iter().all(|q| q.len() == 1) && d.series.core_kernel.iter().all(|q| q.len() == 1));
         assert!(d.meminfo.processes > 0);
-        assert!(d.hints().iter().any(|h| h.contains("DPC")));
+        assert!(d.hints().iter().any(|h| h.text.contains("DPC")));
     }
 }

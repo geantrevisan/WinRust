@@ -1,5 +1,5 @@
 use crate::{app::*, data::*, model::*, ui::*};
-use super::{NAV_W, ROW_H, agg_text, agg_value, draw_vbar};
+use super::{ROW_H, agg_text, agg_value, draw_vbar, level, severity};
 
 fn has_icon(page: Page, row: &Row) -> bool {
     row.icon_path.is_some() || page == Page::Processes || (page == Page::Users && row.depth > 0)
@@ -9,69 +9,10 @@ fn has_icon(page: Page, row: &Row) -> bool {
 pub fn name_x(g: &G, page: Page, row: &Row) -> i32 {
     let arrow = if matches!(page, Page::Processes | Page::Users) { g.px(18.0) } else { 0 };
     let icon = if has_icon(page, row) { g.px(16.0) + g.px(8.0) } else { 0 };
-    g.px(8.0) + g.px(4.0) + row.depth as i32 * g.px(22.0) + arrow + icon
+    g.px(16.0) + row.depth as i32 * g.px(22.0) + arrow + icon
 }
 
 impl App {
-    // ---------------- боковая панель ----------------
-    pub fn draw_nav(&self, g: &G, ui: &Ui, lay: &Lay) {
-        let th = g.th;
-        if !g.shown(lay.nav) {
-            return;
-        }
-        g.fill(lay.nav, th.nav);
-        g.glyph(lay.nav_toggle, '\u{E700}', th.text, false);
-        if ui.hit == Hit::NavToggle {
-            g.round(lay.nav_toggle.inset(g.px(2.0)), g.px(4.0), Some(th.hover), None);
-            g.glyph(lay.nav_toggle, '\u{E700}', th.text, false);
-        }
-        for (i, r) in lay.nav_items.iter().enumerate() {
-            let (page, icon, label) = NAV[i];
-            let sel = page == ui.page;
-            let hov = ui.hit == Hit::Nav(i);
-            if sel || hov {
-                g.round(r.inset(g.px(3.0)), g.px(5.0), Some(if sel { th.sel } else { th.hover }), None);
-            }
-            if sel {
-                g.round(R::new(r.l + g.px(3.0), r.t + r.h() / 2 - g.px(8.0), r.l + g.px(6.0), r.t + r.h() / 2 + g.px(8.0)), g.px(2.0), Some(th.accent), None);
-            }
-            let ir = R::new(r.l, r.t, r.l + g.px(NAV_W), r.b);
-            g.glyph(ir, icon, if sel { th.accent } else { th.text }, false);
-            if ui.nav_open {
-                g.text(R::new(r.l + g.px(NAV_W), r.t, r.r - g.px(8.0), r.b), label, Font::Ui, th.text);
-            }
-        }
-    }
-
-    // ---------------- шапка страницы ----------------
-    pub fn draw_band(&self, g: &G, ui: &Ui, d: &Data, lay: &Lay) {
-        let th = g.th;
-        if !g.shown(lay.band) {
-            return;
-        }
-        g.fill(lay.band, th.bg);
-        g.text(lay.title, page_title(ui.page), Font::Title, th.text);
-        if ui.page_has_search() {
-            g.round(lay.search, g.px(5.0), Some(th.panel), Some(th.border));
-            g.hline(lay.search.l + g.px(5.0), lay.search.r - g.px(5.0), lay.search.b - 1, th.accent.lerp(th.panel, 0.4));
-            g.glyph(R::new(lay.search.r - g.px(32.0), lay.search.t, lay.search.r - g.px(4.0), lay.search.b), '\u{E721}', th.dim, true);
-        }
-        for (r, btn, label, glyph) in &lay.buttons {
-            let enabled = self.btn_enabled(ui, d, *btn);
-            let hov = enabled && ui.hit == Hit::Button(*btn);
-            if hov {
-                g.round(*r, g.px(5.0), Some(th.hover), None);
-            }
-            let c = if enabled { th.text } else { th.dim.lerp(th.bg, 0.35) };
-            let gr = R::new(r.l + g.px(8.0), r.t, r.l + g.px(30.0), r.b);
-            g.glyph(gr, *glyph, if enabled && *btn == Btn::Efficiency { Rgb(48, 209, 88) } else { c }, true);
-            if r.w() > g.px(ICON_BTN_W) {
-                g.text(R::new(r.l + g.px(32.0), r.t, r.r - g.px(8.0), r.b), label, Font::Ui, c);
-            }
-        }
-        g.hline(lay.band.l, lay.band.r, lay.band.b - 1, th.border);
-    }
-
     // ---------------- таблица ----------------
     pub fn draw_table(&self, g: &G, ui: &Ui, d: &Data, lay: &Lay) {
         let th = g.th;
@@ -93,42 +34,41 @@ impl App {
             if !g.shown(cell) {
                 continue;
             }
-            let fill = c.metric.map(|m| heat(&th, agg_value(d, m), 100.0));
-            let hov = ui.hit == Hit::Header(i);
-            let back = match fill {
-                Some(f) if sort.0 != n => if hov { f.lerp(th.text, 0.06) } else { f },
-                _ if hov || sort.0 == n => if th.dark { th.heat1.lerp(th.bg, 0.45).lerp(fill.unwrap_or(th.bg), 0.5) } else { th.hover },
-                _ => th.bg,
-            };
-            g.fill(cell, back);
-            let dim = th.dim.readable_on(back, th.text);
-            let inner = cell.inset(g.px(8.0));
-            if let Some(m) = c.metric {
-                let val = agg_text(d, m);
-                if page == Page::Processes {
-                    let top = R::new(inner.l, cell.t + g.px(8.0), inner.r, cell.t + g.px(32.0));
-                    g.text_right(top, &val, Font::Big, th.text);
-                    g.text_right(R::new(inner.l, cell.t + g.px(32.0), inner.r, cell.b - g.px(4.0)), c.title, Font::Small, dim);
-                } else {
-                    g.text_right(inner, c.title, Font::Semibold, th.text);
-                }
-            } else if c.align == Align::Right {
-                g.text_right(R::new(inner.l, cell.t, inner.r, cell.b - if page == Page::Processes { g.px(4.0) } else { 0 }), c.title, if page == Page::Processes { Font::Small } else { Font::Semibold }, if page == Page::Processes { dim } else { th.text });
-            } else {
-                let lr = R::new(inner.l + if i == 0 { g.px(12.0) } else { 0 }, if page == Page::Processes { cell.b - g.px(28.0) } else { cell.t }, inner.r, cell.b - if page == Page::Processes { g.px(2.0) } else { 0 });
-                g.text(lr, c.title, if page == Page::Processes { Font::Small } else { Font::Semibold }, if page == Page::Processes { dim } else { th.text });
+            let sorted = sort.0 == n;
+            g.fill(cell, th.bg);
+            if ui.hit == Hit::Header(i) {
+                g.round(R::new(cell.l + g.px(2.0), cell.t + g.px(3.0), cell.r - g.px(2.0), cell.b - g.px(4.0)), g.px(8.0), Some(th.hover), None);
             }
-            if sort.0 == n {
-                let ch = if sort.1 { '\u{E70D}' } else { '\u{E70E}' }; // стрелка вниз/вверх
-                let ar = R::new(cell.l + (cell.w() - g.px(16.0)) / 2, cell.t + g.px(0.0), cell.l + (cell.w() + g.px(16.0)) / 2, cell.t + g.px(12.0));
-                if c.metric.is_some() {
-                    g.glyph(ar, ch, th.text, true);
-                } else {
-                    g.glyph(R::new(cell.r - g.px(24.0), cell.t, cell.r - g.px(4.0), cell.t + g.px(14.0)), ch, dim, true);
+            let inner = R::new(cell.l + g.px(10.0) + if i == 0 { g.px(6.0) } else { 0 }, cell.t, cell.r - g.px(10.0), cell.b);
+            // the name, with the arrow of the sorting beside it, and over it the load of the whole computer
+            let mut name = inner;
+            if let Some(m) = c.metric.filter(|_| page == Page::Processes) {
+                let v = agg_value(d, m);
+                g.text_right(R::new(inner.l - g.px(8.0), cell.t + g.px(7.0), inner.r, cell.t + g.px(31.0)), &agg_text(d, m), if m == Metric::Net { Font::Semibold } else { Font::Big }, th.text);
+                g.meter(R::new(inner.l, cell.b - g.px(10.0), inner.r, cell.b - g.px(6.0)), v / 100.0, level(&th, v));
+                name = R::new(inner.l, cell.t + g.px(31.0), inner.r, cell.t + g.px(49.0));
+            } else if page == Page::Processes {
+                name = R::new(inner.l, cell.t + g.px(31.0), inner.r, cell.t + g.px(49.0));
+            }
+            let tone = if sorted { th.accent.readable_on(th.bg, th.text) } else { th.dim };
+            let font = if sorted { Font::Semibold } else { Font::Small };
+            let arrow = if sorted { g.px(14.0) } else { 0 };
+            let ch = if sort.1 { '\u{E70D}' } else { '\u{E70E}' };
+            if c.align == Align::Right {
+                g.text_right(name, c.title, font, tone);
+                if sorted {
+                    let x = (name.r - g.text_w(c.title, font) - g.px(4.0)).max(name.l + arrow);
+                    g.glyph(R::new(x - arrow, name.t, x, name.b), ch, tone, true);
+                }
+            } else {
+                g.text(R::new(name.l, name.t, name.r - arrow, name.b), c.title, font, tone);
+                if sorted {
+                    let x = (name.l + g.text_w(c.title, font) + g.px(4.0)).min(name.r - arrow);
+                    g.glyph(R::new(x, name.t, x + arrow, name.b), ch, tone, true);
                 }
             }
             if i > 0 {
-                g.vline(cell.l, lay.header.t, lay.header.b, th.border);
+                g.vline(cell.l, cell.t + g.px(12.0), cell.b - g.px(12.0), th.border);
             }
         }
         g.hline(lay.header.l, lay.header.r, lay.header.b - 1, th.border);
@@ -157,15 +97,16 @@ impl App {
             if row.header {
                 // a section heading: the name over the whole row, no cells
                 g.fill(R::new(area.l, y, area.r, y + row_h), th.bg);
-                g.text(R::new(xs[0] + g.px(12.0), y, area.r, y + row_h), row.cells.first().map_or("", String::as_str), Font::Semibold, th.accent);
-                g.hline(area.l, area.r, y + row_h - 1, th.border);
+                g.text(R::new(xs[0] + g.px(16.0), y, area.r, y + row_h), row.cells.first().map_or("", String::as_str), Font::Semibold, th.dim);
                 continue;
             }
             let selected = ui.sel.as_deref() == Some(row.key.as_str());
             let hovered = matches!(ui.hit, Hit::Row(j) | Hit::Chevron(j) if j == i);
             let base = if selected { th.sel } else if hovered { th.hover } else { th.bg };
             if pass == 0 {
-                g.fill(R::new(area.l, y, xs[lay.cols.len()].min(area.r), y + row_h), base);
+                if base != th.bg {
+                    g.round(R::new(area.l + g.px(6.0), y + 1, xs[lay.cols.len()].min(area.r) - g.px(6.0), y + row_h - 1), g.px(8.0), Some(base), None);
+                }
                 continue;
             }
             for (i, &ci) in lay.cols.iter().enumerate().filter(|x| (x.0 == 0) == (pass == 2)) {
@@ -176,17 +117,16 @@ impl App {
                 }
                 let mut tc = th.text;
                 if let Some(Some((v, scale))) = row.heat.get(ci) {
-                    let h = heat(&th, *v, *scale);
-                    let back = if selected { h.lerp(th.text, 0.07) } else if hovered { h.lerp(th.text, 0.04) } else { h };
-                    g.fill(cell, back);
-                    if *v < 0.05 {
-                        tc = th.dim.readable_on(back, th.text);
+                    if !busy(*v, *scale) {
+                        tc = th.dim.readable_on(base, th.text);
+                    } else {
+                        g.round(R::new(cell.l + g.px(2.0), y + g.px(3.0), cell.r - g.px(2.0), y + row_h - g.px(3.0)), g.px(6.0), Some(heat(&th, base, *v, *scale)), None);
                     }
                 }
                 let text = row.cells.get(ci).map(String::as_str).unwrap_or("");
-                let inner = R::new(cell.l + g.px(8.0), cell.t, cell.r - g.px(8.0), cell.b);
+                let inner = R::new(cell.l + g.px(10.0), cell.t, cell.r - g.px(10.0), cell.b);
                 if ci == 0 {
-                    let mut x = inner.l + g.px(4.0) + row.depth as i32 * g.px(22.0);
+                    let mut x = cell.l + g.px(16.0) + row.depth as i32 * g.px(22.0);
                     if matches!(page, Page::Processes | Page::Users) {
                         if row.expandable {
                             g.glyph(R::new(x - g.px(4.0), y, x + g.px(14.0), y + row_h), if row.expanded { '\u{E70D}' } else { '\u{E76C}' }, th.dim, true);
@@ -200,21 +140,19 @@ impl App {
                     }
                     g.text(R::new(cell.l + name_x(g, page, row), y, inner.r, y + row_h), text, Font::Ui, th.text);
                 } else if page == Page::Processes && ci == cols.len() - 1 && row.sev > 0 {
-                    let col = match row.sev {
-                        3 => th.bad,
-                        2 => th.warn,
-                        _ => th.dim,
-                    };
-                    g.text(inner, text, Font::Ui, col.readable_on(base, th.text));
+                    let color = if row.sev == 1 { th.dim } else { severity(&th, row.sev).0 };
+                    let back = base.lerp(color, 0.18);
+                    let r = R::new(inner.l - g.px(4.0), y + g.px(4.0), (inner.l + g.text_w(text, Font::Small) + g.px(8.0)).min(cell.r - g.px(2.0)), y + row_h - g.px(4.0));
+                    g.round(r, r.h() / 2, Some(back), None);
+                    g.text(R::new(r.l + g.px(6.0), r.t, r.r - g.px(4.0), r.b), text, Font::Small, color.readable_on(back, th.text));
+                } else if let Some(on) = crate::app::state_dot(d, page, row, ci) {
+                    let (k, mid) = (g.px(4.0), y + row_h / 2);
+                    g.round(R::new(inner.l, mid - k, inner.l + 2 * k, mid + k), k, Some(if on { severity(&th, 0).0 } else { th.dim.lerp(base, 0.45) }), None);
+                    g.text(R::new(inner.l + 2 * k + g.px(8.0), y, inner.r, y + row_h), text, Font::Ui, if on { tc } else { th.dim.readable_on(base, th.text) });
                 } else if c.align == Align::Right {
                     g.text_right(inner, text, Font::Ui, tc);
                 } else {
                     g.text(inner, text, Font::Ui, tc);
-                }
-            }
-            for i in (1..lay.cols.len()).filter(|_| pass == 1) {
-                if cols[lay.cols[i]].metric.is_some() || cols[lay.cols[i - 1]].metric.is_some() {
-                    g.vline(xs[i], y, y + row_h, th.border);
                 }
             }
         }
@@ -231,7 +169,6 @@ impl App {
         crate::app::draw_bar(g, lay, ui.hscroll, ui.hdrag.is_some() || ui.hit == Hit::HBar);
     }
 
-    // ---------------- «Что тормозит» ----------------
 }
 
 fn empty_table_msg(page: Page, ticks: u32, search: &str) -> &'static str {

@@ -50,6 +50,7 @@ pub(crate) unsafe fn bg_menu(h: HWND, at: Option<POINT>) {
         match menu::track(h, menu) as usize {
             0 => {}
             1 => { ui::nav_refresh(); reload_kept(h); }
+            id if (look_menu::FIRST..=look_menu::LAST).contains(&id) => look_menu::pick(h, id),
             id if (ownstyle::FIRST..=ownstyle::LAST).contains(&id) => ownstyle::pick(h, id),
             id if (start_dir::FIRST..=start_dir::LAST).contains(&id) => start_dir::pick(h, id, &dir),
             id => viewmode::pick(h, id),
@@ -228,6 +229,7 @@ pub(crate) unsafe fn bg_menu(h: HWND, at: Option<POINT>) {
 56 => { fences::create(h, Some(at)); return; } // a new fence next to the pointer
         _ if (viewmode::FIRST..=date_format::LAST).contains(&(id as usize)) => return viewmode::pick(h, id as usize),
         _ if (selmenu::ALL..=selmenu::INVERT).contains(&(id as usize)) => return selmenu::pick(id as usize),
+        _ if (look_menu::FIRST..=look_menu::LAST).contains(&(id as usize)) => return look_menu::pick(h, id as usize),
         _ if (ownstyle::FIRST..=ownstyle::LAST).contains(&(id as usize)) => return ownstyle::pick(h, id as usize),
         _ if (start_dir::FIRST..=start_dir::LAST).contains(&(id as usize)) => return start_dir::pick(h, id as usize, &dir),
         44 => return flip_marker(&desktop_menu_theme()),

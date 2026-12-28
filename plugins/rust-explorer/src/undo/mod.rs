@@ -111,11 +111,18 @@ thread_local! {
     static STACK: RefCell<UndoStack<UndoAction>> = const { RefCell::new(UndoStack::new()) };
     static OPERATING: Cell<bool> = const { Cell::new(false) }; // undo or redo is pumping Shell messages
     static PENDING: RefCell<Vec<HistoryEvent>> = const { RefCell::new(Vec::new()) };
+    static EDITION: Cell<u64> = const { Cell::new(0) };
 }
+
+/// Changes with every step of the history: an "Undo" button made for one step must not take back another one.
+pub(crate) fn edition() -> u64 { EDITION.get() }
+
+fn next_edition() { EDITION.set(EDITION.get().wrapping_add(1)); }
 
 /// Apply history changes produced while an undo/redo was pumping messages (a background job can finish then).
 fn drain_pending() {
     let events = PENDING.with_borrow_mut(std::mem::take);
+    if !events.is_empty() { next_edition(); }
     for event in events {
         match event {
             HistoryEvent::Action(action) => STACK.with_borrow_mut(|s| s.record(action)),
@@ -125,6 +132,7 @@ fn drain_pending() {
 }
 
 pub(super) fn record(action: UndoAction) {
+    next_edition();
     if OPERATING.get() {
         PENDING.with_borrow_mut(|p| p.push(HistoryEvent::Action(action)));
     } else {
@@ -135,6 +143,7 @@ pub(super) fn record(action: UndoAction) {
 /// An operation we cannot reverse: clear the older history and redo immediately, and remember that the next
 /// Ctrl+Z should explain why nothing older can be undone.
 pub(super) fn record_unsupported() {
+    next_edition();
     if OPERATING.get() {
         PENDING.with_borrow_mut(|p| p.push(HistoryEvent::Unsupported));
     } else {

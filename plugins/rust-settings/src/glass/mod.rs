@@ -83,7 +83,7 @@ pub(super) unsafe fn fill_rounded_on(g: *mut GpGraphics, r: RECT, color: u32, a:
 }
 
 /// A rounded rect with a left-to-right (`across`) or top-to-bottom gradient of two ARGB colours.
-unsafe fn gradient(g: *mut GpGraphics, r: RECT, from: u32, to: u32, d: i32, across: bool) {
+pub(super) unsafe fn gradient(g: *mut GpGraphics, r: RECT, from: u32, to: u32, d: i32, across: bool) {
     if r.right <= r.left || r.bottom <= r.top {
         return;
     }
@@ -201,6 +201,16 @@ pub(super) unsafe fn slider(g: *mut GpGraphics, l: i32, r: i32, cy: i32, v: Opti
         disc(p(13), colors.1, 0.22);
         disc(p(10), WHITE, 0.92);
         disc(p(9), colors.1, 1.0);
+    }
+}
+
+/// A thin bar filled to `share` (0..1); from 92 % on in the colour of "too full".
+pub(super) unsafe fn meter(g: *mut GpGraphics, bar: RECT, share: f32, t: &Theme) {
+    let (h, share) = (if t.square { 0 } else { bar.bottom - bar.top }, share.clamp(0.0, 1.0));
+    let full = RECT { right: bar.left + ((bar.right - bar.left) as f32 * share) as i32, ..bar };
+    unsafe {
+        fill_rounded_on(g, bar, t.fg, 0.14, h);
+        fill_rounded_on(g, full, if share > 0.92 { t.bad } else { t.accent }, 1.0, h);
     }
 }
 

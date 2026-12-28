@@ -150,7 +150,7 @@ unsafe fn draw_back(like: HDC, key: Key, t: &Theme) -> Option<Back> {
             if cw > side { style::atmos::fill(dc, side, 0, cw - side, ch, surface); }
         } else {
             let dst = std::slice::from_raw_parts_mut(bits, cw as usize * ch as usize);
-            write_backdrop_pixels(dst, cw as usize, ch as usize, t.bg, if t.light { 0.45 } else { 1.0 }, style, aurora_on);
+            write_backdrop_pixels(dst, cw as usize, ch as usize, t.bg, if t.light { 0.45 } else { 0.62 }, style, aurora_on);
         }
         if matte.is_none() && !aurora_style_for(style) {
             let saved = SaveDC(dc);

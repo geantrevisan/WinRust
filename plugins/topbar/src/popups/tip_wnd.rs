@@ -106,7 +106,7 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
         SelectObject(mdc, of);
         DeleteObject(f);
     }
-    BitBlt(wdc, 0, 0, r.right, r.bottom, mdc, 0, 0, SRCCOPY);
+    crate::paint::see::blit(hwnd, wdc, mdc, r.right, r.bottom);
     SelectObject(mdc, old);
     DeleteObject(bmp);
     DeleteDC(mdc);

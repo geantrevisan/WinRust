@@ -34,7 +34,10 @@ impl Data {
         (self.dpc_pct, self.intr_pct) = (cpu.dpc_pct, cpu.intr_pct);
         (self.cpu_total, self.cpu_kernel) = (cpu.total, cpu.kernel);
         self.cpu_has_prev = cpu.has_prev;
-        self.hung = slow.hung;
+        (self.hung, self.causes) = (slow.hung, slow.causes);
+        if !slow.faults.is_empty() {
+            self.faults = Some(crate::faults::with(self.faults.take().unwrap_or_default(), slow.faults));
+        }
         for (num, meta) in slow.disk_meta {
             if let Some(d) = self.disks.iter_mut().find(|d| d.number == num) {
                 let mut info = meta.0.clone();

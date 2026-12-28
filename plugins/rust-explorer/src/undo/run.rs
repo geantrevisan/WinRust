@@ -156,6 +156,8 @@ pub(crate) fn undo_last(h: HWND) {
         }
     }
     OPERATING.set(false);
+    super::next_edition();
+    notice::expire();
     drain_pending();
 }
 
@@ -183,6 +185,8 @@ pub(crate) fn redo_last(h: HWND) {
         }
     }
     OPERATING.set(false);
+    super::next_edition();
+    notice::expire();
     drain_pending();
 }
 

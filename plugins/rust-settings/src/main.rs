@@ -159,7 +159,7 @@ fn main() {
     let dev_action = arg1.and_then(winrust_common::install::parse_dev_uri);
     let mini_start = mini::load() && start.is_none() && apply_ver.is_none() && dev_action.is_none();
     // Share one window per desktop. Update URIs must always run their own action.
-    let _home_instance = if apply_ver.is_none() && dev_action.is_none() {
+    let _home_instance = if apply_ver.is_none() && dev_action.is_none() && !winrust_common::style::previewing() {
         use std::os::windows::io::{FromRawHandle, OwnedHandle};
         let name = wide(&format!(r"Local\WinRust.Settings.Home.{}", unsafe { GetDesktopWindow() } as usize));
         unsafe {
@@ -188,7 +188,7 @@ fn main() {
         let inst = GetModuleHandleW(null());
         let wc = WNDCLASSW { style: 0, lpfnWndProc: Some(proc), cbClsExtra: 0, cbWndExtra: 0, hInstance: inst, hIcon: LoadIconW(inst, 1 as _), hCursor: LoadCursorW(null_mut(), IDC_ARROW), hbrBackground: null_mut(), lpszMenuName: null(), lpszClassName: class.as_ptr() };
         RegisterClassW(&wc);
-        let p = winrust_common::place::centered(1010 * dpi / 96, 740 * dpi / 96);
+        let p = winrust_common::place::centered(1100 * dpi / 96, 860 * dpi / 96);
         let hwnd = CreateWindowExW(0, class.as_ptr(), wide(t!("Параметры", "Settings", ar: "الإعدادات", ja: "設定", pt: "Configurações", zh: "设置", es: "Configuración", de: "Einstellungen", fr: "Paramètres", tr: "Ayarlar", tw: "設定", uk: "Параметри", pl: "Ustawienia")).as_ptr(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, p.x, p.y, p.w, p.h, null_mut(), null_mut(), inst, null());
         frame(hwnd);
         winrust_common::icons::apply(hwnd, 1);
@@ -202,7 +202,7 @@ fn main() {
             APP.with_borrow_mut(|a| a.dpi = win_dpi);
             refresh_fonts();
             // The window was centered and sized for the primary monitor's scale: fit it to this monitor at its DPI
-            let q = winrust_common::place::centered(1010 * win_dpi / 96, 740 * win_dpi / 96);
+            let q = winrust_common::place::centered(1100 * win_dpi / 96, 860 * win_dpi / 96);
             SetWindowPos(hwnd, null_mut(), q.x, q.y, q.w, q.h, SWP_NOZORDER | SWP_NOACTIVATE);
         }
         let show = winrust_common::window_memory::restore(hwnd, "settings");
@@ -211,7 +211,7 @@ fn main() {
         wifi::watch(hwnd);
         UpdateWindow(hwnd);
         // Win+I is handled by the bar's keyboard hook, so showing alone may not grant focus (#3417).
-        winrust_common::fg::force(hwnd);
+        if !winrust_common::style::previewing() { winrust_common::fg::force(hwnd); }
         if let Some(ver) = apply_ver {
             if winrust_common::install::filter_stable_release(
                 Some(ver.clone()), winrust_common::install::installed_version().as_deref(),

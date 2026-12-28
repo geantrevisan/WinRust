@@ -64,8 +64,10 @@ pub(super) unsafe fn on_create(h: HWND) -> LRESULT {
         let (mut tab, mut edit) = (0 as HWND, 0 as HWND);
         if !desk() {
             ui::dark_title(h);
+            ui::skin::see_through(h);
+            SetWindowPos(h, ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); // its frame is asked again: no title bar (ui/caption.rs)
             // the chrome (tabs, toolbar, address pill) is one painted window; the address box is a real edit inside its pill
-            tab = CreateWindowExW(0, w("RxChrome").as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 0, 0, h, 0 as _, inst, ptr::null());
+            tab = CreateWindowExW(0, w("RxChrome").as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0, h, 0 as _, inst, ptr::null());
             ui::nav_init(CreateWindowExW(0, w("RxNav").as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, h, 0 as _, inst, ptr::null()));
             edit = CreateWindowExW(0, w("EDIT").as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL as u32, 0, 0, 0, 0, tab, 0 as _, inst, ptr::null());
             EDIT_OLD.store(SetWindowLongPtrW(edit, GWLP_WNDPROC, edit_proc as *const () as isize), std::sync::atomic::Ordering::Relaxed);
@@ -214,6 +216,7 @@ pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
             28 => tab_detach(h, lp as usize), // a tab was dragged out of the bar: open it in a new window
             29 => tab_give(h, lp as usize), // a tab was dropped on another explorer window: remove it, or close this window if it was the last
             30 => { if let Some(p) = ui::nav_path(lp as usize).filter(|p| ui::can_open_nav_in_tab(p)) { tab_open(p); } } // middle click on a folder in the left pane: open it in a new tab
+            31 => if lp as u64 == undo::edition() { undo_last(h); }, // "Undo" on a notice, while it still is the newest step
             21 => { if let Some(p) = ui::crumb_path(lp as usize) { go(h, p); } } // a part of the path in the address pill
             _ => {}
         }

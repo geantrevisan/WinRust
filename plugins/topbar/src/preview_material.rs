@@ -75,9 +75,14 @@ pub(super) struct Frame {
     alpha: bool,
 }
 
+/// The alpha of the previews' and the switcher's background.
+fn cover() -> u8 {
+    (crate::paint::atmosphere::fade(1.0) as u32 * crate::paint::see::panel_alpha() as u32 / 255) as u8
+}
+
 impl Frame {
     pub(super) unsafe fn new(host: HWND, dc: HDC, bounds: RECT, rc_paint: RECT, glass: bool) -> Option<Self> {
-        let glass = glass || crate::paint::atmosphere::fade(1.0) < 255;
+        let glass = glass || cover() < 255;
         let (w, h) = (bounds.right - bounds.left, bounds.bottom - bounds.top);
         if w <= 0 || h <= 0 { return None; }
         let old = !host.is_null() && GetWindowLongPtrW(host, GWLP_USERDATA) != 0;
@@ -116,7 +121,7 @@ impl Frame {
         if let Some(mask) = &coverage {
             SelectClipRgn(mask.dc, null_mut());
             IntersectClipRect(mask.dc, paint.left, paint.top, paint.right, paint.bottom);
-            let a = crate::paint::atmosphere::fade(1.0);
+            let a = cover();
             let edge = a.min(224);
             fill(mask.dc, full, rgb(edge, edge, edge), 0);
             let rim = sc(7);

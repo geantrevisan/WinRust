@@ -7,7 +7,7 @@ use winapi::um::{
 use super::{Item, SERVICE, TASK, from_utf16_bytes, open, w};
 
 
-pub(super) fn xml_unescape(s: &str) -> String {
+pub(crate) fn xml_unescape(s: &str) -> String {
     s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }
 

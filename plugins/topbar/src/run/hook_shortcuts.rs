@@ -213,8 +213,17 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
     }
     // Win+S / Win+Q: our search card when it runs (rust-search switches Windows' own search off, so they opened nothing)
     if is(Action::SearchWinS) || matches_win_q_fallback(&sc::cached_table(), cur, k.vkCode) {
+        // the user chose another search (`search_with`): Explorer's or Start; Windows' own takes the keys itself
+        let other = search_with::wanted_now();
+        if matches!(other, search_with::With::Explorer | search_with::With::Start) {
+            if first_press(&WIN_HELD, k.vkCode, down0) {
+                eat_win();
+                PostMessageW(BAR.load(Relaxed) as HWND, WIN_PANEL, 0x53, 0);
+            }
+            return true;
+        }
         let h = launcher_hwnd();
-        if !h.is_null() {
+        if other == search_with::With::Card && !h.is_null() {
             if first_press(&WIN_HELD, k.vkCode, down0) {
                 eat_win();
                 show_launcher(h, LAUNCHER_SEARCH);

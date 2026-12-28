@@ -149,6 +149,11 @@ pub(super) fn rect([left, top, right, bottom]: [i32; 4]) -> RECT {
 
 pub(super) const PER_MONITOR_V2: isize = -4; // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 
+/// Whether another monitor's bar is being measured, drawn or clicked now.
+pub(crate) fn elsewhere() -> bool {
+    DEPTH.get() > 0 || dock::lent()
+}
+
 /// Runs `f` as the bar window `hwnd` of one monitor: per-monitor aware, so a pixel is a real pixel and `sc` scales by that
 /// monitor's own DPI. The window used to be drawn at the primary monitor's scale and stretched by Windows, which made a
 /// portrait monitor at 175 % soft and its icons and spacing differ from the main bar; drawn natively it is as sharp as that.

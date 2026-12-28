@@ -46,7 +46,7 @@ use vol_osd::{OsdKind, set_tip_transparent, show_osd_pill, show_osd_pill_sized, 
 /// Tooltip text of a bar element ("" = none).
 pub(super) unsafe fn tip_text(h: i32) -> String {
     match h {
-        TOOLS => t!("Инструменты", "Tools", ar: "الأدوات", tw: "工具", uk: "Інструменти", es: "Herramientas", fr: "Outils", de: "Tools", tr: "Araçlar", pl: "Narzędzia").into(),
+        TOOLS => t!("Инструменты", "Tools", pt: "Ferramentas", ar: "الأدوات", tw: "工具", uk: "Інструменти", es: "Herramientas", fr: "Outils", de: "Tools", tr: "Araçlar", pl: "Narzędzia").into(),
         SEARCH => t!("Поиск", "Search", ar: "البحث", ja: "検索", pt: "Pesquisar", de: "Suchen", fr: "Rechercher", tr: "Ara", ko: "검색", tw: "搜尋", zh: "搜索", es: "Buscar", uk: "Пошук", pl: "Szukaj").into(),
         TRASH => t!("Корзина", "Recycle Bin", ar: "سلة المحذوفات", ja: "ごみ箱", pt: "Lixeira", zh: "回收站", es: "Papelera", de: "Papierkorb", fr: "Corbeille", tr: "Geri Dönüşüm Kutusu", tw: "資源回收筒", ko: "휴지통", uk: "Кошик", pl: "Kosz").into(),
         TASKVIEW => t!("Представление задач", "Task View", ar: "عرض المهام", ja: "タスク ビュー", pt: "Visão de Tarefas", es: "Vista de tareas", de: "Aufgabenansicht", fr: "Affichage des tâches", tr: "Görev Görünümü", tw: "工作檢視", ko: "작업 보기", zh: "任务视图", uk: "Подання завдань", pl: "Widok zadań").into(),

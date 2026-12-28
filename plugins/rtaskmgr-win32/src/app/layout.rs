@@ -24,10 +24,10 @@ impl App {
     pub fn compute_layout(&self, g: &G, ui: &Ui, d: &Data, w: i32, h: i32) -> Lay {
         let s = g.s;
         let px = |v: f64| (v * s).round() as i32;
-        let nav_w = px(if ui.nav_open { NAV_W_OPEN } else { NAV_W });
+        let nav_w = px(if side::open(d.cfg.nav, w as f64 / s) { NAV_W_OPEN } else { NAV_W });
         let nav = R::new(0, 0, nav_w, h);
         let nav_toggle = R::new(0, px(6.0), px(NAV_W), px(6.0 + 44.0));
-        let nav_items: Vec<R> = (0..NAV.len()).map(|i| R::new(0, px(56.0 + i as f64 * 44.0), nav_w, px(56.0 + i as f64 * 44.0 + 44.0))).collect();
+        let nav_items = side::items(nav_w, h, s);
         let band = R::new(nav_w, 0, w, px(BAND_H));
         let title = R::new(band.l + px(20.0), 0, band.l + px(320.0), band.b);
         // кнопки справа налево
@@ -40,23 +40,23 @@ impl App {
             *b = (Btn::Restart, crate::restart::label(), '\u{E72C}');
         }
         let mut widths: Vec<i32> = all.iter().map(|b| if b.1.is_empty() { px(ICON_BTN_W) } else { g.text_w(b.1, Font::Ui) + px(48.0) }).collect();
-        let search_l = title.l + (g.text_w(page_title(ui.page), Font::Title) + px(20.0)).max(px(190.0));
+        let search_l = title.l + (g.text_w(page_title(ui.page), Font::Title) + px(62.0)).max(px(190.0));
         let cue_w = g.text_w(search_placeholder(), Font::Ui);
         let need_search = search_min_w(cue_w, s);
         if ui.page_has_search() {
-            let room = right - search_l - need_search - px(12.0) - px(4.0) * all.len() as i32;
+            let room = right - search_l - need_search - px(12.0) - px(6.0) * all.len() as i32;
             fit_buttons(&mut widths, px(ICON_BTN_W), room);
         }
         for ((btn, label, glyph), bw) in all.into_iter().zip(widths).rev() {
-            let r = R::new(right - bw, px(10.0), right, px(10.0 + 32.0));
+            let r = R::new(right - bw, px(12.0), right, px(12.0 + 32.0));
             buttons.push((r, btn, label, glyph));
-            right -= bw + px(4.0);
+            right -= bw + px(6.0);
         }
         buttons.reverse();
         let btn_left = buttons.first().map_or(band.r, |b| b.0.l);
         let sw = px(SEARCH_MAX_LOGICAL).max(need_search).min((btn_left - px(12.0) - search_l).max(px(SEARCH_MIN_LOGICAL)));
         let sx = ((band.l + btn_left) / 2 - sw / 2 + px(60.0)).min(btn_left - px(12.0) - sw).max(search_l);
-        let search = R::new(sx, px(10.0), sx + sw, px(10.0 + 32.0));
+        let search = R::new(sx, px(12.0), sx + sw, px(12.0 + 32.0));
         let search_cue = search_cue_for_width(sw, cue_w, s, lang!());
         let body = R::new(nav_w, band.b, w, h);
         let mut lay = Lay {
@@ -84,6 +84,8 @@ impl App {
             perf_content_h: 0.0,
             perf_last_bottom: 0,
             setting_cards: vec![],
+            insights: InsightLay::default(),
+            faults: FaultLay::default(),
             run_panel: R::new(0, 0, 0, 0),
             run_label: R::new(0, 0, 0, 0),
             run_input: R::new(0, 0, 0, 0),
@@ -93,7 +95,7 @@ impl App {
         };
         if ui.has_table() {
             let cols = columns(ui.page);
-            let hh = px(if ui.page == Page::Processes { 56.0 } else { 36.0 });
+            let hh = px(if ui.page == Page::Processes { HEAD_H } else { 36.0 });
             lay.header = R::new(body.l, body.t, body.r, body.t + hh);
             lay.rows_area = R::new(body.l, body.t + hh, body.r, body.b);
             lay.cols = order::shown(&order::whole(d.cfg.cols.get(&(ui.page as usize)), cols.len()));
@@ -123,9 +125,11 @@ impl App {
                     lay.perf_last_bottom = pl.last_bottom;
                 }
             }
+            Page::Insights => lay.insights = InsightLay::new(g, d, body),
+            Page::Faults => lay.faults = FaultLay::new(g, d, ui.fault_sel.as_deref(), body),
             Page::Settings => {
                 let ids = [SettingId::Theme, SettingId::Tray, SettingId::Autostart, SettingId::Etw, SettingId::GpuTemp, SettingId::AskEnd];
-                let cw = (body.w() - px(48.0)).min(px(900.0));
+                let cw = (body.w() - px(48.0)).min(px(980.0));
                 lay.setting_cards = ids.iter().enumerate().map(|(i, id)| (R::new(body.l + px(24.0), body.t + px(16.0) + i as i32 * px(76.0), body.l + px(24.0) + cw, body.t + px(16.0) + i as i32 * px(76.0) + px(66.0)), *id)).collect();
             }
             _ => {}
@@ -152,18 +156,17 @@ impl App {
     pub(super) fn scroll_area_h(&self, ui: &Ui, lay: &Lay) -> f64 {
         match ui.page {
             Page::Performance => lay.perf_main.h() as f64,
+            Page::Faults => lay.faults.list.h() as f64,
             _ if ui.has_table() => lay.rows_area.h() as f64,
             _ => lay.body.h() as f64,
         }
     }
 
-    pub(super) fn content_height(&self, g: &G, ui: &Ui, lay: &Lay, d: &Data) -> f64 {
+    pub(super) fn content_height(&self, g: &G, ui: &Ui, lay: &Lay) -> f64 {
         match ui.page {
             Page::Performance => lay.perf_content_h,
-            Page::Insights => {
-                let w = (lay.body.w() - g.px(48.0)).min(g.px(900.0));
-                d.hints().iter().map(|h| (g.wrap_h(h, Font::Ui, w - g.px(32.0)) + g.px(34.0)) as f64).sum::<f64>() + g.px(32.0) as f64
-            }
+            Page::Insights => lay.insights.height as f64,
+            Page::Faults => lay.faults.list_height as f64,
             _ => ui.rows.len() as f64 * g.px(ROW_H) as f64,
         }
     }
@@ -192,8 +195,9 @@ impl App {
                 let lay = self.compute_layout(&g, &ui, &d, w, h);
                 // прокрутка не должна выходить за содержимое
                 let area_h = self.scroll_area_h(&ui, &lay);
-                let max_scroll = (self.content_height(&g, &ui, &lay, &d) - area_h).max(0.0);
+                let max_scroll = (self.content_height(&g, &ui, &lay) - area_h).max(0.0);
                 ui.scroll = ui.scroll.clamp(0.0, max_scroll);
+                ui.fault_scroll = ui.fault_scroll.clamp(0.0, (lay.faults.detail_h - lay.faults.detail.h()).max(0) as f64);
                 ui.hscroll = ui.hscroll.clamp(0.0, lay.hmax as f64);
                 ui.lay = Some(lay);
                 // the wheel and the refresh move rows under a pointer that stands still
@@ -206,11 +210,12 @@ impl App {
                 match ui.page {
                     Page::Performance => self.draw_performance(&g, ui, &d, lay),
                     Page::Insights => self.draw_insights(&g, ui, &d, lay),
+                    Page::Faults => self.draw_faults(&g, ui, &d, lay),
                     Page::Settings => self.draw_settings(&g, ui, &d, lay),
                     _ => self.draw_table(&g, ui, &d, lay),
                 }
                 self.draw_band(&g, ui, &d, lay);
-                self.draw_nav(&g, ui, lay);
+                self.draw_nav(&g, ui, &d, lay);
                 self.draw_overlay(&g, ui, lay.client);
                 self.draw_run_dialog(&g, ui, lay);
                 self.keep_looks(&g, ui, &d);
@@ -258,7 +263,7 @@ impl App {
             self.search_rect.set(r);
             let lg = |v: i32| (v as f64 / s).round() as i32;
             if let Some(h) = self.search.handle.hwnd() {
-                sys::place(h, s, (lg(r.l) + 10, lg(r.t) + 7), ((lg(r.w()) - 44).max(40), 20));
+                sys::place(h, s, (lg(r.l) + 32, lg(r.t) + 7), ((lg(r.w()) - 44).max(40), 20));
             }
             self.search.set_visible(show);
         }

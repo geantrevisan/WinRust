@@ -74,7 +74,7 @@ pub(crate) unsafe fn win_icon(w: HWND, aumid: &str) -> HICON {
     let key = if aumid.is_empty() { exe_l } else { format!("{exe_l}|{}", aumid.to_lowercase()) };
     let ic = cached_exe_icon(&key, || {
         let ic = msix_exe_icon(&exe, || aumid.to_string());
-        if ic.is_null() { item_icon(&exe, icon_px()) } else { ic }
+        if ic.is_null() { even::app_icon(&exe, icon_px()) } else { ic }
     });
     if ic.is_null() { own(w) } else { ic }
 }
@@ -184,7 +184,7 @@ unsafe fn store_icon(frame: HWND, aumid: &str) -> HICON {
 
 /// Owned icon of the Store app behind an ApplicationFrameHost window at `px` pixels (for preview cards).
 pub(crate) unsafe fn store_icon_at(frame: HWND, aumid: &str, px: i32) -> HICON {
-    store_frame_aumid(frame, aumid).map_or(null_mut(), |app| item_icon(&format!(r"shell:AppsFolder\{app}"), px))
+    store_frame_aumid(frame, aumid).map_or(null_mut(), |app| even::app_icon(&format!(r"shell:AppsFolder\{app}"), px))
 }
 
 /// Icon of the packaged app that process `pid` runs (cached by app id), null if it is not one.
@@ -200,7 +200,7 @@ unsafe fn app_id_icon(pid: u32) -> HICON {
 unsafe fn app_aumid_icon(aumid: &str) -> HICON {
     let px = icon_px();
     let key = format!("aumid:{}", aumid.to_lowercase());
-    cached_aumid_icon(&key, px, || item_icon(&format!(r"shell:AppsFolder\{aumid}"), px))
+    cached_aumid_icon(&key, px, || even::app_icon(&format!(r"shell:AppsFolder\{aumid}"), px))
 }
 
 pub(crate) use winrust_common::apps::proc_aumid;

@@ -10,6 +10,20 @@ fn steam_client(exe: &str, is_file: impl FnOnce(&str) -> bool) -> Option<String>
     is_file(&client).then_some(client)
 }
 
+/// Pins the app of the window `w`, as "Pin" in its button's menu does. Already pinned = nothing.
+pub(crate) unsafe fn pin_running(w: HWND) {
+    let exe = exe_of(w);
+    if let Some(rx) = file_manager::replacement().filter(|_| file_manager::window(w, &exe)) {
+        pin_exe(&rx.to_string_lossy(), "");
+    } else if let Some(r) = relaunch_of(w) {
+        pin_relaunch(&r);
+    } else if let Some(id) = store_window_id(w).filter(|_| is_app_frame(&exe)) {
+        pin_store_app(&id);
+    } else {
+        pin_window(pid_of(w), &exe);
+    }
+}
+
 pub(crate) unsafe fn pin_window(pid: u32, exe: &str) {
     if let Some(client) = steam_client(exe, |p| std::path::Path::new(p).is_file()) {
         pin_exe(&client, "");

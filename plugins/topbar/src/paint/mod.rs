@@ -12,11 +12,14 @@ mod scope;
 mod side_clock;
 mod side_clock_rot;
 mod strip;
+pub(crate) mod see;
 mod surface;
 mod vertical;
 mod win7;
 #[cfg(test)]
 mod paint_tests;
+#[cfg(test)]
+pub(crate) mod bar_view;
 
 thread_local! {
     // the running-app mark's own colour per app, by exe path (lower case): "path\tRRGGBB" lines
@@ -31,13 +34,13 @@ pub(crate) use icons::{
     CHARGING, SAVER, app_mark, app_pill, battery_color, battery_level, battery_moves, bolt, clear_exe_icons, fill, icon_of, mark_colors, set_mark_color,
     task_icon, text, tray_attention,
 };
-pub(crate) use logo::{StartLogoStyle, navigation_px, start_logo};
+pub(crate) use logo::{StartLogoStyle, mark_px, navigation_px, start_logo};
 pub(crate) use side_clock::{NARROW_PAD_X, paint_vert_clock, side_clock_rect, vert_clock_h};
 pub(crate) use strip::{draw_widgets, invalidate_widgets};
 pub(crate) use atmosphere::sync_opaque_maximized;
 pub(crate) use surface::{
     FrameBuf, back_buffer, bar_alpha, bar_alpha_for, bar_btn_inset, bar_btn_rad,
-    bar_compact_icon, bar_fonts, bar_label_pad, bar_mark_gap, composite_pixel, frame_buffer, key_of, layer, present, take_background,
+    bar_compact_icon, bar_fonts, bar_label_pad, bar_mark_gap, icon_lift, composite_pixel, frame_buffer, key_of, layer, present, take_background,
 };
 pub(crate) use win7::win7_layer;
 #[cfg(test)]

@@ -127,6 +127,10 @@ pub fn last_check() -> Option<String> {
         }
         let mut t = std::mem::zeroed();
         windows::Win32::System::Time::SystemTimeToTzSpecificLocalTime(None, &utc, &mut t).ok()?;
+        let day = windows_sys::Win32::Foundation::SYSTEMTIME { wYear: t.wYear, wMonth: t.wMonth, wDay: t.wDay, ..std::mem::zeroed() };
+        let mut out = [0u16; 40];
+        let n = windows_sys::Win32::Globalization::GetDateFormatEx(std::ptr::null(), windows_sys::Win32::Globalization::DATE_SHORTDATE, &day, std::ptr::null(), out.as_mut_ptr(), out.len() as i32, std::ptr::null());
+        if n > 1 { return Some(String::from_utf16_lossy(&out[..n as usize - 1])); }
         Some(format!("{}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay))
     }
 }

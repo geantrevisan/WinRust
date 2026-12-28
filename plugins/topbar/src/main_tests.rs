@@ -567,13 +567,14 @@ mod bar_tests {
     #[test]
     fn slots_follow_the_hidden_buttons_and_start() {
         use crate::{SEARCH, TASKVIEW, slot_key};
-        let row = |lead: &[i32], first, corner| (0..4).map(|i| slot_key(i, lead, first, corner)).collect::<Vec<_>>();
-        assert_eq!(row(&[SEARCH, TASKVIEW], false, false), [SEARCH, TASKVIEW, 0, 1]);
-        assert_eq!(row(&[SEARCH, TASKVIEW], true, false), [0, SEARCH, TASKVIEW, 1]);
-        assert_eq!(row(&[SEARCH, TASKVIEW], true, true), [SEARCH, TASKVIEW, 1, 2]); // Start in the corner
-        assert_eq!(row(&[TASKVIEW], false, false), [TASKVIEW, 0, 1, 2]);
-        assert_eq!(row(&[], true, false), [0, 1, 2, 3]);
-        assert_eq!(row(&[], false, true), [1, 2, 3, 4]);
+        let row = |lead: &[i32], start| (0..4).map(|i| slot_key(i, lead, start)).collect::<Vec<_>>();
+        assert_eq!(row(&[SEARCH, TASKVIEW], Some(2)), [SEARCH, TASKVIEW, 0, 1]);
+        assert_eq!(row(&[SEARCH, TASKVIEW], Some(0)), [0, SEARCH, TASKVIEW, 1]);
+        assert_eq!(row(&[SEARCH, TASKVIEW], Some(1)), [SEARCH, 0, TASKVIEW, 1]); // Start dragged between them
+        assert_eq!(row(&[SEARCH, TASKVIEW], None), [SEARCH, TASKVIEW, 1, 2]); // Start in the corner
+        assert_eq!(row(&[TASKVIEW], Some(1)), [TASKVIEW, 0, 1, 2]);
+        assert_eq!(row(&[], Some(0)), [0, 1, 2, 3]);
+        assert_eq!(row(&[], None), [1, 2, 3, 4]);
     }
 
     #[test]

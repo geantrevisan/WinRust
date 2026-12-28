@@ -22,6 +22,8 @@ const TILES: [usize; 4] = [SECURITY_PAGE, APPS_PAGE, MENU_PAGE, SHORTCUTS_PAGE];
 /// A clickable thing of the overview.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Part {
+    /// The computer: opens About.
+    Device,
     /// A card's title: opens the page.
     Title(usize),
     Bright,
@@ -76,6 +78,7 @@ pub(super) fn at(a: &App, cw: i32, x: i32, y: i32) -> Option<(usize, Part, RECT)
 pub(super) unsafe fn press(hwnd: HWND, i: usize, part: Part, r: RECT, x: i32) {
     unsafe {
         match part {
+            Part::Device => goto(hwnd, ABOUT_PAGE),
             Part::Title(p) => goto(hwnd, p),
             Part::Bright => start_drag(hwnd, Dial::Bright, r.left, r.right, x),
             Part::Vol => start_drag(hwnd, Dial::Sound(audio::Src::Out), r.left, r.right, x),

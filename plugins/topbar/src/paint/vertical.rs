@@ -6,12 +6,12 @@ pub(crate) fn side_button_bg(labeled: bool) -> u32 {
     if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg }
 }
 
-/// The side bar: the same layout as the bottom one, run along the height (top to bottom: gear, search, Start, pins and windows,
+/// The side bar: the same layout as the bottom one, run along the height (top to bottom: the system items, pins and windows,
 /// tray, system, clock), icons only, or with the windows' titles (side_titles).
 pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let [f_txt, f_small, f_glyph, f_bold] = fonts;
     let l = client_layout(cr);
-    tray::note_notify_span(argus::tray_start(l.apps.0, l.sys.0), l.clock.1, cr.bottom, true);
+    tray::note_notify_span(argus::tray_start(l.corner, l.sys.0), l.corner_end, cr.bottom, true);
     let fg = GetForegroundWindow();
     let (lft, rgt) = (sc(6), cr.right - sc(6));
     let cx = (lft + rgt) / 2;
@@ -21,12 +21,16 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let cell = |y: i32, len: i32| RECT { left: lft, top: y, right: rgt, bottom: y + len };
     let titles = side_titles();
 
+    glide_frame();
     paint_lead(dc, &l, hot, f_glyph, cell);
+    let start = drawn_at(&l, START, l.start_x);
+    if start.1 { free_slot(dc, cell(l.start_x, l.bw), false); }
 
     BTNS.with_borrow(|btns| {
         for (i, b) in btns.iter().take(PRIMARY_N.get()).enumerate() {
-            let y = l.btn_pos(i as i32);
+            let y = if i == 0 { start.0 } else { l.btn_pos(i as i32) };
             let r = cell(y, l.bw);
+            if i == 0 && start.1 { power::lifted(dc, r); }
             let mid = y + l.bw / 2;
             let act = b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins); // flashing: blinks until it is activated (#129)
@@ -71,8 +75,11 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         }
     });
 
+    paint_held(dc, &l, f_glyph, cell);
+    let l = corner_in_motion(l);
+
     if crate::opt(Opt::NoTrayLine) == 0 {
-        fill(dc, RECT { left: cx - sc(9), top: l.apps.0 - sc(5), right: cx + sc(9), bottom: l.apps.0 - sc(5) + 1 }, pal().line, 0);
+        fill(dc, RECT { left: cx - sc(9), top: l.corner - sc(5), right: cx + sc(9), bottom: l.corner - sc(5) + 1 }, pal().line, 0);
     }
 
     let has_chevron = tray::chevron_shown();

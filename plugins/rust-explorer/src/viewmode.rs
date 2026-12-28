@@ -91,6 +91,7 @@ pub(super) unsafe fn append(m: HMENU) {
         menu::item(m, ICONS_ONLY, "\u{E8A5}", icons_only::label(), icons_only::on());
         menu::item(m, SHORTCUT_ARROWS, "\u{E8A7}", desk_arrow::label(), desk_arrow::shown());
         date_format::append(m);
+        look_menu::append(m);
         ownstyle::append(m);
     }
 }
@@ -135,7 +136,7 @@ pub(super) fn drop_down(h: HWND) {
         append(m);
         menu::track_at(h, m, ui::view_menu_anchor())
     };
-    if id as usize >= ownstyle::FIRST { ownstyle::pick(h, id as usize) } else if id > 0 { pick(h, id as usize); }
+    if id as usize >= look_menu::FIRST { look_menu::pick(h, id as usize) } else if id as usize >= ownstyle::FIRST { ownstyle::pick(h, id as usize) } else if id > 0 { pick(h, id as usize); }
 }
 
 #[cfg(test)]

@@ -42,13 +42,13 @@ pub(crate) unsafe fn lnk_icon(lnk: &[u16], target: &str) -> HICON {
     if !ic.is_null() {
         return ic;
     }
-    let ic = item_icon(&resolve_cmd(&wstr_of(lnk)), icon_px());
+    let ic = even::app_icon(&resolve_cmd(&wstr_of(lnk)), icon_px());
     if !ic.is_null() {
         return ic;
     }
     let mut icon: HICON = null_mut();
     if !target.is_empty() {
-        let ic = item_icon(target, icon_px());
+        let ic = even::app_icon(target, icon_px());
         if !ic.is_null() {
             return ic;
         }
@@ -71,7 +71,7 @@ pub(super) unsafe fn msix_exe_icon(exe: &str, known: impl FnOnce() -> String) ->
     let names = if known.trim().to_lowercase().starts_with(&format!("{family}!")) { vec![] } else { exe_names(exe) };
     let list = || fly::apps_folder();
     let Some(id) = APP_IDS.with(|ids| family_app_id(ids, &family, &known, &names, list)) else { return null_mut() };
-    item_icon(&format!(r"shell:AppsFolder\{id}"), icon_px())
+    even::app_icon(&format!(r"shell:AppsFolder\{id}"), icon_px())
 }
 
 /// The Apps folder listing, (display name, app id), shared by the icon loads of one `reload_icons` pass: None outside

@@ -17,6 +17,7 @@ mod exe;
 mod icons;
 mod process;
 mod shown;
+mod even;
 mod win_icon;
 mod msix;
 mod msix_id;

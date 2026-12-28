@@ -1,15 +1,15 @@
 use super::*;
 
-/// What sits in slot `i` of the row: `first` = Start before the lead buttons (#226), `corner` = Start is not in the row at all.
-pub(crate) fn slot_key(i: i32, lead: &[i32], first: bool, corner: bool) -> i32 {
+/// What sits in slot `i` of the row: `start` = how many of the lead buttons stand before Start (#226), None = Start is not in the row at all.
+pub(crate) fn slot_key(i: i32, lead: &[i32], start: Option<i32>) -> i32 {
     let n = lead.len() as i32;
-    if corner {
-        return if i < n { lead[i as usize] } else { i - n + 1 };
-    }
-    match i - first as i32 {
-        -1 => 0,
-        k if k < n => lead[k as usize],
-        _ => i - n,
+    match start {
+        None if i < n => lead[i as usize],
+        None => i - n + 1,
+        Some(s) if i < s => lead[i as usize],
+        Some(s) if i == s => 0,
+        Some(_) if i <= n => lead[i as usize - 1],
+        Some(_) => i - n,
     }
 }
 
@@ -56,9 +56,13 @@ fn a_glide_takes_the_same_time_at_any_frame_rate() {
 /// The x to draw `key` at when its slot is at `target`: a step of the glide from where it was; asks for another frame until it arrives.
 /// With Windows' animation effects off it sits at the target at once.
 pub(crate) fn slide_x(key: &Option<DragButton>, target: i32) -> i32 {
-    let Some(key) = key else { return target };
+    key.as_ref().map_or(target, |key| glide(&SLIDE, key, target))
+}
+
+/// `slide_x` for the places kept in `places`.
+pub(super) fn glide<K: PartialEq + Clone>(places: &'static std::thread::LocalKey<RefCell<Vec<(K, f32)>>>, key: &K, target: i32) -> i32 {
     if !winrust_common::motion::enabled() {
-        SLIDE.with_borrow_mut(|v| {
+        places.with_borrow_mut(|v| {
             if let Some(i) = v.iter().position(|(k, _)| k == key) {
                 v[i].1 = target as f32;
             } else {
@@ -67,7 +71,7 @@ pub(crate) fn slide_x(key: &Option<DragButton>, target: i32) -> i32 {
         });
         return target;
     }
-    SLIDE.with_borrow_mut(|v| {
+    places.with_borrow_mut(|v| {
         let at = match v.iter_mut().find(|(k, _)| k == key) {
             Some(e) => e,
             None => { v.push((key.clone(), target as f32)); v.last_mut().unwrap() }
@@ -94,8 +98,9 @@ pub(crate) fn button_key(index: i32) -> Option<DragButton> {
 impl ButtonDrag {
     pub(crate) fn track(&mut self, x: i32, y: i32, under: impl FnOnce() -> Option<DragButton>) -> Option<DragButton> {
         self.cur_x = x;
-        if !self.moved && ((x - self.start_x).abs() >= sc(4) || (y - self.start_y).abs() >= sc(4)) {
-            self.moved = under().as_ref() != Some(&self.button);
+        let far = (x - self.start_x).abs().max((y - self.start_y).abs());
+        if !self.moved && far >= sc(4) {
+            self.moved = far >= sc(14) || under().as_ref() != Some(&self.button);
         }
         self.moved.then(|| self.button.clone())
     }
@@ -147,10 +152,15 @@ pub(crate) fn save_button_order() {
 pub(crate) fn reorder_buttons(from: DragButton, to: DragButton) {
     let changed = BUTTON_ORDER.with_borrow_mut(|order| GROUPS.with_borrow(|groups| move_key(order, groups, &from, &to)));
     if changed {
-        let pins: Vec<Vec<u16>> = BUTTON_ORDER.with_borrow(|order| order.iter().filter_map(|key| match key { DragButton::Pin(path) => Some(path.clone()), _ => None }).collect());
-        PINS.with_borrow_mut(|items| items.sort_by_key(|item| pins.iter().position(|p| *p == item.lnk).unwrap_or(usize::MAX)));
+        sort_pins();
         refresh_buttons();
     }
+}
+
+/// Puts the pins in the order of their buttons. The buttons hold places in PINS: `refresh_buttons` must follow.
+pub(super) fn sort_pins() {
+    let pins: Vec<Vec<u16>> = BUTTON_ORDER.with_borrow(|order| order.iter().filter_map(|key| match key { DragButton::Pin(path) => Some(path.clone()), _ => None }).collect());
+    PINS.with_borrow_mut(|items| items.sort_by_key(|item| pins.iter().position(|p| *p == item.lnk).unwrap_or(usize::MAX)));
 }
 
 pub(crate) unsafe fn drag_target(hwnd: HWND, x: i32, y: i32) -> Option<DragButton> {
@@ -160,7 +170,7 @@ pub(crate) unsafe fn drag_target(hwnd: HWND, x: i32, y: i32) -> Option<DragButto
     let layout = layout(length);
     let count = primary_n() as i32;
     let lead = layout.lead - i32::from(i18n::style::start_left()); // the same slots as Layout::btn_pos
-    let limit = if mac_dock() { layout.apps.0 - mac::divider_room() } else { layout.apps.0 };
+    let limit = if mac_dock() { layout.corner - mac::divider_room() } else { layout.corner };
     let slot = if layout.btn_x.is_empty() {
         drag_slot(axis, layout.x0, layout.bw, layout.gap, count, limit, lead)
     } else if count <= 1 || axis < if mac_dock() { mac::apps_x0() } else { layout.x0 } || axis >= limit {

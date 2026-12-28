@@ -96,6 +96,7 @@ pub(super) fn sync_anims(h: &mut Host, anchor: &AnchorInput, now: Instant, reduc
     let floating = anchor.mode == PresentMode::Floating;
     for (c, slot) in h.queue.visible.iter().zip(layout.cards.iter()) {
         match h.anims.get_mut(&c.uid) {
+            Some(_) if h.swipe.is_out(c.uid) => {} // thrown out by hand
             Some(a) if c.leaving => { a.set_anchor(now, slot.anchor); a.retarget_exit(now, slot.seed, reduced); }
             Some(a) => { a.set_anchor(now, slot.anchor); a.retarget_open(now, slot.target_shape, reduced); }
             None => {
@@ -106,7 +107,7 @@ pub(super) fn sync_anims(h: &mut Host, anchor: &AnchorInput, now: Instant, reduc
         }
     }
     let cap_sample = h.queue.visible.first().zip(layout.cards.first()).and_then(|(c, slot)| {
-        let br = slot.bridge?;
+        let br = slot.bridge.filter(|_| !h.swipe.slides(c.uid))?;
         let fr = h.anims.get(&c.uid)?.sample(now);
         Some(super::liquid::AnchorSample { uid: c.uid, shape: fr.shape, target_w: slot.target_shape.w, target_gap: (10.0 * anchor.scale).round(), bridge: br, exiting: c.leaving })
     });

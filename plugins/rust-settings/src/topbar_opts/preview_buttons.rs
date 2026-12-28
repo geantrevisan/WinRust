@@ -33,30 +33,43 @@ pub(super) unsafe fn paint_buttons(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p
     let show_hib = read_opt("topbar-no-bar-hibernate.txt") == 0;
     let vis_pwr: Vec<u8> = order.into_iter().filter(|&id| show_hib || id != 1).collect();
     let pwr_n = vis_pwr.len() as i32;
-    let pwr: Vec<(RECT, &str, u32)> = vis_pwr.iter().map(|&id| {
-        let target = vis_pwr.iter().position(|&x| x == id).unwrap_or(0) as f32;
-        let cur = fx::FX.with_borrow_mut(|f| f.preview(11 + id as usize, target, 18.0)).clamp(0.0, (pwr_n - 1).max(0) as f32);
-        let right = rx_end - (((pwr_n - 1) as f32 - cur) * p(20) as f32).round() as i32;
-        (RECT { left: right - p(18), top: cy - p(9), right, bottom: cy + p(9) }, p_glyphs[id as usize], if id == 2 { winrust_common::style::BAD } else { t.fg })
-    }).collect();
-    let mut rx = rx_end - p(20 * pwr_n);
-    let sep1 = rx - p(2);
-    rx -= p(7);
-    let mut sys_icons: Vec<(RECT, &str)> = Vec::new();
-    if show_vol { sys_icons.push((RECT { left: rx - p(16), top: cy - p(9), right: rx, bottom: cy + p(9) }, "\u{E767}")); rx -= p(18); }
-    if show_net { sys_icons.push((RECT { left: rx - p(16), top: cy - p(9), right: rx, bottom: cy + p(9) }, "\u{E839}")); rx -= p(18); }
-    let sep2 = (!sys_icons.is_empty() && (net || vram || gpu || mem || cpu != 0)).then_some(rx - p(2));
-    if sep2.is_some() { rx -= p(6); }
-    let mut wids: Vec<(RECT, u8)> = Vec::new();
-    if net { wids.push((RECT { left: rx - p(34), top: cy - p(10), right: rx, bottom: cy + p(10) }, 0)); rx -= p(38); }
-    if vram { wids.push((RECT { left: rx - p(38), top: cy - p(10), right: rx, bottom: cy + p(10) }, 6)); rx -= p(42); }
-    if gpu { wids.push((RECT { left: rx - p(30), top: cy - p(10), right: rx, bottom: cy + p(10) }, 1)); rx -= p(34); }
-    if compact && (cpu != 0 || mem) {
-        wids.push((RECT { left: rx - p(36), top: cy - p(13), right: rx, bottom: cy + p(13) }, 5));
-    } else {
-        if mem { wids.push((RECT { left: rx - p(32), top: cy - p(10), right: rx, bottom: cy + p(10) }, 2)); rx -= p(36); }
-        if cpu != 0 { wids.push((RECT { left: rx - p(34), top: cy - p(10), right: rx, bottom: cy + p(10) }, if cpu == 2 { 4 } else { 3 })); }
+    let mut pwr: Vec<(RECT, &str, u32)> = Vec::new();
+    let (mut sys_icons, mut wids): (Vec<(RECT, &str)>, Vec<(RECT, u8)>) = Default::default();
+    let (mut rx, mut seps) = (rx_end, Vec::new());
+    // from the right, in the order the user gave the corner
+    for g in super::corner_ui::groups().into_iter().rev() {
+        let from = rx;
+        match winrust_common::corner::GROUPS[g] {
+            "power" if read_opt("topbar-no-power.txt") == 0 => {
+                pwr = vis_pwr.iter().map(|&id| {
+                    let target = vis_pwr.iter().position(|&x| x == id).unwrap_or(0) as f32;
+                    let cur = fx::FX.with_borrow_mut(|f| f.preview(11 + id as usize, target, 18.0)).clamp(0.0, (pwr_n - 1).max(0) as f32);
+                    let right = from - (((pwr_n - 1) as f32 - cur) * p(20) as f32).round() as i32;
+                    (RECT { left: right - p(18), top: cy - p(9), right, bottom: cy + p(9) }, p_glyphs[id as usize], if id == 2 { winrust_common::style::BAD } else { t.fg })
+                }).collect();
+                rx -= p(20 * pwr_n);
+            }
+            "system" => {
+                if show_vol { sys_icons.push((RECT { left: rx - p(16), top: cy - p(9), right: rx, bottom: cy + p(9) }, "\u{E767}")); rx -= p(18); }
+                if show_net { sys_icons.push((RECT { left: rx - p(16), top: cy - p(9), right: rx, bottom: cy + p(9) }, "\u{E839}")); rx -= p(18); }
+            }
+            "widgets" => {
+                let mut add = |w: i32, h: i32, kind: u8| { wids.push((RECT { left: rx - p(w), top: cy - p(h), right: rx, bottom: cy + p(h) }, kind)); rx -= p(w + 4); };
+                if net { add(34, 10, 0); }
+                if vram { add(38, 10, 6); }
+                if gpu { add(30, 10, 1); }
+                if compact && (cpu != 0 || mem) {
+                    add(36, 13, 5);
+                } else {
+                    if mem { add(32, 10, 2); }
+                    if cpu != 0 { add(34, 10, if cpu == 2 { 4 } else { 3 }); }
+                }
+            }
+            _ => {}
+        }
+        if rx < from { seps.push(rx - p(2)); rx -= p(7); }
     }
+    seps.pop(); // none before the first group
     let mut drawn: Vec<(RECT, &str, u32)> = Vec::new();
     unsafe {
         glass::with_canvas(dc, |g| {
@@ -75,8 +88,7 @@ pub(super) unsafe fn paint_buttons(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p
                 drawn.push((rr, tag, if matches!(tag, "SW" | "SC" | "RB") { t.fg } else { rgb(255, 255, 255) }));
                 gx += w + gap;
             }
-            glass::fill_rounded_on(g, RECT { left: sep1, top: cy - p(8), right: sep1 + 1, bottom: cy + p(8) }, t.fg, 0.16, 0);
-            if let Some(s2) = sep2 { glass::fill_rounded_on(g, RECT { left: s2, top: cy - p(8), right: s2 + 1, bottom: cy + p(8) }, t.fg, 0.16, 0); }
+            for &x in &seps { glass::fill_rounded_on(g, RECT { left: x, top: cy - p(8), right: x + 1, bottom: cy + p(8) }, t.fg, 0.16, 0); }
             for &(cr, _, _) in &pwr { glass::fill_rounded_on(g, cr, t.fg, 0.1, rd(6)); }
             for &(wr, kind) in &wids {
                 glass::fill_rounded_on(g, wr, t.accent, 0.18, rd(8));

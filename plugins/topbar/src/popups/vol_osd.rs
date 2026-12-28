@@ -272,7 +272,7 @@ pub(super) unsafe fn paint_vol_osd(hwnd: HWND, wdc: HDC, r: RECT, kind: OsdKind)
     fill(dc, inner, pal().bg, (rad - 2).max(0));
     crate::paint::atmosphere::paper(dc, inner, (rad - 2).max(0));
     paint_vol_osd_content(dc, r.right, r.bottom, kind);
-    BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+    crate::paint::see::blit(hwnd, wdc, dc, r.right, r.bottom);
     SelectObject(dc, old);
     DeleteObject(bmp);
     DeleteDC(dc);

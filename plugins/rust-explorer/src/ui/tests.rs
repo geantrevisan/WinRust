@@ -49,10 +49,10 @@ mod nav_tests {
         assert_eq!(drag_range(5), Some(5..8));
         assert_eq!(drag_range(7), Some(5..8));
         // Gap 0 above first favorite, 1 between first and second, 3 below last
-        let y_fav0 = 8 + 32 + 34 * 4; // top padding + heading + Home + 2 pins + Favorites row
+        let y_fav0 = 8 + 32 + 32 * 4; // top padding + heading + Home + 2 pins + Favorites row
         assert_eq!(drag_gap(y_fav0, 5..8), 0);
-        assert_eq!(drag_gap(y_fav0 + 17, 5..8), 1);
-        assert_eq!(drag_gap(y_fav0 + 34 * 3, 5..8), 3);
+        assert_eq!(drag_gap(y_fav0 + 16, 5..8), 1);
+        assert_eq!(drag_gap(y_fav0 + 32 * 3, 5..8), 3);
         // Single favorite is not draggable
         NAV.with_borrow_mut(|n| n.truncate(6));
         assert_eq!(drag_range(5), None);
@@ -1041,7 +1041,7 @@ mod tab_overflow_tests {
             set_tabs(17, 16);
             let l = layout(sc(790), 17);
             let (t, c) = (l.tabs[16], l.close[16]);
-            let (caption, dot) = tab_caption(t, c, true);
+            let (caption, dot) = tab_caption(t, c);
             assert!(!dot);
             assert!(caption.left >= t.left && caption.right < c.left);
             assert!(caption.right - caption.left >= sc(14), "dpi={dpi}");

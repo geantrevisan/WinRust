@@ -42,15 +42,13 @@ mod tests {
     fn secondary_text_is_readable_on_every_heat_and_row_colour() {
         for dark in [true, false] {
             let th = theme(dark);
-            // the titles over busy columns: the plain secondary colour is lost there
-            assert!(th.dim.contrast(heat(&th, 65.0, 100.0)) < 2.5);
             let mut backs = vec![th.bg, th.hover, th.sel];
             for load in 0..=100 {
-                let h = heat(&th, load as f64, 100.0);
-                backs.extend([h, h.lerp(th.text, 0.04), h.lerp(th.text, 0.07)]);
+                backs.extend([th.bg, th.hover, th.sel].map(|b| heat(&th, b, load as f64, 100.0)));
             }
             for bg in backs {
-                for c in [th.dim, th.warn, th.bad] {
+                assert!(th.text.contrast(bg) >= MIN_CONTRAST, "dark={dark} text on {bg:?}");
+                for c in [th.dim, th.hot, th.bad] {
                     let got = c.readable_on(bg, th.text);
                     assert!(got.contrast(bg) >= MIN_CONTRAST, "dark={dark} {c:?} on {bg:?}: {got:?}");
                 }

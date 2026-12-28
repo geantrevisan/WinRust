@@ -76,6 +76,7 @@ pub(super) fn click(x: i32, y: i32, cw: i32, ch: i32) -> Option<Act> {
             Row::Preview(_) | Row::BarPreview(..) => None,
             Row::BarPosition(_) => Some(Act::BarPos(x)),
             Row::PowerOrder => Some(Act::PowerPill(x)),
+            Row::CornerOrder(kind) => Some(Act::CornerPill(*kind, x)),
             Row::BarMenuItem(ci, _, first) => Some(Act::BarMenuChip(*ci, *first, x)),
             Row::Toggle { key, name, on_when, default, .. } => {
                 let on = is_on(sys::dword(HKEY_CURRENT_USER, key, name), *on_when, *default);
@@ -87,7 +88,7 @@ pub(super) fn click(x: i32, y: i32, cw: i32, ch: i32) -> Option<Act> {
             Row::Optional(cmd, ..) => Some(Act::Cmd(cmd.clone())),
             Row::Adapter(ad, _) => Some(Act::Adapter(ad.name.clone())),
             Row::Switch(_, _, op) => Some(Act::Do(*op)),
-            Row::Info(..) | Row::Progress(..) | Row::Header(_) | Row::State(..) | Row::Hint(..) => None,
+            Row::Info(..) | Row::Progress(..) | Row::Meter(..) | Row::Header(_) | Row::State(..) | Row::Hint(..) => None,
         }
     })
 }

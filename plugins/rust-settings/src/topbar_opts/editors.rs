@@ -110,6 +110,7 @@ pub(crate) fn extra_toggle_flag(id: u8) {
 
 pub(super) fn extra_choices(id: u8) -> Option<(Vec<String>, Option<usize>)> {
     match id {
+        35 => Some(super::notice_ui::times()),
         26 => {
             let cur = match read_opt("topbar-dim-strength.txt") { 0 => 70, v => v };
             Some((DIM_STRENGTHS.iter().map(|s| format!("{s} %")).collect(), DIM_STRENGTHS.iter().position(|&v| v == cur)))
@@ -147,6 +148,7 @@ pub(super) fn extra_choose(id: u8, i: usize) -> bool {
     match id {
         26 => if let Some(&s) = DIM_STRENGTHS.get(i) { write_opt("topbar-dim-strength.txt", if s == 70 { 0 } else { s }, 0); },
         27 => if let Some(&v) = DIM_DELAYS.get(i) { write_opt("topbar-dim-delay.txt", v, 0); },
+        35 => super::notice_ui::set_time(i),
         28 => write_opt("topbar-widget-network.txt", i.min(3) as u32, 0),
         31 => if i == 0 { write_opt(ISLAND_OPACITY_FILE, 0, 0); } else if let Some(&v) = st::OPACITIES.get(i - 1) { write_opt(ISLAND_OPACITY_FILE, encode_island_opacity(Some(v)), 0); },
         33 => {
@@ -195,7 +197,7 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
                     "topbar-island-slim.txt", "topbar-island-keep-open.txt", "topbar-island-alert-size.txt", "topbar-island-speed.txt",
                     "topbar-island-delay.txt", "topbar-island-opacity.txt", "topbar-hide-delay.txt", "topbar-hide-slide.txt", "topbar-navigation-icon-px.txt", "topbar-tray-icon-px.txt",
                     "topbar-app-icon-px.txt", "topbar-spacing.txt", "topbar-attention.txt", "topbar-indicator-style.txt",
-                    "topbar-font-percent.txt", "topbar-widget-cpu.txt", "topbar-widget-network.txt", "topbar-start-recent.txt", "topbar-power-order.txt",
+                    "topbar-font-percent.txt", "topbar-widget-cpu.txt", "topbar-widget-network.txt", "topbar-start-recent.txt", "topbar-power-order.txt", winrust_common::corner::FILE,
                     "topbar-preview-delay.txt", "topbar-group-click.txt", "topbar-mid-click.txt", "topbar-drag-cancel.txt",
                     "topbar-shot-color-rgb.txt", "topbar-shot-hint.txt", "topbar-shot-format.txt", "topbar-shot-quality.txt",
                     "topbar-prtsc-region.txt", "topbar-shot-no-clipboard.txt", "topbar-shot-no-file.txt", "bar-clock.txt",
@@ -204,6 +206,8 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
                     "topbar-second-no-widgets.txt", "topbar-island-all-screens.txt", "topbar-alttab-pointer.txt",
                     "topbar-record-mic.txt", "topbar-start-program.txt", "topbar-flat.txt", "topbar-hide-start-power.txt", "topbar-start-icon.txt",
                     "topbar-island-no-open.txt", BAR_MONITOR_FILE, "topbar-no-toasts.txt", "topbar-notify-side.txt",
+                    "topbar-menu-bar-size.txt", "topbar-menu-bar-opacity.txt", "topbar-panel-opacity.txt", "topbar-notice-opacity.txt",
+                    "topbar-search-with.txt", "topbar-menu-bar-order.txt", winrust_common::meter_look::FILE,
                 ] {
                     let _ = std::fs::remove_file(d.join(f));
                 }
@@ -211,11 +215,14 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
             st::reset_all();
             if !super::enhancements::reset() {
                 reload_topbar(0);
-                return Some(t!("Не удалось сбросить часть модификаций", "Some enhancements could not be reset", es: "No se pudieron restablecer algunas mejoras", ar: "تعذّرت إعادة تعيين بعض التحسينات", tw: "部分增強功能無法重設", fr: "Certaines améliorations n’ont pas pu être réinitialisées", de: "Einige Erweiterungen konnten nicht zurückgesetzt werden", tr: "Bazı iyileştirmeler sıfırlanamadı", pl: "Nie udało się zresetować niektórych ulepszeń").into());
+                return Some(t!("Не удалось сбросить часть модификаций", "Some enhancements could not be reset", pt: "Não foi possível restaurar algumas melhorias", es: "No se pudieron restablecer algunas mejoras", ar: "تعذّرت إعادة تعيين بعض التحسينات", tw: "部分增強功能無法重設", fr: "Certaines améliorations n’ont pas pu être réinitialisées", de: "Einige Erweiterungen konnten nicht zurückgesetzt werden", tr: "Bazı iyileştirmeler sıfırlanamadı", pl: "Nie udało się zresetować niektórych ulepszeń").into());
             }
             reload_topbar(0);
             Some(t!("Настройки панели сброшены", "Topbar settings reset to defaults", ar: "أُعيد تعيين إعدادات Topbar إلى الافتراضيات", zh: "任务栏设置已恢复默认", tw: "工作列設定已恢復預設", es: "Configuración restablecida", ja: "設定を既定値に戻しました", pt: "Configurações restauradas", uk: "Налаштування панелі скинуто", fr: "Réglages de Topbar réinitialisés", de: "Topbar-Einstellungen zurückgesetzt", tr: "Topbar ayarları varsayılana döndürüldü", pl: "Przywrócono domyślne ustawienia paska").into())
         }
+        7 => { super::corner_ui::reset(); None }
+        8 | 9 | 50..=55 | 60..=77 => super::themes_ui::act(id),
+        56..=58 => { super::top_ui::act(hwnd, id); None }
         10..=25 => {
             if let Some(th) = st::themes().get((id - 10) as usize) {
                 th.apply();

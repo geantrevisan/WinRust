@@ -57,6 +57,8 @@ pub(crate) const WM_DROP_TRANSFER: u32 = WM_APP + 55; // OLE IDropTarget::Drop -
 
 pub(crate) const WM_SIZE_OPTIONS: u32 = WM_APP + 57; // another Explorer window changed the size cache settings
 pub(crate) const WM_SIZE_RESULTS: u32 = WM_APP + 58; // a batch of folder sizes is ready for this generation
+pub(crate) const WM_FIND: u32 = WM_APP + 60; // `--find`: come to front with the cursor in the search field, all drives
+pub(crate) const WM_NOTICE: u32 = WM_APP + 59; // worker -> UI: a failure to show in the window, wp = Box<notice::Notice>
 
 /// Typed handle for a `WM_APP` message whose `WPARAM` carries an owned `Box<T>`.
 pub(crate) struct Msg<T> {
@@ -116,6 +118,7 @@ pub(crate) const ROWS: Msg<crate::listing::Answer> = Msg::new(WM_ROWS);
 pub(crate) const DESTHUMB: Msg<crate::desk_thumbs::ThumbResult> = Msg::new(WM_DESTHUMB);
 pub(crate) const LINK_MADE: Msg<Result<PathBuf, String>> = Msg::new(WM_LINK_MADE);
 pub(crate) const SHELL_TRANSFER: Msg<crate::actions::ShellTransferDone> = Msg::new(WM_SHELL_TRANSFER);
+pub(crate) const NOTICE: Msg<crate::notice::Notice> = Msg::new(WM_NOTICE);
 pub(crate) const DROP_TRANSFER: Msg<crate::actions::DropTransfer> = Msg::new(WM_DROP_TRANSFER);
 
 /// Wrapping generation counter shared between UI state and background workers.
@@ -295,6 +298,7 @@ mod tests {
             ("WM_SELECT", WM_SELECT),
             ("WM_DESKCHANGED", WM_DESKCHANGED),
             ("WM_TAB", WM_TAB),
+            ("WM_FIND", WM_FIND),
             ("WM_RETRY", WM_RETRY),
             ("WM_CLIPCUE", WM_CLIPCUE),
             ("WM_RENAMED", WM_RENAMED),
@@ -323,6 +327,7 @@ mod tests {
             ("WM_THUMB_ICON", WM_THUMB_ICON),
             ("WM_SIZE_OPTIONS", WM_SIZE_OPTIONS),
             ("WM_SIZE_RESULTS", WM_SIZE_RESULTS),
+            ("WM_NOTICE", WM_NOTICE),
         ];
         let mut seen = HashSet::new();
         for &(name, id) in ids {

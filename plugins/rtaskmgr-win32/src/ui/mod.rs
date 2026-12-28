@@ -5,6 +5,7 @@ use winapi::um::wingdi::*;
 mod canvas;
 mod contrast;
 mod run;
+mod smooth;
 pub use canvas::G;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -33,9 +34,8 @@ pub struct Theme {
     pub sel: Rgb,      // выбранная строка
     pub hover: Rgb,
     pub accent: Rgb,
-    pub heat0: Rgb, // «тепловая» подсветка ячеек: от малого значения
-    pub heat1: Rgb, // … до большого
-    pub warn: Rgb,
+    pub heat: Rgb, // a busy cell of a table
+    pub hot: Rgb,  // and one at the top of its scale
     pub bad: Rgb,
 }
 
@@ -55,9 +55,8 @@ fn win98_theme() -> Theme {
         sel: rgb(p.active),
         hover: rgb(p.hover),
         accent: rgb(p.accent),
-        heat0: Rgb(226, 232, 248),
-        heat1: Rgb(128, 148, 216),
-        warn: Rgb(128, 96, 0),
+        heat: Rgb(90, 116, 208),
+        hot: Rgb(200, 120, 40),
         bad: Rgb(160, 0, 0),
     }
 }
@@ -90,9 +89,8 @@ pub fn theme(dark: bool) -> Theme {
             sel: Rgb(44, 44, 49),
             hover: Rgb(33, 33, 37),
             accent: Rgb(10, 132, 255),
-            heat0: Rgb(16, 34, 60),
-            heat1: Rgb(20, 98, 196),
-            warn: Rgb(255, 214, 10),
+            heat: Rgb(10, 132, 255),
+            hot: Rgb(255, 149, 0),
             bad: Rgb(255, 69, 58),
         }
     } else {
@@ -107,15 +105,22 @@ pub fn theme(dark: bool) -> Theme {
             sel: Rgb(229, 229, 234),
             hover: Rgb(238, 238, 242),
             accent: Rgb(0, 113, 227),
-            heat0: Rgb(232, 241, 253),
-            heat1: Rgb(102, 166, 240),
-            warn: Rgb(178, 110, 0),
+            heat: Rgb(0, 122, 255),
+            hot: Rgb(255, 140, 0),
             bad: Rgb(215, 0, 21),
         }
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+impl Theme {
+    /// Black or white text, whichever is easier to read on `back`.
+    pub fn on(&self, back: Rgb) -> Rgb {
+        let (black, white) = (Rgb(20, 20, 22), Rgb(255, 255, 255));
+        if back.contrast(white) * 1.6 >= back.contrast(black) { white } else { black }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub struct R {
     pub l: i32,
     pub t: i32,
@@ -172,6 +177,12 @@ fn icon_face() -> &'static str {
     winrust_common::style::icon_face()
 }
 
+/// The face of titles and numbers. The variable Segoe has no hinting between its weights: its letters stand apart in GDI.
+fn strong_face() -> &'static str {
+    let face = winrust_common::style::sans_face();
+    if face.starts_with("Segoe UI") { "Segoe UI Semibold" } else { face }
+}
+
 impl Fonts {
     pub fn new(s: f64) -> Fonts {
         let p = |x: f64| (x * s).round() as i32;
@@ -179,10 +190,10 @@ impl Fonts {
             f: [
                 mk(winrust_common::style::sans_face(), p(13.0), 400),
                 mk(winrust_common::style::sans_face(), p(12.0), 400),
-                mk(winrust_common::style::sans_face(), p(13.0), 600),
-                mk(winrust_common::style::sans_face(), p(22.0), 600),
-                mk(winrust_common::style::sans_face(), p(20.0), 400),
-                mk(winrust_common::style::sans_face(), p(30.0), 300),
+                mk(strong_face(), p(13.0), 600),
+                mk(strong_face(), p(20.0), 600),
+                mk(strong_face(), p(19.0), 600),
+                mk(strong_face(), p(26.0), 600),
                 mk(icon_face(), p(16.0), 400),
                 mk(icon_face(), p(13.0), 400),
             ],
@@ -202,15 +213,21 @@ impl Drop for Fonts {
     }
 }
 
-/// Цвет «тепловой» подсветки ячейки по доле от шкалы (корень — чтобы малые значения были заметны).
-pub fn heat(th: &Theme, value: f64, scale: f64) -> Rgb {
-    th.heat0.lerp(th.heat1, ((value / scale).max(0.0).sqrt()) as f32)
+/// Whether a cell is worth a colour: what rounds to nothing is not.
+pub fn busy(value: f64, scale: f64) -> bool {
+    value > scale * 0.0125
+}
+
+/// The colour behind a busy cell, on `back`: stronger the closer to the top of the scale (a square root, so that small loads
+/// can be seen), and another one at the very top.
+pub fn heat(th: &Theme, back: Rgb, value: f64, scale: f64) -> Rgb {
+    let share = (value / scale).clamp(0.0, 1.0).sqrt() as f32;
+    back.lerp(if share >= 0.95 { th.hot } else { th.heat }, 0.08 + 0.42 * share)
 }
 
 /// Человекочитаемые единицы.
 pub fn fmt_mem(bytes: u64) -> String {
-    let mb = bytes as f64 / 1_048_576.0;
-    if mb >= 1000.0 { tf!("{} МБ", "{} MB", ar: "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", es: "{} MB", fr: "{} Mo", tw: "{} MB", uk: "{} МБ", de: "{} MB", pl: "{} MB", group_thousands(mb as u64)) } else if mb >= 100.0 { tf!("{:.0} МБ", "{:.0} MB", ar: "{:.0} MB", ja: "{:.0} MB", pt: "{:.0} MB", zh: "{:.0} MB", es: "{:.0} MB", fr: "{ :.0} Mo", tw: "{:.0} MB", uk: "{:.0} МБ", de: "{:.0} MB", pl: "{:.0} MB", mb) } else { tf!("{:.1} МБ", "{:.1} MB", ar: "{:.1} MB", ja: "{:.1} MB", pt: "{:.1} MB", zh: "{:.1} MB", es: "{:.1} MB", fr: "{ :.1} Mo", tw: "{:.1} MB", uk: "{:.1} МБ", de: "{:.1} MB", pl: "{:.1} MB", mb) }
+    crate::model::fmt_mem_ru(bytes)
 }
 
 pub fn group_thousands(n: u64) -> String {
@@ -241,17 +258,16 @@ mod tests {
     fn formats() {
         assert_eq!(group_thousands(3572), "3,572");
         assert_eq!(group_thousands(12), "12");
-        assert_eq!(fmt_mem(3_746_000_000), "3,572 МБ");
         assert_eq!(fmt_uptime(2 * 86400 + 18 * 3600 + 27 * 60 + 54), "2:18:27:54");
     }
 
     #[test]
-    fn heat_is_monotonic_and_clamped() {
+    fn heat_grows_and_ends_in_another_colour() {
         let t = theme(true);
-        assert_eq!(heat(&t, 0.0, 50.0), t.heat0);
-        assert_eq!(heat(&t, 500.0, 50.0), t.heat1);
-        let (a, b) = (heat(&t, 5.0, 50.0), heat(&t, 25.0, 50.0));
-        assert!(b.2 > a.2);
+        let of = |v| heat(&t, t.bg, v, 50.0);
+        assert!(of(0.0).2 < of(5.0).2 && of(5.0).2 < of(25.0).2);
+        assert_eq!(of(50.0), of(500.0));
+        assert!(of(50.0).0 > of(50.0).2, "orange at the top");
     }
 
     #[test]

@@ -205,6 +205,12 @@ fn reload_manual_style() {
     store(Style::parse(&name.unwrap_or_default()));
 }
 
+/// Started with WINRUST_STYLE to look at a style (`scripts/shot-window.ps1`): such a copy neither takes the place of the user's
+/// window nor hands its command over to it.
+pub fn previewing() -> bool {
+    std::env::var_os("WINRUST_STYLE").is_some()
+}
+
 /// The style this program shows: the shared one, unless it has its own (`set_own_style`).
 pub fn style() -> Style {
     own::active().unwrap_or_else(bar_style)

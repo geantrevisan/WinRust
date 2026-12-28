@@ -47,8 +47,7 @@ fn before_search(bar: RECT, width: i32, left: i32, row: i32, gap: i32) -> Option
 
 fn target(bar: RECT, width: i32) -> Option<i32> {
     let l = buttons::layout_with_inset(bar.right - bar.left, 0);
-    let mut left = if gear_on_bar() { l.gear_x + sc(GEAR_X.1) } else { 0 };
-    if i18n::style::start_left() { left = left.max(l.start_x + l.bw); }
+    let left = if i18n::style::start_left() { l.start_x + l.bw } else { 0 };
     // x0 is Search's left edge, or the first button's if Search is hidden or Start comes first.
     before_search(bar, width, left, l.x0, sc(8))
 }

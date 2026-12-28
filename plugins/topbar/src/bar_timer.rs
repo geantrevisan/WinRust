@@ -272,6 +272,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
                 quiet::reload(); // the same
             }
             fs_update(hwnd); // style switches (auto-hide, dock) take effect without a window event
+            menubar::wake(); // its clock, status and menus
             keep_in_place(hwnd);
             repaint_if_changed(hwnd, true);
         }

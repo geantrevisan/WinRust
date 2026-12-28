@@ -10,7 +10,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let _l = liquid::Span::new("    layout");
     let l = layout(cr.right);
     if !second::lent() {
-        tray::note_notify_span(argus::tray_start(l.apps.0, l.sys.0), l.clock.1, cr.right, false);
+        tray::note_notify_span(argus::tray_start(l.corner, l.sys.0), l.corner_end, cr.right, false);
     }
     drop(_l);
     let fg = GetForegroundWindow();
@@ -141,7 +141,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (st, vink) = status();
     wash(dc, cell(tb.left, st.lang), lit(LANG, hot == LANG), sc(8));
     let grp = RECT { left: tb.left + st.pill, top, right: tb.right, bottom: bot };
-    let has_grp = net_slot() > 0 || vol_slot() > 0 || BAT.get().0 >= 0 || st.dev_n > 0;
+    let has_grp = net_slot() > 0 || vol_slot() > 0 || battery_shown() || st.dev_n > 0;
     let tg = hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || fly::is_open(fly::Kind::Quick));
     if has_grp { wash(dc, grp, tg * 0.1 + press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)).max(press_t(DEV_I)) * 0.07, sc(8)); }
     SelectObject(dc, f_small);
@@ -156,7 +156,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         windows_sys::Win32::Graphics::Gdi::TextOutW(dc, tb.left + st.vol - vink[0], mid - vink[3] / 2 - vink[2], vw.as_ptr(), vw.len() as i32 - 1);
     }
     let (pct, ac) = BAT.get();
-    if pct >= 0 {
+    if battery_shown() {
         // the battery: a rounded outline, the charge as a fill, the percentage beside it
         let x = tb.left + st.bat.0;
         let (bw, bh) = (st.bat.1, st.bat.2);
@@ -220,7 +220,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         }
     }
     // the clock: the time and the date on one line
-    if opt(Opt::NoClock) != 0 || second::hides().clock {
+    if clock_hidden() {
         return winrust_common::dwrite::finish_text_frame();
     }
     let cb = cell(l.clock.0, l.clock.1 - l.clock.0);

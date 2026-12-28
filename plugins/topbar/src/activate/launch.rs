@@ -50,6 +50,7 @@ pub(crate) unsafe fn launch_instance(button: DragButton) {
             }
             i18n::launch::new_instance(&exe, &lnk_args(&lnk), &path);
         }
+        DragButton::System(_) | DragButton::Corner(_) => {} // Start, Search and the like have no second window
         DragButton::Window(w) => {
             let w = w as HWND;
             let exe = exe_of(w);

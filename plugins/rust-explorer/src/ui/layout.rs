@@ -8,6 +8,13 @@ use windows_sys::Win32::{UI::Input::KeyboardAndMouse::{GetFocus}};
 pub(crate) struct Layout { pub(crate) tabs: Vec<RECT>, pub(crate) close: Vec<RECT>, pub(crate) tabs_prev: RECT, pub(crate) tabs_next: RECT, pub(crate) tab_first: usize, pub(crate) tab_visible: usize, pub(crate) plus: RECT, pub(crate) back: RECT, pub(crate) fwd: RECT, pub(crate) up: RECT, pub(crate) reload: RECT, pub(crate) new: RECT, pub(crate) pill: RECT, pub(crate) search: RECT, pub(crate) view: RECT, pub(crate) side: RECT, pub(crate) more: RECT, pub(crate) cmds: Vec<RECT> }
 
 impl Layout {
+    /// Moves the buttons right by `by` and the tabs by `tabs`; what is hidden stays empty.
+    fn shift(&mut self, by: i32, tabs: i32) {
+        let to = |r: &mut RECT, by: i32| if r.right > r.left { r.left += by; r.right += by; };
+        for r in self.tabs.iter_mut().chain(&mut self.close).chain([&mut self.tabs_prev, &mut self.tabs_next, &mut self.plus]) { to(r, tabs); }
+        for r in [&mut self.back, &mut self.fwd, &mut self.up, &mut self.reload, &mut self.new, &mut self.pill, &mut self.search, &mut self.view, &mut self.side, &mut self.more].into_iter().chain(&mut self.cmds) { to(r, by); }
+    }
+
     pub(crate) fn can_prev(&self) -> bool { self.tabs_prev.right > self.tabs_prev.left && self.tab_first > 0 }
     pub(crate) fn can_next(&self) -> bool { self.tabs_next.right > self.tabs_next.left && self.tab_first + self.tab_visible < self.tabs.len() }
 }
@@ -38,17 +45,20 @@ pub(crate) fn new_button_w() -> i32 {
 
 // Allow room for the full command strip and the breadcrumbs before sharing a row.
 // Use only the client width so navigation and search never move the file list vertically.
-fn separate_address(cw: i32) -> bool { cw < sc(1100) }
+fn separate_address(cw: i32) -> bool { cw < sc(if skin::tall() { 900 } else { 1100 }) }
 
-pub(crate) fn chrome_height(cw: i32) -> i32 {
+pub(crate) fn chrome_height(cw: i32) -> i32 { strip_height(cw - skin::left()) }
+
+fn strip_height(cw: i32) -> i32 {
     sc(CHROME_H) + if separate_address(cw) { sc(44) } else { 0 }
 }
 
 pub(crate) fn layout(cw: i32, n: usize) -> Layout {
     let active = ST.with(|s| s.try_borrow().map_or(0, |s| s.active));
     let TabStrip { tabs, close, prev: tabs_prev, next: tabs_next, plus, first: tab_first, visible: tab_visible } = layout_tabs(cw, n, active);
-    let (by0, by1, bs) = (sc(44), sc(80), sc(36));
-    let gap = sc(4);
+    let cw = cw - skin::left(); // what the pane leaves; everything moves right by it at the end
+    let (by0, by1) = (sc(44), sc(80));
+    let (bs, gap) = skin::button();
     let step = bs + gap;
     let pad = sc(12).min(((cw - bs) / 2).max(0));
     let slots = (cw - 2 * pad + gap) / step;
@@ -94,11 +104,13 @@ pub(crate) fn layout(cw: i32, n: usize) -> Layout {
     };
     let pill = if separate_address(cw) {
         let left = sc(12).min(cw / 2);
-        rc(left, sc(CHROME_H), cw - left, chrome_height(cw) - sc(8))
+        rc(left, sc(CHROME_H), cw - left, strip_height(cw) - sc(8))
     } else {
         rc(cmds.last().map_or(start, |r| r.right + sc(8)), by0, search.left - sc(8), by1)
     };
-    Layout { tabs, close, tabs_prev, tabs_next, tab_first, tab_visible, plus, back, fwd, up, reload, new, pill, search, view, side, more, cmds }
+    let mut l = Layout { tabs, close, tabs_prev, tabs_next, tab_first, tab_visible, plus, back, fwd, up, reload, new, pill, search, view, side, more, cmds };
+    l.shift(skin::left(), skin::left() + caption::before());
+    l
 }
 
 pub(crate) fn inside(r: &RECT, x: i32, y: i32) -> bool { x >= r.left && x < r.right && y >= r.top && y < r.bottom }

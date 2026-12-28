@@ -18,6 +18,9 @@ mod order;
 mod status;
 mod toast_gate;
 mod drag;
+mod corner;
+mod lead;
+mod carry;
 mod layout;
 
 pub(crate) use build::{refresh_buttons, in_seen_order, mon_id, primary_n};
@@ -40,9 +43,15 @@ pub(crate) fn cached_meta_icon(aumid_lower: &str) -> Option<HICON> {
 #[cfg(test)]
 pub(crate) use status::announce_due;
 pub(crate) use drag::{slot_key, compute_widths, glide_frame, slide_x, button_key, key_for_button, save_button_order, reorder_buttons, drag_target};
+use drag::sort_pins;
 #[cfg(test)]
 pub(crate) use drag::{move_item, drag_slot};
-pub(crate) use layout::{layout, layout_with_inset, client_layout, system_center, system_hit, hit};
+#[cfg(test)]
+pub(crate) use {corner::carry as carry_corner, lead::carry as carry_system};
+pub(crate) use lead::{drawn_at, lead_keys, start_before_search, start_slot, reset as reset_system_order, START};
+pub(crate) use carry::{key_at, begin as begin_drag, moving as drag_moving, drop_at, cancel as cancel_drag, lost as drag_lost, will_pin};
+pub(crate) use layout::{layout, layout_with_inset, client_layout, hit};
+pub(crate) use corner::{in_motion as corner_in_motion, reload as reload_corner, reset as reset_corner, symbols as system_symbols, drawn_symbols as system_symbols_drawn, system_center, system_hit};
 #[cfg(test)]
 use build::note_seen;
 

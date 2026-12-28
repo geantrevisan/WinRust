@@ -144,7 +144,10 @@ pub(crate) fn refresh_status() {
         } else if !was_up && up {
             hide_taskbar_if_shown();
         }
-        let pop = should_pop_toasts(up, tray_vis, shell_exp, native_host, toast_mode_from_opt(opt(Opt::NoToasts)));
+        let (mode, explorer) = (toast_mode_from_opt(opt(Opt::NoToasts)), tray_vis || (up && shell_exp));
+        let take = native_toast::takes_over(mode, native_host, explorer, notif::access_denied());
+        native_toast::tick(take, !explorer);
+        let pop = should_pop_toasts(up, tray_vis, shell_exp, native_host && !take, mode);
         let mac_bell = mac_dock() && i18n::style::glass_cfg().bell;
         notif::set_pop_allowed(pop);
         if should_poll_notifs(pop, mac_bell) {
@@ -153,7 +156,7 @@ pub(crate) fn refresh_status() {
                 notif::poll(pop);
             }
         }
-        lowbat::check(tray_vis || (up && shell_exp));
+        lowbat::check(explorer);
         // Back off during startup, then retry once a minute only if the tray is empty.
         if announce_due(n, TAPPS.with_borrow(|t| t.len())) {
             announce();

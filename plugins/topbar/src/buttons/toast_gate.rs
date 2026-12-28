@@ -54,7 +54,8 @@ pub(crate) fn should_poll_native_toast_host(tick: u32, shell_changed: bool) -> b
 }
 
 /// Pure gating: WinRust pops app notifications in `Always` mode, never in `Off` mode, and in `Auto` mode
-/// only when neither Explorer nor Windows' native toast host is presenting native banners (#4154).
+/// only when neither Explorer nor Windows' native toast host is presenting native banners (#4154): a host whose banners
+/// `native_toast` replaces does not count.
 pub(crate) fn should_pop_toasts(
     tray_present: bool,
     tray_visible: bool,

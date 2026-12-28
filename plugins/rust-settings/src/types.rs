@@ -9,6 +9,8 @@ pub(crate) enum Row {
     Info(String, String),
     /// A single horizontal progress bar row (label on left, accent percentage on right, bar below).
     Progress(String, u8),
+    /// Label and value over a thin bar filled to a share of 0..1 (how full a drive is); red when nearly full.
+    Meter(String, String, f32),
     /// A click does `Op`; the value shown is read live.
     Cycle(String, fn() -> String, Op),
     /// Volume (speakers, microphone, one app) or brightness; an app slider also has its icon (file, index).
@@ -43,7 +45,7 @@ pub(crate) enum Row {
     /// Wraps a row with a muted second-line description inside `ROW_H`.
     Hint(Box<Row>, String),
     /// Topbar live preview (`kind`: 0 clock, 1 island, 2 bar, 3 buttons) or 4-card position picker.
-    BarPreview(u8, u8), BarPosition(u8), PowerOrder, BarMenuItem(u8, bool, bool),
+    BarPreview(u8, u8), BarPosition(u8), PowerOrder, CornerOrder(u8), BarMenuItem(u8, bool, bool),
 }
 /// What a slider sets.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -300,5 +302,5 @@ pub(crate) enum Act {
     Adapter(String),
     SecCard(usize),
     TopbarCard(usize),
-    BarPos(i32), PowerPill(i32), BarMenuChip(u8, bool, i32),
+    BarPos(i32), PowerPill(i32), CornerPill(u8, i32), BarMenuChip(u8, bool, i32),
 }

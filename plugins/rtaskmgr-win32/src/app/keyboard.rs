@@ -56,6 +56,9 @@ impl App {
                 }
             }
         }
+        if page == Page::Faults {
+            return self.fault_key(vk as i32);
+        }
         if page == Page::Performance {
             let step = (ROW_H * 2.0 * self.scale).round();
             let mut ui = self.ui.borrow_mut();
@@ -134,6 +137,7 @@ impl App {
         {
             match p {
                 Page::Startup => self.load_startup(),
+                Page::Faults => self.load_faults(),
                 Page::History => self.data.borrow_mut().load_history(),
                 _ => {}
             }

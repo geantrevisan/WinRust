@@ -47,22 +47,21 @@ pub(crate) fn resolve_start_logo(opt_val: u32, is_win7: bool) -> ResolvedStartLo
 }
 
 /// Computes `(tile_px, gap_px)` for the four-square Windows 11 Start logo.
-/// At 100% scale with Auto (`nav_px == None`), draws a 21 px logo (two 10 px tiles + 1 px gap)
-/// when space permits, while respecting fixed navigation sizes and never clipping or overlapping.
-pub(crate) fn win11_metrics(slot: i32, nav_px: Option<i32>, scale: f32, hover: f32, press: f32) -> (i32, i32) {
+/// With Auto (`nav_px == None`) it goes by the app icons, `app` px: a 21 px logo (two 10 px tiles + 1 px gap) beside 24 px
+/// ones when space permits, while respecting fixed navigation sizes and never clipping or overlapping.
+pub(crate) fn win11_metrics(slot: i32, nav_px: Option<i32>, app: i32, scale: f32, hover: f32, press: f32) -> (i32, i32) {
     let scale = scale.max(0.5);
     let gap = (scale as i32).max(1);
     let margin = (scale as i32).max(1);
     let max_total = (slot - 2 * margin).max(1);
     let max_tile = ((max_total - gap) / 2).max(1);
-    let auto_tile = ((10.0 * scale).round() as i32).max(1);
-    let base = app_icon::start_tile(nav_px, gap, auto_tile);
+    let base = app_icon::start_tile(nav_px, gap, app_icon::auto_tile(app));
     let t = (base as f32 * (1.0 + 0.12 * hover) * (1.0 - 0.2 * press)).round() as i32;
     (t.clamp(1, max_tile), gap)
 }
 
 /// Computes the side length in pixels for the four perspective panes of the Windows 10 Start logo.
-pub(crate) fn win10_side(slot: i32, nav_px: Option<i32>, scale: f32, hover: f32, press: f32, in_orb: bool) -> f32 {
+pub(crate) fn win10_side(slot: i32, nav_px: Option<i32>, app: i32, scale: f32, hover: f32, press: f32, in_orb: bool) -> f32 {
     let scale = scale.max(0.5);
     let margin = (scale as i32).max(1);
     let max_side = (slot - 2 * margin).max(1) as f32;
@@ -72,7 +71,7 @@ pub(crate) fn win10_side(slot: i32, nav_px: Option<i32>, scale: f32, hover: f32,
     } else if let Some(px) = nav_px {
         px as f32
     } else {
-        slot as f32 * 0.48
+        app as f32 * 0.85
     };
     (base * (1.0 + 0.08 * hover) * (1.0 - 0.10 * press)).clamp(min_side, max_side)
 }
@@ -80,6 +79,20 @@ pub(crate) fn win10_side(slot: i32, nav_px: Option<i32>, scale: f32, hover: f32,
 /// Use the same scaled size on each bar without changing hit targets.
 pub(crate) fn navigation_px(r: RECT) -> Option<i32> {
     app_icon::navigation_px(opt(Opt::NavigationIconPx), display_scale(), (r.right - r.left).min(r.bottom - r.top))
+}
+
+/// The app icons' size on a bar button without a label, the measure of every other symbol on the bar.
+fn bar_app_px() -> i32 {
+    if mac_dock() { sc(24) } else { icon_px() }
+}
+
+/// The box the ink of a system symbol fills in the button `r`.
+pub(crate) fn mark_px(r: RECT) -> i32 {
+    let slot = (r.right - r.left).min(r.bottom - r.top);
+    match navigation_px(r) {
+        Some(px) => app_icon::chosen_mark(px),
+        None => app_icon::mark(bar_app_px(), i18n::style::icon_size()).min(slot - sc(6)).max(1),
+    }
 }
 
 pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
@@ -102,7 +115,7 @@ pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
 /// The Windows 11 Start logo: four flat accent-tinted squares, growing gently on hover and squeezing on click.
 unsafe fn win11_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
     let slot = (r.right - r.left).min(r.bottom - r.top);
-    let (t, gap) = win11_metrics(slot, navigation_px(r), display_scale(), hover, press);
+    let (t, gap) = win11_metrics(slot, navigation_px(r), bar_app_px(), display_scale(), hover, press);
     let total = 2 * t + gap;
     let x0 = (r.left + r.right - total) / 2;
     let y0 = (r.top + r.bottom - total) / 2;
@@ -121,7 +134,7 @@ unsafe fn win10_logo(dc: HDC, r: RECT, hover: f32, press: f32, in_orb: bool) {
     let p = pal();
     let slot = (r.right - r.left).min(r.bottom - r.top);
     let (cx, cy) = ((r.left + r.right) as f32 / 2.0, (r.top + r.bottom) as f32 / 2.0);
-    let side = win10_side(slot, navigation_px(r), display_scale(), hover, press, in_orb);
+    let side = win10_side(slot, navigation_px(r), bar_app_px(), display_scale(), hover, press, in_orb);
     let col = mix(icon_ink(), p.accent, (0.55 * hover).min(1.0));
     let (x0, x1) = (cx - side / 2.0, cx + side / 2.0);
     let (tl, bl) = (cy - side * 0.42, cy + side * 0.42);
@@ -205,44 +218,44 @@ mod tests {
     #[test]
     fn win11_metrics_draws_21px_at_100_percent_auto_and_respects_fixed_and_narrow_slots() {
         // 100% scale, Auto, normal 48 px bar (slot ~ 40 px): 2 * 10 + 1 = 21 px
-        let (t, gap) = win11_metrics(40, None, 1.0, 0.0, 0.0);
+        let (t, gap) = win11_metrics(40, None, 24, 1.0, 0.0, 0.0);
         assert_eq!((t, gap), (10, 1));
         assert_eq!(2 * t + gap, 21);
 
         // 200% scale, Auto: 2 * 20 + 2 = 42 px
-        let (t2, gap2) = win11_metrics(80, None, 2.0, 0.0, 0.0);
+        let (t2, gap2) = win11_metrics(80, None, 48, 2.0, 0.0, 0.0);
         assert_eq!((t2, gap2), (20, 2));
         assert_eq!(2 * t2 + gap2, 42);
 
         // Fixed navigation icon size takes precedence via app_icon::start_tile
-        let (tf, gf) = win11_metrics(40, Some(24), 1.0, 0.0, 0.0);
+        let (tf, gf) = win11_metrics(40, Some(24), 24, 1.0, 0.0, 0.0);
         assert_eq!(tf, app_icon::start_tile(Some(24), gf, 10));
         assert_eq!((tf, gf), (11, 1));
-        let (ts, gs) = win11_metrics(40, Some(16), 1.0, 0.0, 0.0);
+        let (ts, gs) = win11_metrics(40, Some(16), 24, 1.0, 0.0, 0.0);
         assert_eq!((ts, gs), (7, 1));
 
         // Narrow and tiny bar slots clamp without clipping or overlapping
         for slot in [6, 12, 18, 22] {
-            let (tn, gn) = win11_metrics(slot, None, 1.0, 1.0, 0.0);
+            let (tn, gn) = win11_metrics(slot, None, 24, 1.0, 1.0, 0.0);
             assert!(tn >= 1 && gn >= 1);
             assert!(2 * tn + gn <= slot - 2, "slot={slot} total={} > {}", 2 * tn + gn, slot - 2);
         }
-        let (tmin, gmin) = win11_metrics(2, None, 1.0, 0.0, 0.0);
+        let (tmin, gmin) = win11_metrics(2, None, 24, 1.0, 0.0, 0.0);
         assert_eq!((tmin, gmin), (1, 1));
     }
 
     #[test]
     fn win10_side_respects_orb_auto_fixed_and_narrow_bounds() {
         // Win7 orb keeps original 0.40 proportion
-        assert!((win10_side(40, None, 1.0, 0.0, 0.0, true) - 16.0).abs() < 0.01);
+        assert!((win10_side(40, None, 24, 1.0, 0.0, 0.0, true) - 16.0).abs() < 0.01);
         // Standalone Auto scales cleanly and stays inside slot
-        let auto = win10_side(40, None, 1.0, 0.0, 0.0, false);
+        let auto = win10_side(40, None, 24, 1.0, 0.0, 0.0, false);
         assert!((16.0..=24.0).contains(&auto), "auto={auto}");
         // Fixed navigation icon size overrides Auto when standalone
-        assert!((win10_side(40, Some(28), 1.0, 0.0, 0.0, false) - 28.0).abs() < 0.01);
+        assert!((win10_side(40, Some(28), 24, 1.0, 0.0, 0.0, false) - 28.0).abs() < 0.01);
         // Narrow slots clamp within slot - 2*margin
         for slot in [8, 14, 20] {
-            let s = win10_side(slot, Some(32), 1.0, 1.0, 0.0, false);
+            let s = win10_side(slot, Some(32), 24, 1.0, 1.0, 0.0, false);
             assert!(s <= (slot - 2) as f32 && s >= 1.0, "slot={slot} side={s}");
         }
     }

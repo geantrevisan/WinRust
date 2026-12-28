@@ -29,6 +29,7 @@ pub(super) struct Net {
 /// The state of the other cards.
 #[derive(Default, Clone, PartialEq)]
 pub(super) struct Snap {
+    pub(super) pc: (String, String), // the computer's name; its Windows, processor and memory in one line
     pub(super) net: Option<Net>, // the connection in use
     pub(super) disk: Option<(char, u64, u64)>, // the system drive: letter, free, total
     pub(super) power: String,
@@ -58,6 +59,7 @@ impl Snap {
         let drives = power::drives();
         let disk = drives.iter().find(|d| d.0 == sys).or(drives.first()).copied();
         Snap {
+            pc: (std::env::var("COMPUTERNAME").unwrap_or_default(), pc_line()),
             net,
             disk,
             power: [power::percent().map(|p| format!("{p}%")), Some(power::plan_text())].into_iter().flatten().collect::<Vec<_>>().join(" • "),

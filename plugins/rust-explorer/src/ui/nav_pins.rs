@@ -9,7 +9,7 @@ pub const NAV_W: i32 = 232;
 pub(crate) const NAV_MIN_W: i32 = 140;
 pub(crate) const NAV_MAX_W: i32 = 480;
 pub(crate) const NAV_GRIP: i32 = 6; // right-edge drag zone in DIP
-pub(crate) const NAV_ROW: i32 = 34;
+pub(crate) const NAV_ROW: i32 = 32;
 pub(crate) const NAV_HEAD: i32 = 32;
 
 pub(crate) fn clamp_nav_w(dip: i32, cw: i32, scale: f32) -> i32 {
@@ -20,7 +20,7 @@ pub(crate) fn clamp_nav_w(dip: i32, cw: i32, scale: f32) -> i32 {
 #[derive(PartialEq)]
 pub(crate) struct NavItem { pub(crate) title: String, pub(crate) path: PathBuf, pub(crate) glyph: &'static str, pub(crate) cap: Option<(u64, u64)>, pub(crate) sec: Option<Section> } // empty path = section heading (`sec` says which); cap = (free, total) bytes of a drive
 
-pub(crate) const NAV_DRIVE: i32 = 52; // a drive row also shows how full it is
+pub(crate) const NAV_DRIVE: i32 = 50; // a drive row also shows how full it is
 
 pub(crate) fn nav_h(it: &NavItem) -> i32 {
     let spacing = compact::cur();

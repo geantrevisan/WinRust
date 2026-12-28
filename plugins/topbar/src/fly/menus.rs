@@ -189,7 +189,7 @@ pub(crate) fn available(i: crate::barmenu::Item) -> bool {
         B::Oxid => std::env::current_exe().ok().map(|p| p.with_file_name("oxid-settings.exe")).is_some_and(|p| p.exists()) && crate::mac(),
         B::Purge => crate::purge_installed(),
         B::Opacity => !crate::mac(),
-        B::QuickSettings => crate::opt(Opt::NoNet) != 0 && crate::opt(Opt::NoSound) != 0,
+        B::QuickSettings => !crate::net_shown() && !crate::sound_shown(),
         _ => true,
     }
 }
@@ -295,6 +295,6 @@ pub(crate) fn admin_label() -> &'static str {
 
 mod actions;
 pub(in crate::fly) use actions::{app_menu, app_menu_of, app_menu_path, menu_back_rect, output_menu_returning, output_title, run_menu_back, safe_admin_target};
-pub(crate) use actions::{output_menu, speaker_menu};
+pub(crate) use actions::{menu_back, output_menu, speaker_menu};
 #[cfg(test)]
-pub(in crate::fly) use actions::{menu_back, output_items};
+pub(in crate::fly) use actions::output_items;

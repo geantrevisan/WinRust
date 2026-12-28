@@ -81,15 +81,16 @@ fn close_rect(t: RECT, tw: i32, is_active: bool, m: TabMetrics) -> RECT {
     rc(t.right - m.close_l, cy - m.close_half_h, t.right - m.close_r, cy + m.close_half_h)
 }
 
+/// Where the name goes and whether there is room for the folder's icon before it.
 /// At the minimum tab width the usual padding consumes the entire space beside the active close button.
-pub(crate) fn tab_caption(t: RECT, close: RECT, colored: bool) -> (RECT, bool) {
+pub(crate) fn tab_caption(t: RECT, close: RECT) -> (RECT, bool) {
     let has_close = close.right > close.left;
     let end = if has_close { close.left } else { t.right };
     let compact = has_close && end - t.left < sc(36);
-    let dot = colored && !compact && end - t.left >= sc(24);
-    let left = t.left + sc(if compact { 2 } else if dot { 26 } else { 14 });
+    let icon = !compact && end - t.left >= sc(48);
+    let left = t.left + sc(if compact { 2 } else if icon { 32 } else { 10 });
     let right = end - sc(if compact { 1 } else if has_close { 4 } else { 10 });
-    (rc(left, t.top, right, t.bottom), dot)
+    (rc(left, t.top, right, t.bottom), icon)
 }
 
 fn build_strip(geom: StripGeom, n: usize, active: usize, first: usize, m: TabMetrics) -> TabStrip {
@@ -176,15 +177,15 @@ impl TabScrollState {
 thread_local! { static TAB_SCROLL: RefCell<TabScrollState> = const { RefCell::new(TabScrollState::new()) }; }
 
 pub(crate) fn layout_tabs(cw: i32, n: usize, active: usize) -> TabStrip {
-    TAB_SCROLL.with_borrow_mut(|s| s.resolve(cw, n, active, sc(96), TabMetrics::current()))
+    TAB_SCROLL.with_borrow_mut(|s| s.resolve(cw - caption::reserved() - skin::left(), n, active, sc(96), TabMetrics::current()))
 }
 
 pub(crate) fn scroll_tabs(delta: i32, cw: i32, n: usize, active: usize) -> bool {
-    TAB_SCROLL.with_borrow_mut(|s| s.scroll(delta, cw, n, active, sc(96), TabMetrics::current()))
+    TAB_SCROLL.with_borrow_mut(|s| s.scroll(delta, cw - caption::reserved() - skin::left(), n, active, sc(96), TabMetrics::current()))
 }
 
 pub(crate) fn wheel_tabs(delta: i32, horizontal: bool, cw: i32, n: usize, active: usize) -> bool {
-    TAB_SCROLL.with_borrow_mut(|s| s.wheel(delta, horizontal, cw, n, active, sc(96), TabMetrics::current()))
+    TAB_SCROLL.with_borrow_mut(|s| s.wheel(delta, horizontal, cw - caption::reserved() - skin::left(), n, active, sc(96), TabMetrics::current()))
 }
 
 /// Ensures the active tab is scrolled into view on the next paint.
@@ -224,7 +225,8 @@ pub unsafe fn over_tab_bar(lp: LPARAM) -> bool {
     let tab = ST.with(|c| c.try_borrow().map_or(ptr::null_mut(), |s| s.tab));
     if tab.is_null() { return false; }
     let mut pt = POINT { x: (lp & 0xFFFF) as i16 as i32, y: ((lp >> 16) & 0xFFFF) as i16 as i32 };
-    if WindowFromPoint(pt) != tab { return false; }
+    let over = WindowFromPoint(pt); // the free part of the row belongs to the window itself (caption.rs)
+    if over != tab && over != GetParent(tab) { return false; }
     ScreenToClient(tab, &mut pt);
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(tab, &mut cr);

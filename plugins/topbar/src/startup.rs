@@ -50,6 +50,7 @@ pub(super) fn run() {
             touchpad::give_back(); system_theme::restore(); // a killed bar left Windows' swipes or tray theme changed
             barmon::apply();
             restore_taskbar();
+            native_toast::restore();
             announce(); // a killed bar took its tray icons with it; apps re-register with explorer
             return;
         }
@@ -140,6 +141,8 @@ pub(super) fn run() {
                 fly::menu_closer(|_| {});
             } else if p == "lang" {
                 lang::preview_picker();
+            } else if p == "menubar" {
+                menubar::preview(winrust_common::launch::args().skip_while(|a| a != "--preview").nth(2));
             } else if p == "month" {
                 fly::toggle_month(barmon::left() + barmon::width() / 2, barmon::top() + sc(40));
             } else if p == "start" {

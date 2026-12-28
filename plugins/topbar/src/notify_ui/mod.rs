@@ -1,9 +1,11 @@
 //! Unified, adaptive, theme-aware notification cards for topbar.
 //! Keeps provider state separate from layout, animation, rendering, and the Win32 host window.
 //!
+//! Buttons and the reply field of other programs' notifications come from the banner Windows holds (`native_toast/live.rs`);
+//! nothing is made up for a program that offers none.
+//!
 //! Deferred scope / known limitations for future contributors:
-//! - Universal third-party inline replies (WinRT toast XML lacks a supported cross-app reply API).
-//! - Unsupported app-specific deep links and third-party action buttons (requires cooperative provider APIs).
+//! - Once Windows' banner is gone (its time is a Windows setting) a card has no buttons of the app any more.
 //! - Remaining client-specific Discord compatibility differences (e.g., Phoenix `LocalServer32` path mismatch).
 //! - Advanced provider integrations (e.g., Discord RPC, KDE Connect cooperative reply pipes).
 
@@ -23,7 +25,9 @@ pub(crate) mod measure;
 pub(crate) mod model;
 pub(crate) mod place;
 pub(crate) mod queue;
+mod reply;
 pub(crate) mod spring;
+mod swipe;
 #[cfg(test)]
 mod tests;
 #[cfg(feature = "notify-preview")]
@@ -42,6 +46,6 @@ mod wnd_sync;
 pub(crate) use api::{
     apply_activate_result, drain_and_show, enqueue, filetime_hms, flush_pending, on_destroy, on_fullscreen,
     on_quiet_changed, on_theme_changed, prune_toast_meta, push_shot_auto, push_shot_saved,
-    record_toast_meta, remove_shot_auto, split_toast_parts, update_shot_auto_copied,
+    record_toast_meta, remove_shot_auto, split_toast_parts, toast_texts, update_shot_auto_copied,
 };
 pub(crate) use model::{ToastCard, ToastSource};

@@ -187,8 +187,9 @@ pub(crate) unsafe fn activate_async(uid: u64, notif_id: u32, aumid: String, app:
     let live = notif::LIST.lock().ok().and_then(|g| g.as_ref()?.iter().find(|n| n.id == notif_id).map(|n| (n.aumid.clone(), n.app.clone())));
     let aumid = if aumid.is_empty() { live.as_ref().map(|x| x.0.clone()).unwrap_or_default() } else { aumid };
     let app = if app.is_empty() { live.as_ref().map(|x| x.1.clone()).unwrap_or_default() } else { app };
+    let title = crate::notify_ui::toast_texts(notif_id).0;
     if !crate::shared::spawn(move || {
-        let code = run_activation(&trays, &aumid, &app);
+        let code = run_activation(&trays, &aumid, &app, &title);
         let bar = BAR.load(Relaxed) as HWND;
         if !bar.is_null() { PostMessageW(bar, ACTIVATE_DONE, uid as usize, code); }
     }) {
@@ -204,13 +205,15 @@ pub(crate) fn activate_sync(notif_id: u32) -> bool {
     let trays: Vec<TraySnap> = TAPPS.with_borrow(|list| {
         list.iter().map(|t| TraySnap { hwnd: t.hwnd as usize, uid: t.uid, cb: t.cb, ver: t.ver, pid: t.pid, key: t.key.clone(), tip: t.tip.clone() }).collect()
     });
-    run_activation(&trays, &aumid, &app) == ACT_OK
+    run_activation(&trays, &aumid, &app, &crate::notify_ui::toast_texts(notif_id).0) == ACT_OK
 }
 
-fn run_activation(trays: &[TraySnap], aumid: &str, app: &str) -> isize {
+fn run_activation(trays: &[TraySnap], aumid: &str, app: &str, title: &str) -> isize {
     unsafe {
         let _com = com_guard(windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
         let reg_exes = find_reg_exes(aumid);
+        // Windows' own banner is still there behind the card: its click opens the very message, not only the app
+        if !title.is_empty() && crate::native_toast::open(title) && wait_foreground(aumid, app, &reg_exes, 900) { return ACT_OK; }
         let best = pick_best_window(&enum_candidates(), aumid, app, &reg_exes);
         if let Some(ref w) = best && (w.visible || w.iconic) {
             let hwnd = w.hwnd as HWND;

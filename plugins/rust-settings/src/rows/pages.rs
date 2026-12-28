@@ -55,6 +55,17 @@ pub(crate) fn cpu_text(name: &str, cores: u32, logical: u32) -> String {
     }
 }
 
+/// "Windows 11 Pro 25H2 · Intel Core i7-12700 · 32 GB": the computer in one line, for the overview.
+pub(crate) fn pc_line() -> String {
+    let reg = |n| sys::string(HKEY_LOCAL_MACHINE, NT, n).unwrap_or_default();
+    let mut mem: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    mem.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+    let ram = if unsafe { GlobalMemoryStatusEx(&mut mem) } != 0 { format!("{} RAM", gb(mem.ullTotalPhys)) } else { String::new() };
+    let os = format!("{} {}", os_name(&reg("ProductName"), reg("CurrentBuild").parse().unwrap_or(0)), reg("DisplayVersion"));
+    let cpu = cpu_name().replace("(R)", "").replace("(TM)", "");
+    [os.trim().to_string(), cpu.split(" @").next().unwrap_or("").trim().to_string(), ram].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("  ·  ")
+}
+
 /// "Диск C:", the name of a drive's row (System and About).
 pub(super) fn drive_name(l: char) -> String {
     tf!("Диск {}:", "Drive {}:", ar: "محرك الأقراص {}:", ja: "ドライブ {}:", pt: "Unidade {}:", zh: "驱动器 {}:", es: "Unidad {}:", de: "Laufwerk {}:", fr: "Lecteur {}\u{00a0}:", tr: "Sürücü {}:", tw: "磁碟機 {}:", uk: "Диск {}:", pl: "Dysk {}:", l)
@@ -125,7 +136,7 @@ pub(crate) fn pages_for(build: impl Fn(usize) -> bool) -> Vec<Page> {
             }),
         },
         Page { title: t!("Панель задач", "Taskbar", ar: "شريط المهام", ja: "タスクバー", pt: "Barra de tarefas", zh: "任务栏", cs: "Hlavní panel", es: "Barra de tareas", de: "Taskleiste", fr: "Barre des tâches", tr: "Görev çubuğu", tw: "工作列", ko: "작업 표시줄", uk: "Панель завдань", pl: "Pasek zadań").into(), rows: rows(TOPBAR_PAGE, &topbar_opts::rows) },
-        Page { title: t!("Контекстное меню Проводника", "Explorer context menu", ar: "قائمة سياق المستكشف", ja: "エクスプローラーの右クリックメニュー", pt: "Menu de contexto do Explorador", zh: "资源管理器右键菜单", cs: "Kontextová nabídka Průzkumníka", es: "Menú contextual del Explorador", de: "Explorer-Kontextmenü", fr: "Menu contextuel de l’Explorateur", tr: "Gezgin bağlam menüsü", tw: "檔案總管右鍵選單", ko: "탐색기 컨텍스트 메뉴", uk: "Контекстне меню Провідника", pl: "Menu kontekstowe Eksploratora").into(), rows: rows(MENU_PAGE, &menu_rows) },
+        Page { title: t!("Контекстное меню Проводника", "Explorer context menu", ar: "قائمة سياق المستكشف", ja: "エクスプローラーの右クリックメニュー", pt: "Menu de contexto", zh: "资源管理器右键菜单", cs: "Kontextová nabídka Průzkumníka", es: "Menú contextual del Explorador", de: "Explorer-Kontextmenü", fr: "Menu contextuel de l’Explorateur", tr: "Gezgin bağlam menüsü", tw: "檔案總管右鍵選單", ko: "탐색기 컨텍스트 메뉴", uk: "Контекстне меню Провідника", pl: "Menu kontekstowe Eksploratora").into(), rows: rows(MENU_PAGE, &menu_rows) },
         Page { title: t!("Безопасность", "Security", ar: "الأمان", ja: "セキュリティ", pt: "Segurança", zh: "安全", es: "Seguridad", de: "Sicherheit", fr: "Sécurité", tr: "Güvenlik", tw: "安全性", ko: "보안", uk: "Безпека", pl: "Bezpieczeństwo").into(), rows: rows(SECURITY_PAGE, &security::rows) },
         Page { title: t!("Горячие клавиши", "Shortcuts", ar: "الاختصارات", ja: "ショートカット", pt: "Atalhos", zh: "快捷键", es: "Atajos", tw: "快速鍵", uk: "Гарячі клавіші", fr: "Raccourcis", de: "Tastenkürzel", tr: "Kısayollar", pl: "Skróty klawiszowe").into(), rows: rows(SHORTCUTS_PAGE, &shortcuts_rows) },
         Page { title: t!("Обновления WinRust", "WinRust Updates", ar: "تحديثات WinRust", ja: "WinRust 更新", pt: "Atualizações do WinRust", zh: "WinRust 更新", es: "Actualizaciones de WinRust", de: "WinRust-Updates", fr: "Mises à jour WinRust", tr: "WinRust Güncellemeleri", tw: "WinRust 更新", ko: "WinRust 업데이트", uk: "Оновлення WinRust", pl: "Aktualizacje WinRust").into(), rows: rows(WINRUST_UPDATE_PAGE, &winrust_update_rows) },

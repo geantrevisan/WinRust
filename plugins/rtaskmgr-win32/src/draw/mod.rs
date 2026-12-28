@@ -1,7 +1,10 @@
 //! Отрисовка страниц: боковая панель, шапка, таблицы, «Производительность», «Что тормозит», «Параметры».
 use crate::{data::*, model::*, ui::*};
 
+mod fault_view;
 mod graph;
+mod insights;
+mod nav;
 mod overlays;
 mod perf_cpu;
 mod perf_disk;
@@ -20,10 +23,12 @@ pub use perf_layout::{PerfItem, PerfKind, graph_span, perf_kinds, perf_layout, p
 use perf_layout::mem_dimm_facts;
 pub use perf_view::{GLayout, GraphSpec};
 
-pub const ROW_H: f64 = 28.0;
-pub const NAV_W: f64 = 48.0;
-pub const NAV_W_OPEN: f64 = 220.0;
-pub const BAND_H: f64 = 52.0;
+pub const ROW_H: f64 = 30.0;
+/// The header of the list of processes, with the load over each name.
+pub const HEAD_H: f64 = 64.0;
+pub const NAV_W: f64 = 54.0;
+pub const NAV_W_OPEN: f64 = 208.0;
+pub const BAND_H: f64 = 56.0;
 /// Минимальная ширина колонки при перетаскивании границы (логические px).
 pub const COL_MIN: f64 = 48.0;
 /// Максимальная ширина: дальше колонка просто уводит остальные за правый край.
@@ -44,6 +49,21 @@ pub fn series_color(i: usize, dark: bool) -> Rgb {
 /// многоточием («… @ 2.40…»), хотя бо́льшая часть шапки пустовала.
 pub(super) fn device_width(total: i32, title_w: i32, device_w: i32, gap: i32) -> i32 {
     device_w.min((total - title_w - gap).max(0))
+}
+
+/// How a load looks: usual, high, nearly everything.
+pub(super) fn level(th: &Theme, percent: f64) -> Rgb {
+    if percent >= 90.0 { severity(th, 3).0 } else if percent >= 70.0 { severity(th, 2).0 } else { th.accent }
+}
+
+/// The colour and the glyph of a hint: all is well, good to know, look at it, it hurts now.
+pub(super) fn severity(th: &Theme, sev: u8) -> (Rgb, char) {
+    match sev {
+        0 => (Rgb(48, 180, 90), '\u{E73E}'),
+        1 => (th.accent, '\u{E946}'),
+        2 => (th.hot, '\u{E7BA}'),
+        _ => (Rgb(255, 59, 48), '\u{E783}'),
+    }
 }
 
 pub fn agg_value(d: &Data, m: Metric) -> f64 {

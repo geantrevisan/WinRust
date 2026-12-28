@@ -232,6 +232,23 @@ pub(crate) fn move_menu(cx: i32, bar: HWND, top: bool) {
     }
 }
 
+/// Moves the panel just opened so that it hangs from `top` (screen px) with its left edge at `x`, or its right edge there:
+/// what the menu bar at the top of the screen opens.
+pub(crate) fn drop_from(x: i32, top: i32, right: bool) {
+    let Some(k) = FLY.get() else { return };
+    unsafe {
+        at_main_bar(|mon, sys_mon| {
+            let (w, h) = (sc(size(k).0), sc(size(k).1));
+            let x = map_coord(x, sys_mon[0], sys_mon[2], mon[0], mon[2]) - if right { w } else { 0 };
+            let top = map_coord(top, sys_mon[1], sys_mon[3], mon[1], mon[3]);
+            let x = x.min(mon[2] - w - sc(8)).max(mon[0] + sc(8));
+            FIN.set((x, top));
+            FIN_TOP.set(true);
+            settle(k, x, top, w, h);
+        });
+    }
+}
+
 unsafe fn place_menu(cx: i32, bar: RECT, top: bool) {
     let (w, h) = (sc(size(Kind::Menu).0), sc(size(Kind::Menu).1));
     let mut mi: MONITORINFO = zeroed();

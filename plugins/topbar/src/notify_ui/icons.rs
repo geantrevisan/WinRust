@@ -6,6 +6,9 @@ use super::model::{CardAction, ToastCard, ToastSource};
 
 pub(super) fn action_label(act: CardAction, card: &ToastCard) -> String {
     match act {
+        CardAction::Write => card.ask.as_ref().and_then(|a| a.hint.clone()).unwrap_or_default(),
+        CardAction::Send => card.ask.as_ref().map(|a| a.send.clone()).unwrap_or_default(),
+        CardAction::Press(i) => card.ask.as_ref().and_then(|a| a.buttons.get(i as usize).cloned()).unwrap_or_default(),
         CardAction::OpenApp => t!("Открыть приложение", "Open app", ar: "فتح التطبيق", ja: "アプリを開く", pt: "Abrir app", zh: "打开应用", cs: "Otevřít aplikaci", es: "Abrir app", de: "App öffnen", fr: "Ouvrir l’app", tr: "Uygulamayı aç", tw: "開啟應用程式", ko: "앱 열기", uk: "Відкрити програму", pl: "Otwórz aplikację").to_string(),
         CardAction::EditShot if matches!(card.source, ToastSource::ScreenshotSaved { video: true, .. }) => {
             t!("Открыть", "Open", ar: "فتح", ja: "開く", pt: "Abrir", zh: "打开", cs: "Otevřít", es: "Abrir", de: "Öffnen", fr: "Ouvrir", tr: "Aç", tw: "開啟", ko: "열기", uk: "Відкрити", pl: "Otwórz").to_string()

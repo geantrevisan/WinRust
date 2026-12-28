@@ -95,24 +95,38 @@ pub(crate) unsafe fn spot(dc: HDC, cx: i32, cy: i32, c: u32) {
     fill(dc, rc(cx - sc(4), cy - sc(4), cx + sc(4), cy + sc(4)), c, sc(8));
 }
 
+/// The icon of a tab's place.
+fn place_glyph(dir: &Path) -> &'static str {
+    if this_pc(dir) { "\u{E7F4}" } else if crate::is_home(dir) { "\u{E80F}" } else if crate::is_network(dir) { "\u{E968}" } else { "\u{E8B7}" }
+}
+
 pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     let mut ps: PAINTSTRUCT = std::mem::zeroed();
     let wdc = BeginPaint(hwnd, &mut ps);
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(hwnd, &mut cr);
     // everything painting needs from the window state, copied out so nothing is borrowed while drawing
-    let snap = ST.with(|c| c.try_borrow().ok().map(|s| (s.tabs.iter().map(|t| label(&t.dir)).collect::<Vec<_>>(), s.active, s.hist.pos > 0 || searching(), s.hist.pos + 1 < s.hist.v.len(), s.thumbs, s.edit, s.dir.clone(), s.tabs.iter().map(|t| labels::color(&t.dir)).collect::<Vec<_>>())));
-    let Some((labels, active, can_back, can_fwd, thumbs, edit, dir, colors)) = snap else { EndPaint(hwnd, &ps); return };
+    let snap = ST.with(|c| c.try_borrow().ok().map(|s| (s.tabs.iter().map(|t| label(&t.dir)).collect::<Vec<_>>(), s.active, s.hist.pos > 0 || searching(), s.hist.pos + 1 < s.hist.v.len(), s.thumbs, s.edit, s.dir.clone(), s.tabs.iter().map(|t| labels::color(&t.dir)).collect::<Vec<_>>(), s.tabs.iter().map(|t| place_glyph(&t.dir)).collect::<Vec<_>>())));
+    let Some((labels, active, can_back, can_fwd, thumbs, edit, dir, colors, places)) = snap else { EndPaint(hwnd, &ps); return };
     thread_local!(static FRAME: winrust_common::backbuf::BackBuffer = const { winrust_common::backbuf::BackBuffer::new() });
     let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
-    fill_rect_solid(dc, &cr, pal().bg);
+    let ground = skin::ground();
+    fill_rect_solid(dc, &cr, ground);
     winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
     SetBkMode(dc, TRANSPARENT as i32);
+    if let Some(card) = skin::pane_card(skin::left(), 0, cr.bottom + sc(40)).filter(|_| skin::left() > 0) { skin::paint_pane(dc, rc(0, 0, skin::left(), cr.bottom), Some(card)); }
+    else if skin::left() > 0 { fill_rect_solid(dc, &rc(0, 0, skin::left(), cr.bottom), skin::pane()); }
+    skin::paint_name(dc);
     let l = layout(cr.right, labels.len());
+    skin::paint_plates(dc, &l);
+    let plate = skin::plate().unwrap_or(ground);
+    let (round, tab_round) = (skin::button_corner(), skin::tab_corner());
+    let title = skin::tall() && labels.len() == 1; // one tab alone is the window's title
     let hot = HOT.get();
     let (f_txt, f_glyph, f_small, f_chip) = (kept_font(13, 400, ui_face()) as HFONT, kept_font(16, 400, winrust_common::style::icon_face()) as HFONT, kept_font(12, 400, winrust_common::style::icon_face()) as HFONT, kept_font(12, 400, ui_face()) as HFONT);
+    let f_tab = kept_font(14, 400, winrust_common::style::icon_face()) as HFONT;
     let of = SelectObject(dc, f_txt);
 
     // tabs
@@ -122,23 +136,23 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         let on = i == active;
         let (th, ta) = (hv(TAB + i as i32, hot == TAB + i as i32 || hot == CLOSE + i as i32), hv(TAB_ACTIVE + i as i32, on));
         let p = press_t(TAB + i as i32);
-        let base = mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.35 * p);
+        let active_bg = if title { ground } else { pal().active };
+        let base = mix(mix(mix(ground, pal().hover, th), active_bg, ta), pal().accent, 0.35 * p);
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
-        fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, sc(8));
-        if ta > 0.01 {
-            let half = sc(12).min((t.right - t.left) / 2);
-            let cx = (t.left + t.right) / 2;
-            fill(dc, rc(cx - half, t.bottom - sc(3), cx + half, t.bottom), mix(pal().active, pal().accent, ta), sc(3));
-        }
-        SelectObject(dc, f_txt);
+        fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, ground, 0.55) } else { base }, tab_round);
         let close = if labels.len() > 1 { l.close[i] } else { rc(0, 0, 0, 0) };
-        let (text_r, has_spot) = tab_caption(*t, close, colors[i].is_some());
-        if has_spot { if let Some(c) = colors[i] { spot(dc, t.left + sc(16), (t.top + t.bottom) / 2, c); } }
+        let (text_r, has_icon) = tab_caption(*t, close);
+        if has_icon {
+            SelectObject(dc, f_tab);
+            let ink = colors[i].unwrap_or_else(|| mix(pal().dim, pal().accent, ta)); // a labelled folder keeps its colour
+            text(dc, places[i], rc(t.left + sc(8), t.top, t.left + sc(28), t.bottom), ink, DT_CENTER);
+        }
+        SelectObject(dc, if title { kept_font(15, 600, ui_face()) as HFONT } else { f_txt });
         if text_r.right > text_r.left { text(dc, &labels[i], text_r, mix(pal().dim, pal().text, ta.max(th)), DT_LEFT); }
         if labels.len() > 1 && l.close[i].right > 0 && (on || th > 0.05) {
             let c = l.close[i];
-            glow(dc, CLOSE + i as i32, c, mix(pal().bg, pal().active, ta), pal().hover, sc(6), hot == CLOSE + i as i32);
+            glow(dc, CLOSE + i as i32, c, mix(ground, pal().active, ta), pal().hover, sc(6), hot == CLOSE + i as i32);
             SelectObject(dc, f_small);
             text(dc, "\u{E711}", c, mix(pal().dim, pal().text, if hot == CLOSE + i as i32 { 1.0 } else { 0.4 }), DT_CENTER);
         }
@@ -148,12 +162,12 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     let local = drag.filter(|d| !d.outside && l.tabs.len() > 1);
     if let Some(slot) = local.map(|d| d.slot).or(REMOTE_HOVER.get()) {
         let gx = tab_gap_x(&l.tabs, slot, sc(12), sc(2));
-        fill(dc, rc(gx - sc(5), sc(12), gx + sc(5), sc(32)), mix(pal().bg, pal().accent, 0.28), sc(5));
+        fill(dc, rc(gx - sc(5), sc(12), gx + sc(5), sc(32)), mix(ground, pal().accent, 0.28), sc(5));
     }
     if let Some(d) = local {
         if let (Some(from_t), Some(from_label)) = (l.tabs.get(d.from), labels.get(d.from)) {
             let gw = (from_t.right - from_t.left).clamp(sc(76), sc(180));
-            let gl = (d.x - gw / 2).clamp(sc(8), (cr.right - sc(8) - gw).max(sc(8)));
+            let gl = (d.x - gw / 2).clamp(sc(8) + skin::left(), (cr.right - sc(8) - gw).max(sc(8)));
             let g = rc(gl, sc(11), gl + gw, sc(33));
             fill(dc, g, pal().accent, sc(8));
             fill(dc, rc(g.left + 1, g.top + 1, g.right - 1, g.bottom - 1), mix(pal().active, pal().accent, 0.10), sc(7));
@@ -164,33 +178,35 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     SelectObject(dc, f_small);
     for (k, r, g, enabled) in [(TABS_PREV, l.tabs_prev, "\u{E76B}", l.can_prev()), (TABS_NEXT, l.tabs_next, "\u{E76C}", l.can_next())] {
         if r.right <= r.left { continue; }
-        if enabled { glow(dc, k, r, pal().bg, pal().hover, sc(6), hot == k); }
+        if enabled { glow(dc, k, r, ground, pal().hover, sc(6), hot == k); }
         text(dc, g, r, if enabled { mix(pal().dim, pal().text, if hot == k { 1.0 } else { 0.4 }) } else { off() }, DT_CENTER);
     }
     if l.plus.right > l.plus.left {
-        glow(dc, PLUS, l.plus, pal().bg, pal().hover, sc(6), hot == PLUS);
+        glow(dc, PLUS, l.plus, ground, pal().hover, sc(6), hot == PLUS);
         text(dc, "\u{E710}", l.plus, pal().dim, DT_CENTER);
     }
+
+    caption::paint(dc, hwnd, cr.right);
 
     // toolbar buttons
     SelectObject(dc, f_glyph);
     for (k, r, g, enabled) in [(BACK, l.back, "\u{E72B}", can_back), (FWD, l.fwd, "\u{E72A}", can_fwd), (UP, l.up, "\u{E74A}", true), (RELOAD, l.reload, "\u{E72C}", true), (SEARCH, l.search, "\u{E721}", true), (VIEW, l.view, if thumbs { "\u{E80A}" } else { "\u{E8FD}" }, true), (MORE, l.more, "\u{E712}", true)] {
         if r.right <= r.left { continue; }
-        if enabled { glow(dc, k, r, pal().bg, pal().hover, sc(8), hot == k); }
+        if enabled { glow(dc, k, r, plate, pal().hover, round, hot == k); }
         text(dc, g, r, if enabled { pal().text } else { off() }, DT_CENTER);
     }
     // the details pane toggle: lit while the pane is shown
     if l.side.right > l.side.left {
         let side_on = crate::details::enabled();
-        let side_base = if side_on { mix(pal().bg, pal().accent, 0.16) } else { pal().bg };
-        if side_on { fill(dc, l.side, side_base, sc(8)); }
-        glow(dc, SIDE, l.side, side_base, pal().hover, sc(8), hot == SIDE);
+        let side_base = if side_on { mix(plate, pal().accent, 0.16) } else { plate };
+        if side_on { fill(dc, l.side, side_base, round); }
+        glow(dc, SIDE, l.side, side_base, pal().hover, round, hot == SIDE);
         text(dc, "\u{E946}", l.side, if side_on { pal().accent } else { pal().text }, DT_CENTER);
     }
 
     // New button with its drop-down chevron
     if l.new.right > l.new.left {
-        glow(dc, NEW, l.new, pal().bg, pal().hover, sc(8), hot == NEW);
+        glow(dc, NEW, l.new, plate, pal().hover, round, hot == NEW);
         SelectObject(dc, f_glyph);
         text(dc, "\u{E710}", rc(l.new.left + sc(10), l.new.top, l.new.left + sc(26), l.new.bottom), pal().text, DT_CENTER);
         if l.new.right - l.new.left > sc(36) {
@@ -203,15 +219,16 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     }
 
     for (i, r) in l.cmds.iter().enumerate() {
-        glow(dc, CMD + i as i32, *r, pal().bg, pal().hover, sc(8), hot == CMD + i as i32);
-        text(dc, CMD_GLYPHS[i], *r, pal().text, DT_CENTER);
+        let on = usable::usable(i);
+        if on { glow(dc, CMD + i as i32, *r, plate, pal().hover, round, hot == CMD + i as i32); }
+        text(dc, CMD_GLYPHS[i], *r, if on { pal().text } else { off() }, DT_CENTER);
     }
 
     // address pill: accent outline while it is being edited
     let focused = !edit.is_null() && GetFocus() == edit;
     let f = hv(2000, focused);
-    fill(dc, l.pill, mix(pal().line, pal().accent, f), sc(18));
-    fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), sc(17));
+    fill(dc, l.pill, mix(if skin::tall() { pill() } else { pal().line }, pal().accent, f), skin::box_corner());
+    fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), skin::box_corner() - 1);
     SelectObject(dc, f_glyph);
     let searching = SEARCHING.with_borrow(|s| s.clone());
     text(dc, if recent() && !asking() { "\u{E823}" } else if searching.is_some() || asking() { "\u{E721}" } else { "\u{E838}" }, rc(l.pill.left + sc(10), l.pill.top, l.pill.left + sc(38), l.pill.bottom), mix(pal().dim, pal().accent, f), DT_CENTER);
@@ -268,7 +285,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     }
     CRUMBS.set(crumbs);
 
-    fill(dc, rc(0, cr.bottom - 1, cr.right, cr.bottom), pal().line, 0); // hairline under the chrome
+    if !skin::tall() { fill(dc, rc(0, cr.bottom - 1, cr.right, cr.bottom), pal().line, 0); } // hairline under the chrome
     FRAME.with(|f| f.show(wdc, &cr));
     SelectObject(dc, of);
     if BUSY.get() { winrust_common::frames::next(hwnd, 4); } else { KillTimer(hwnd, 4); }

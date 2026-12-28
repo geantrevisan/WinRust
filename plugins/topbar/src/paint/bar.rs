@@ -72,9 +72,12 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let win98 = style() == i18n::style::Style::Win98;
     let mark_gap = bar_mark_gap();
 
+    glide_frame();
     paint_lead(dc, &l, hot, f_glyph, cell);
 
     // Start, pinned apps, open windows (center)
+    let start = drawn_at(&l, START, l.start_x);
+    if start.1 { free_slot(dc, cell(l.start_x, l.bw), false); }
     SelectObject(dc, f_txt);
     BTNS.with_borrow(|btns| {
         let n = btns.len().min(PRIMARY_N.get());
@@ -83,24 +86,28 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             row_settled(&btns[..n], pins, slides, |i| l.btn_pos(i))
         }));
         let keys: Vec<Option<DragButton>> = if settled { Vec::new() } else {
-            glide_frame(); (0..n).map(|i| if i == 0 { None } else { key_for_button(&btns[i]) }).collect()
+            (0..n).map(|i| if i == 0 { None } else { key_for_button(&btns[i]) }).collect()
         };
         let last = dragging.as_ref().and_then(|(d, _)| keys.iter().position(|k| k.as_ref() == Some(d)));
         for i in (0..n).filter(|&i| Some(i) != last).chain(last) {
             let b = &btns[i];
             let lifted = dragging.as_ref().is_some_and(|(d, _)| keys[i].as_ref() == Some(d));
-            if lifted { winrust_common::dwrite::flush_text_frame(); }
+            if lifted {
+                winrust_common::dwrite::flush_text_frame();
+                free_slot(dc, cell(l.btn_pos(i as i32), l.btn_width(i as i32)), will_pin());
+            }
             let x = if lifted {
-                let x = dragging.as_ref().map_or(0, |d| d.1).clamp(l.x0, (l.apps.0 - l.bw).max(l.x0));
+                let x = dragging.as_ref().map_or(0, |d| d.1).clamp(l.x0, (l.corner - l.bw).max(l.x0));
                 SLIDE.with_borrow_mut(|v| if let Some(e) = v.iter_mut().find(|(k, _)| Some(k) == keys[i].as_ref()) { e.1 = x as f32 }); // dropping glides from here
                 x
-            } else if settled || i == 0 { l.btn_pos(i as i32) } else { slide_x(&keys[i], l.btn_pos(i as i32)) };
+            } else if i == 0 { start.0 } else if settled { l.btn_pos(i as i32) } else { slide_x(&keys[i], l.btn_pos(i as i32)) };
             let bw = l.btn_width(i as i32);
             let r = RECT { left: x, top, right: x + bw, bottom: bot };
+            if lifted || i == 0 && start.1 { power::lifted(dc, r); }
             let labeled = show_labels() && i > 0 && !b.wins.is_empty() && bw > l.bw + sc(16);
             let act = b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins); // flashing: blinks until it is activated (#129)
-            let (th, ta, tp) = (if lifted { 1.0 } else { hv(i as i32, hot == i as i32) }, hv(2000 + i as i32, act), press_t(i as i32));
+            let (th, ta, tp) = (if lifted || i == 0 && start.1 { 1.0 } else { hv(i as i32, hot == i as i32) }, hv(2000 + i as i32, act), press_t(i as i32));
             if th > 0.01 || ta > 0.01 || tp > 0.0 {
                 let base = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 fill(dc, r, mix(mix(mix(base, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), rad);
@@ -138,7 +145,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
                 // squeezes a little on click, lifts a pixel on hover; the size itself never changes
                 let want = bar_compact_icon();
                 let isz = (want.min(bw - sc(6)).min(bot - top - sc(4)) as f32 * (1.0 - 0.10 * tp)) as i32;
-                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
+                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - icon_lift(mid, want, bot) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
                 if !b.wins.is_empty() {
                     let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
                     let pw = sc(6) + (sc(12) as f32 * ta) as i32; // the running-app pill stretches when its window is active
@@ -157,13 +164,16 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         }
     });
 
+    paint_held(dc, &l, f_glyph, cell);
+
+    let l = corner_in_motion(l);
     // a hairline between the app buttons and the tray side
     if crate::opt(Opt::NoTrayLine) == 0 {
-        fill(dc, RECT { left: l.apps.0 - sc(5), top: mid - sc(9), right: l.apps.0 - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0);
+        fill(dc, RECT { left: l.corner - sc(5), top: mid - sc(9), right: l.corner - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0);
     }
 
     if win98 { // the notification area is one sunken field
-        fill(dc, RECT { left: l.apps.0 - sc(2), top, right: l.clock.1, bottom: bot }, mix(pal().bg, 0, 0.06), rad);
+        fill(dc, RECT { left: l.corner - sc(2), top, right: l.corner_end, bottom: bot }, mix(pal().bg, 0, 0.06), rad);
     }
 
     // tray apps
@@ -195,7 +205,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
 
     draw_widgets(dc, &l, top, bot, alpha);
     argus::place_tray(l.sys.0, l.sys.1, top, bot); // the tray stand-in Argus measures its strip's place from
-    tray::note_notify_span(argus::tray_start(l.apps.0, l.sys.0), l.clock.1, cr.right, false);
+    tray::note_notify_span(argus::tray_start(l.corner, l.sys.0), l.corner_end, cr.right, false);
     // system group: language on its own, then one pill for wifi + volume + battery (like Windows 11: they open one panel)
     paint_power(dc, &l, hot, f_glyph, |s, len| RECT { left: s, top, right: s + len, bottom: bot });
     tray_grid::paint_system_h(dc, &l, hot, top, bot, f_txt, f_bold);

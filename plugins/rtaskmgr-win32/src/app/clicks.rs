@@ -16,8 +16,9 @@ impl App {
             Hit::RunBrowse => self.browse_file(),
             Hit::RunPanel => self.run_input.set_focus(), // клик по панели не должен отбирать ввод у поля
             Hit::NavToggle => {
-                let mut ui = self.ui.borrow_mut();
-                ui.nav_open = !ui.nav_open;
+                let named = self.ui.borrow().lay.as_ref().is_some_and(|l| l.nav.w() > (NAV_W * self.scale).round() as i32);
+                self.data.borrow_mut().cfg.nav = if named { 2 } else { 1 };
+                self.save_settings();
             }
             Hit::Nav(i) => self.go_page(NAV[i].0),
             Hit::Button(b) => self.on_button(hwnd, b),
@@ -85,6 +86,8 @@ impl App {
                 }
             }
             Hit::Setting(i) => self.on_setting(i, x),
+            Hit::Fault(_) | Hit::FaultCopy | Hit::FaultFolder => self.on_fault(hit),
+            Hit::Health(_) | Hit::Advice(_) | Hit::Top(..) => self.on_insight(hit),
             Hit::None => {
                 // double-click on the Performance graph switches the graph summary view, as in Windows' Task Manager
                 let toggle = {
@@ -130,7 +133,13 @@ impl App {
 
     pub fn on_wheel(&self, delta: i16) {
         let mut ui = self.ui.borrow_mut();
-        ui.scroll -= delta as f64 / 120.0 * 3.0 * (ROW_H * self.scale).round();
+        let by = delta as f64 / 120.0 * 3.0 * (ROW_H * self.scale).round();
+        let (x, y) = ui.mouse;
+        if ui.lay.as_ref().is_some_and(|l| l.faults.detail.contains(x, y)) {
+            ui.fault_scroll -= by;
+        } else {
+            ui.scroll -= by;
+        }
         ui.tip = None;
         drop(ui);
         self.invalidate();

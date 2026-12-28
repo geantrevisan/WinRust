@@ -12,6 +12,11 @@ pub(crate) fn record_toast_meta(id: u32, title: String, body: String, time: Stri
     m.insert(id, (title, body, time));
 }
 
+/// The title and the texts of a notification, as they were read.
+pub(crate) fn toast_texts(id: u32) -> (String, String) {
+    TOAST_META.lock().unwrap_or_else(|e| e.into_inner()).get(&id).map(|m| (m.0.clone(), m.1.clone())).unwrap_or_default()
+}
+
 pub(crate) fn prune_toast_meta(live_ids: &std::collections::HashSet<u32>) {
     let mut m = TOAST_META.lock().unwrap_or_else(|e| e.into_inner());
     m.retain(|id, _| live_ids.contains(id));
@@ -103,6 +108,21 @@ pub(crate) fn filetime_hms(ft_100ns: i64) -> String {
     } else { String::new() }
 }
 
+/// The card of a notification whose buttons came after its card had left. False when Windows holds it no more.
+pub(super) unsafe fn show_late(title: &str, body: &str) -> bool {
+    let found = {
+        let list: Vec<notif::Note> = notif::LIST.lock().unwrap_or_else(|e| e.into_inner()).iter().flatten().cloned().collect(); // one lock at a time
+        let meta = TOAST_META.lock().unwrap_or_else(|e| e.into_inner());
+        list.iter().filter_map(|n| {
+            let (t, b, time) = meta.get(&n.id)?;
+            crate::native_toast::same_note((title, body), (t, b)).then(|| (n.id, n.aumid.clone(), n.app.clone(), t.clone(), b.clone(), time.clone()))
+        }).max_by_key(|n| n.0)
+    };
+    let Some((id, aumid, app, title, body, time)) = found else { return false };
+    push_app(id, aumid, app, title, body, time);
+    true
+}
+
 pub(crate) unsafe fn drain_and_show() {
     let items: Vec<ToastCard> = INBOX.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect();
     for card in items {
@@ -120,6 +140,7 @@ pub(crate) unsafe fn drain_and_show() {
     for (id, aumid, app, title, body, time) in batch {
         push_app(id, aumid, app, title, body, time);
     }
+    super::reply::apply(crate::native_toast::changes());
 }
 
 pub(crate) unsafe fn flush_pending() {
@@ -138,7 +159,10 @@ pub(crate) unsafe fn flush_pending() {
 }
 
 pub(crate) unsafe fn push_app(id: u32, aumid: String, app: String, title: String, body: String, time: String) {
-    present_card(ToastCard::new(ToastSource::App { notif_id: id, aumid }, app, title, body, time, DEFAULT_TIMEOUT_MS));
+    let (ask, picture) = crate::native_toast::of(&title, &body);
+    let body = if opt(Opt::NoToastText) != 0 { String::new() } else { body };
+    let card = ToastCard::new(ToastSource::App { notif_id: id, aumid }, app, title, body, time, super::reply::card_ms().max(DEFAULT_TIMEOUT_MS));
+    present_card(ToastCard { ask, picture, ..card });
 }
 
 pub(crate) unsafe fn push_shot_auto(capture_id: u64, copied: bool, w: i32, h: i32, has_bmp: bool, title: String, body: String, time: String) {
@@ -177,6 +201,7 @@ pub(crate) unsafe fn remove_shot_auto(capture_id: u64) {
 
 pub(crate) unsafe fn clear_all() {
     let (hwnd, dropped) = HOST.with_borrow_mut(|h| { h.pressed = None; (h.hwnd, h.queue.dismiss_all()) });
+    super::reply::close_all(&dropped);
     for c in dropped { free_card(c); }
     if !hwnd.is_null() { tick_and_render(hwnd); }
 }

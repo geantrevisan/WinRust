@@ -12,10 +12,48 @@ pub(crate) enum BarEdge { Bottom, Top, Left, Right }
 pub(crate) enum PresentMode { Standard, Floating }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NotifySide { Right, Left }
+pub(crate) enum NotifySide { Right, Left, Center }
 
+/// `topbar-notify-side.txt`: 0 and 1 go with the bar, on its right or left; the others are a place on the screen of their
+/// own: 2 to 4 at the top (right, left, middle), 5 to 7 at the bottom.
 pub(crate) fn notify_side_from_opt(v: u32) -> NotifySide {
-    if v == 1 { NotifySide::Left } else { NotifySide::Right }
+    match v { 1 | 3 | 6 => NotifySide::Left, 4 | 7 => NotifySide::Center, _ => NotifySide::Right }
+}
+
+/// A place of its own: whether it is at the top. None: the cards go with the bar.
+pub(crate) fn notify_top_from_opt(v: u32) -> Option<bool> {
+    match v { 2..=4 => Some(true), 5..=7 => Some(false), _ => None }
+}
+
+impl AnchorInput {
+    /// The same bar and screen with the cards at the place `opt` names; `reserved` px at the top belong to the menu bar and the island.
+    pub(crate) fn placed(mut self, opt: u32, reserved: i32) -> AnchorInput {
+        self.side = notify_side_from_opt(opt);
+        let Some(top) = notify_top_from_opt(opt) else { return self };
+        self.work[1] = self.work[1].max(self.mon[1] + if top { reserved } else { 0 });
+        // a floating dock takes nothing off the work area: a card that would lie on it stands clear of it
+        let (margin, w) = (s(14, self.scale), card_width(self.work[2] - self.work[0], self.scale));
+        let x = standard_x(self.side, self.work, w, margin);
+        if self.bar_visible && x < self.bar[2] && x + w > self.bar[0] && matches!(self.edge, BarEdge::Top | BarEdge::Bottom) {
+            match (top, self.edge) {
+                (true, BarEdge::Top) => self.work[1] = self.work[1].max(self.bar[3]),
+                (false, BarEdge::Bottom) => self.work[3] = self.work[3].min(self.bar[1]),
+                _ => {}
+            }
+        }
+        (self.mode, self.edge) = (PresentMode::Standard, if top { BarEdge::Top } else { BarEdge::Bottom });
+        self
+    }
+}
+
+/// The left edge of the cards on a plain screen side.
+fn standard_x(side: NotifySide, work: [i32; 4], w: i32, margin: i32) -> i32 {
+    let x = match side {
+        NotifySide::Right => work[2] - margin - w,
+        NotifySide::Left => work[0] + margin,
+        NotifySide::Center => (work[0] + work[2] - w) / 2,
+    };
+    clamp_x(x, w, work, margin)
 }
 
 pub(crate) fn mode_for(mac_dock: bool, dock: bool, fit_content: bool, float_dock: bool) -> PresentMode {
@@ -164,11 +202,11 @@ fn plan_layout(input: &AnchorInput, w: i32, margin: i32, gap: i32) -> Plan {
     let ref_r = dock_ref(input);
     let dock_h = (ref_r[3] - ref_r[1]).max(0) as f32;
     if input.mode == PresentMode::Standard {
-        let right_side = input.side == NotifySide::Right;
         let upward = input.edge != BarEdge::Top;
         let anchor_y = if upward { work[3] - margin } else { work[1] + margin };
-        let target_x = clamp_x(if right_side { work[2] - margin - w } else { work[0] + margin }, w, work, margin);
-        return Plan { target_x, upward, anchor_y, anchor: (f32::from(right_side), 0.5), clamp_area: work, fallback_stacked: false, horiz_from_dock: false, dock_edge_x: 0.0, dock_h };
+        let target_x = standard_x(input.side, work, w, margin);
+        let anchor = match input.side { NotifySide::Right => (1.0, 0.5), NotifySide::Left => (0.0, 0.5), NotifySide::Center => (0.5, f32::from(upward)) };
+        return Plan { target_x, upward, anchor_y, anchor, clamp_area: work, fallback_stacked: false, horiz_from_dock: false, dock_edge_x: 0.0, dock_h };
     }
     match input.edge {
         BarEdge::Bottom | BarEdge::Top => {
@@ -218,8 +256,12 @@ pub(crate) fn stack_rects(input: &AnchorInput, heights: &[i32], overflow: usize)
         let target = [plan.target_x, top, plan.target_x + w, top + h];
         let target_shape = CardShape { x: plan.target_x as f32, y: top as f32, w: w as f32, h: h as f32, r: target_r };
         let (seed, bridge) = if input.mode == PresentMode::Standard {
-            let sx = if input.side == NotifySide::Right { (work[2] + margin) as f32 } else { (work[0] - w - margin) as f32 };
-            (CardShape { x: sx, y: top as f32, w: w as f32, h: h as f32, r: target_r }, None)
+            let (sx, sy) = match input.side {
+                NotifySide::Right => (work[2] + margin, top),
+                NotifySide::Left => (work[0] - w - margin, top),
+                NotifySide::Center => (plan.target_x, if plan.upward { work[3] + margin } else { work[1] - h - margin }), // over the edge, not across the screen
+            };
+            (CardShape { x: sx as f32, y: sy as f32, w: w as f32, h: h as f32, r: target_r }, None)
         } else if plan.horiz_from_dock {
             let right_side = input.side == NotifySide::Right;
             let sw = (24.0 * scale).max(14.0);
@@ -283,9 +325,9 @@ pub(crate) fn stack_rects(input: &AnchorInput, heights: &[i32], overflow: usize)
     let clip_x1 = if input.mode == PresentMode::Standard { input.work[2] } else { input.mon[2] };
     let bounds = [
         (b[0] - pad_side).max(clip_x0),
-        (b[1] - shadow - s(14, scale)).max(input.mon[1]),
+        (b[1] - shadow - s(14, scale)).max(if input.mode == PresentMode::Standard { input.work[1] } else { input.mon[1] }),
         (b[2] + pad_side).min(clip_x1),
-        (b[3] + shadow + s(8, scale)).min(input.mon[3]),
+        (b[3] + shadow + s(8, scale)).min(if input.mode == PresentMode::Standard { input.work[3] } else { input.mon[3] }),
     ];
     StackLayout { bounds, cards, chip, chip_clear }
 }

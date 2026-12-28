@@ -3,7 +3,7 @@
 
 use super::*;
 use super::layout::*;
-use crate::{Opt, opt, search_slots};
+use crate::{Opt, opt, search_slots_anywhere as search_slots};
 
 /// Search among a bar's BTNS indices, once for each slot it takes. It is no index: `as i32` makes it SEARCH again, so the
 /// hit test and the hover need no case of their own.
@@ -19,7 +19,7 @@ pub(super) fn place(mut list: Vec<usize>, n: usize, after_start: bool) -> Vec<us
 /// `list` with Search as the settings want it. Start in the corner of the primary bar comes before Search there, and here.
 pub(super) fn placed(list: Vec<usize>) -> Vec<usize> {
     let n = if opt(Opt::SecondNoSearch) == 0 { search_slots() } else { 0 };
-    place(list, n, opt(Opt::StartFirst) != 0 || i18n::style::start_left())
+    place(list, n, crate::start_before_search() || i18n::style::start_left())
 }
 
 /// Search's (start, length) along the bar, the gaps between its slots included.

@@ -17,6 +17,16 @@ use windows::UI::Notifications::{
 static POP_ALLOWED: AtomicBool = AtomicBool::new(false);
 static LAST_ACCESS_OK: AtomicBool = AtomicBool::new(false);
 
+/// The notifications were asked for and Windows' privacy settings do not let us read them.
+pub(crate) fn access_denied() -> bool {
+    !LAST_ACCESS_OK.load(Relaxed) && LAST_SNAP.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
+/// "Show notification banners" of this app is off in Windows' settings.
+fn banner_off(aumid: &str) -> bool {
+    crate::i18n::reg::get_dword(&format!(r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{aumid}"), "ShowBanner") == Some(0)
+}
+
 pub(crate) fn set_pop_allowed(allow: bool) { POP_ALLOWED.store(allow, Relaxed); }
 pub(crate) fn watcher_active() -> bool {
     (POP_ALLOWED.load(Relaxed) || (crate::mac_dock() && crate::i18n::style::glass_cfg().bell))
@@ -211,7 +221,8 @@ fn poll_inner(pop: bool, from_event: bool, src: &'static str, origin: Instant) -
         let fresh_count = new.as_ref().map_or(0, Vec::len);
         let quns_opt = current_quns();
         let quiet = crate::quiet::on();
-        let allow = pop && fresh_count > 0 && !quiet && quns_allows_toast(quns_opt);
+        let allow = pop && fresh_count > 0 && !quiet && quns_allows_toast(quns_opt)
+            && unsafe { crate::native_toast::leaves_card(&new.iter().flatten().map(|n| crate::notify_ui::toast_texts(n.id)).collect::<Vec<_>>(), new.iter().flatten().all(|n| banner_off(&n.aumid))) };
         if let Some(new) = new && allow {
             FRESH.lock().unwrap_or_else(|e| e.into_inner()).extend(take_fresh_batch(new));
             unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(super::BAR.load(Relaxed) as _, super::TOAST, 0, 0) };

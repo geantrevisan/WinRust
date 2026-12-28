@@ -74,6 +74,7 @@ pub(super) unsafe fn place(hwnd: HWND) {
         SetWindowPos(hwnd, HWND_TOPMOST, x, bar_y(), w, bar_h(), SWP_NOACTIVATE | SWP_NOZORDER);
     }
     InvalidateRect(hwnd, null(), 0);
+    menubar::sync();
     second::sync();
     if old != mon || old_own != (own[0], own[1], own[2], own[3]) {
         tray::appbar::notify_all();
@@ -96,7 +97,7 @@ unsafe fn legacy_appbar(hwnd: HWND, mon: [i32; 4], edge: workarea::Edge, strip: 
 pub(crate) unsafe fn own_work_for(mon: [i32; 4]) -> [i32; 4] {
     if mon == BAR_SCREEN.get() {
         if let Some(w) = cached_work(BAR_OWN_WORK.get()) {
-            return [w.left, w.top, w.right, w.bottom];
+            return menubar::below(mon, [w.left, w.top, w.right, w.bottom]);
         }
     }
     second::own_work_area(mon).unwrap_or(mon)

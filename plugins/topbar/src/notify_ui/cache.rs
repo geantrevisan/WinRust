@@ -35,6 +35,12 @@ pub(super) struct CardCacheKey {
     app: String,
     time: String,
     feedback: Option<String>,
+    ask: Option<super::model::Ask>,
+    picture: usize,
+}
+
+fn picture_of(c: &super::model::ToastCard) -> usize {
+    c.picture.as_ref().map_or(0, |p| std::sync::Arc::as_ptr(&p.0) as usize)
 }
 
 fn source_flags(src: &ToastSource) -> (bool, bool, bool) {
@@ -56,7 +62,7 @@ impl CardCacheKey {
             bg: theme.bg, line: theme.line, hover: theme.hover, accent: theme.accent, on_accent: theme.on_accent,
             text: theme.text, dim: theme.dim, square: theme.square, light: theme.light, opacity: theme.opacity, glows: theme.glows,
             title: c.title.clone(), body: c.body.clone(), app: c.app.clone(), time: c.time.clone(),
-            feedback: c.feedback.clone(),
+            feedback: c.feedback.clone(), ask: c.ask.clone(), picture: picture_of(c),
         }
     }
 
@@ -71,6 +77,7 @@ impl CardCacheKey {
             && self.on_accent == theme.on_accent && self.text == theme.text && self.dim == theme.dim
             && self.square == theme.square && self.light == theme.light && self.opacity == theme.opacity && self.glows == theme.glows
             && self.title == c.title && self.body == c.body && self.app == c.app && self.time == c.time
+            && self.feedback == c.feedback && self.ask == c.ask && self.picture == picture_of(c)
     }
 }
 
@@ -127,3 +134,21 @@ thread_local! {
 }
 
 pub(super) fn clear_scratch() { SCRATCH.with_borrow_mut(|s| *s = RenderScratch::default()); }
+
+/// The picture of a saved screenshot, read once per file.
+pub(super) unsafe fn load_thumb(path: &PathBuf) -> Option<HBITMAP> {
+    if let Some(hb) = super::wnd::HOST.with_borrow(|h| h.thumbs.get(path).copied()) {
+        return Some(hb);
+    }
+    use windows_sys::Win32::Graphics::GdiPlus::{GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GpBitmap};
+    let mut bm: *mut GpBitmap = null_mut();
+    if GdipCreateBitmapFromFile(wide(&path.to_string_lossy()).as_ptr(), &mut bm) != 0 || bm.is_null() {
+        return None;
+    }
+    let mut hb: HBITMAP = null_mut();
+    let ok = GdipCreateHBITMAPFromBitmap(bm as _, &mut hb, 0xFF00_0000) == 0 && !hb.is_null();
+    GdipDisposeImage(bm as _);
+    if !ok { return None; }
+    super::wnd::HOST.with_borrow_mut(|h| h.thumbs.insert(path.clone(), hb));
+    Some(hb)
+}

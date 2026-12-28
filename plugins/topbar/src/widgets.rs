@@ -9,13 +9,16 @@
 use super::*;
 use std::sync::Mutex;
 
+mod disk;
 mod draw;
 mod gpu;
 mod net;
 mod parts;
-use gpu::{gpu_load, vram_load};
-pub(crate) use net::island_stats;
-use net::{NetUnit, Rates, format_rate, net_octets, rates};
+pub(crate) use disk::disks;
+use gpu::vram_load;
+pub(crate) use gpu::{gpu_engines, gpu_load};
+pub(crate) use net::{Rates, island_stats, net_octets, rates, traffic};
+use net::{NetUnit, format_rate};
 use parts::sample;
 
 static TEXTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -29,7 +32,7 @@ static OWN: Mutex<Vec<String>> = Mutex::new(Vec::new()); // the built-in ones, l
 static TIMES: Mutex<(u64, u64)> = Mutex::new((0, 0)); // (idle, total) processor time at the last look
 
 /// Percent busy between two (idle, total) readings.
-fn busy(was: (u64, u64), now: (u64, u64)) -> u64 {
+pub(crate) fn busy(was: (u64, u64), now: (u64, u64)) -> u64 {
     let (idle, total) = (now.0.saturating_sub(was.0), now.1.saturating_sub(was.1));
     if total == 0 { 0 } else { (total.saturating_sub(idle) * 100 + total / 2) / total }
 }
@@ -52,7 +55,7 @@ fn record(samples: &mut [u8; HISTORY], percent: u8) -> bool {
 }
 
 pub(crate) fn meter_width() -> i32 {
-    if crate::opt(Opt::CpuWidget) == 2 && !vert() && !second::hides().widgets { sc(30) } else { 0 }
+    if crate::opt(Opt::CpuWidget) == 2 && !vert() && !second::hides().widgets && !crate::menubar::shows_reading("CPU ") { sc(30) } else { 0 }
 }
 
 pub(crate) fn cpu_tip() -> String {
@@ -76,7 +79,7 @@ unsafe fn paint_meter(dc: HDC, left: i32, mid: i32, w: i32) {
 }
 
 /// (idle, total) processor time so far.
-fn cpu_times() -> (u64, u64) {
+pub(crate) fn cpu_times() -> (u64, u64) {
     use windows_sys::Win32::System::Threading::GetSystemTimes;
     let mut t: [FILETIME; 3] = unsafe { zeroed() };
     let [idle, kernel, user] = &mut t;
@@ -86,12 +89,28 @@ fn cpu_times() -> (u64, u64) {
 }
 
 /// Percent of the physical memory in use.
-fn mem_load() -> u32 {
+pub(crate) fn mem_load() -> u32 {
+    memory_status().dwMemoryLoad
+}
+
+/// Bytes of physical memory, all and free.
+pub(crate) fn memory() -> (u64, u64) {
+    let m = memory_status();
+    (m.ullTotalPhys, m.ullAvailPhys)
+}
+
+fn memory_status() -> windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut m: MEMORYSTATUSEX = unsafe { zeroed() };
     m.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
     unsafe { GlobalMemoryStatusEx(&mut m) };
-    m.dwMemoryLoad
+    m
+}
+
+/// A built-in pill's text without the readings that the menu bar shows instead; None when nothing is left of it.
+fn left_on_bar(s: &str, above: impl Fn(&str) -> bool) -> Option<String> {
+    let kept: Vec<&str> = s.lines().filter(|l| !above(l)).collect();
+    (!kept.is_empty()).then(|| kept.join("\n"))
 }
 
 fn own() -> (Vec<String>, bool) {
@@ -142,7 +161,7 @@ fn texts() -> Vec<String> {
     if second::hides().widgets {
         return Vec::new();
     }
-    let mut v = OWN.lock().unwrap().clone();
+    let mut v: Vec<String> = OWN.lock().unwrap().iter().filter_map(|s| left_on_bar(s, crate::menubar::shows_reading)).collect();
     v.extend(TEXTS.lock().unwrap().iter().cloned());
     v
 }
@@ -290,6 +309,14 @@ mod tests {
         assert_eq!(samples, [0, 25, 50, 75, 99, 30]);
         for _ in 0..5 { assert!(super::record(&mut samples, 30)); }
         assert!(!super::record(&mut samples, 30));
+    }
+
+    #[test]
+    fn a_reading_shown_above_leaves_the_pill() {
+        let above = |l: &str| l.starts_with("CPU ");
+        assert_eq!(super::left_on_bar("CPU 9%\nRAM 40%", above).as_deref(), Some("RAM 40%"));
+        assert_eq!(super::left_on_bar("CPU 9%", above), None);
+        assert_eq!(super::left_on_bar("GPU 9%", above).as_deref(), Some("GPU 9%"));
     }
 
     #[test]

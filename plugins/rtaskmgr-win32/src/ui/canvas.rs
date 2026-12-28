@@ -1,7 +1,7 @@
 use std::ptr::null_mut;
 use winapi::shared::windef::{HBRUSH, HDC, HGDIOBJ, POINT, RECT};
 use winapi::um::{wingdi::*, winuser::*};
-use super::{Font, Fonts, R, Rgb, Theme};
+use super::{Font, Fonts, R, Rgb, Theme, smooth};
 
 /// Контекст рисования: DC + масштаб + тема + шрифты.
 pub struct G<'a> {
@@ -31,14 +31,6 @@ impl<'a> G<'a> {
         }
     }
 
-    pub fn frame(&self, r: R, c: Rgb) {
-        unsafe {
-            let prev = SetDCBrushColor(self.dc, c.c());
-            FrameRect(self.dc, &r.rc(), GetStockObject(DC_BRUSH as i32) as HBRUSH);
-            SetDCBrushColor(self.dc, prev);
-        }
-    }
-
     pub fn hline(&self, x0: i32, x1: i32, y: i32, c: Rgb) {
         self.fill(R::new(x0, y, x1, y + 1.max(self.px(1.0) / 2)), c)
     }
@@ -49,6 +41,9 @@ impl<'a> G<'a> {
 
     pub fn round(&self, r: R, radius: i32, fill: Option<Rgb>, border: Option<Rgb>) {
         let corner = if winrust_common::style::style().square() { 0 } else { radius };
+        if corner > 0 && smooth::round(self.dc, r, corner, fill, border) {
+            return fill.into_iter().for_each(|c| self.gloss(r, c, radius));
+        }
         unsafe {
             let brush: HBRUSH = match fill {
                 Some(c) => CreateSolidBrush(c.c()),
@@ -68,10 +63,32 @@ impl<'a> G<'a> {
             if border.is_some() {
                 DeleteObject(pen as HGDIOBJ);
             }
-            if let Some(c) = fill {
-                let rc = windows_sys::Win32::Foundation::RECT { left: r.l, top: r.t, right: r.r, bottom: r.b };
-                winrust_common::style::finish(self.dc as _, rc, c.c(), radius * 2);
-            }
+        }
+        fill.into_iter().for_each(|c| self.gloss(r, c, radius));
+    }
+
+    /// What the style adds to a filled box.
+    fn gloss(&self, r: R, c: Rgb, radius: i32) {
+        let rc = windows_sys::Win32::Foundation::RECT { left: r.l, top: r.t, right: r.r, bottom: r.b };
+        unsafe { winrust_common::style::finish(self.dc as _, rc, c.c(), radius * 2) };
+    }
+
+    /// A white glyph on a coloured square with round corners: a page, a part of the computer, how serious something is.
+    pub fn tile(&self, r: R, ch: char, color: Rgb) {
+        if winrust_common::style::style().square() {
+            return self.glyph(r, ch, color.readable_on(self.th.nav, self.th.text), false);
+        }
+        self.round(r, r.w() * 7 / 25, Some(color), None);
+        self.glyph(r, ch, Rgb(255, 255, 255), r.w() < self.px(28.0));
+    }
+
+    /// A bar filled up to `share` of its length.
+    pub fn meter(&self, r: R, share: f64, color: Rgb) {
+        let radius = r.h() / 2;
+        self.round(r, radius, Some(self.th.panel.lerp(self.th.text, 0.10)), None);
+        let w = (r.w() as f64 * share.clamp(0.0, 1.0)).round() as i32;
+        if w > 0 {
+            self.round(R::new(r.l, r.t, r.l + w.max(r.h()), r.b), radius, Some(color), None);
         }
     }
 
@@ -152,7 +169,7 @@ impl<'a> G<'a> {
     }
 
     pub fn polyline(&self, pts: &[POINT], c: Rgb, width: i32) {
-        if pts.len() < 2 {
+        if pts.len() < 2 || smooth::line(self.dc, pts, c, width as f32) {
             return;
         }
         unsafe {
@@ -164,7 +181,14 @@ impl<'a> G<'a> {
         }
     }
 
-    pub fn polygon(&self, pts: &[POINT], c: Rgb) {
+    /// What is under a line: its colour, thinner towards the bottom of `r`.
+    pub fn shade(&self, pts: &[POINT], r: R, c: Rgb, (top, bottom): (f32, f32)) {
+        if pts.len() > 2 && !smooth::area(self.dc, pts, r, c, top, bottom) {
+            self.polygon(pts, self.th.bg.lerp(c, (top + bottom) / 2.0));
+        }
+    }
+
+    fn polygon(&self, pts: &[POINT], c: Rgb) {
         if pts.len() < 3 {
             return;
         }
@@ -198,9 +222,18 @@ impl<'a> G<'a> {
 
     /// Intersects `r` with the current DC clip region and restores the previous clip on return.
     pub fn with_clip(&self, r: R, f: impl FnOnce()) {
+        self.with_round_clip(r, 0, f)
+    }
+
+    pub fn with_round_clip(&self, r: R, radius: i32, f: impl FnOnce()) {
         let saved = unsafe {
             let s = SaveDC(self.dc);
             IntersectClipRect(self.dc, r.l, r.t, r.r, r.b);
+            if radius > 0 {
+                let rgn = CreateRoundRectRgn(r.l, r.t, r.r + 1, r.b + 1, radius * 2, radius * 2);
+                ExtSelectClipRgn(self.dc, rgn, RGN_AND);
+                DeleteObject(rgn as HGDIOBJ);
+            }
             s
         };
         f();

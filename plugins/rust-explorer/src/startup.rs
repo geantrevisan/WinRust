@@ -6,6 +6,8 @@ use super::*;
 pub(crate) mod start_dir;
 
 const FORWARDED: &str = "--wr-session-child";
+/// The start only wants the search field of a window (the taskbar's Search).
+pub(super) const FIND: &str = "--find";
 
 /// Keep ordinary folder windows free of admin rights. A process launched from an elevated shell
 /// may otherwise start chat clients with elevated rights as well.
@@ -78,7 +80,7 @@ pub(super) fn start_path() -> PathBuf { parse_start_path_with(start_args(), &sta
 fn parse_start_path_with(args: impl Iterator<Item = String>, default_dir: &Path) -> (PathBuf, bool) {
     let mut explicit_select = false;
     let mut rest: Vec<String> = Vec::new();
-    for raw in args.filter(|arg| arg != "--new-window") {
+    for raw in args.filter(|arg| arg != "--new-window" && arg != FIND) {
         if !rest.is_empty() {
             let t = raw.trim().trim_matches('"');
             if !t.is_empty() {
@@ -188,6 +190,19 @@ pub(super) fn give_selection_to_open_window(dir: &std::path::Path, name: Option<
         let c = COPYDATASTRUCT { dwData: TAB_MAGIC, cbData: (text.len() * 2) as u32, lpData: text.as_ptr() as *mut _ };
         let mut r = 0usize;
         SendMessageTimeoutW(open, WM_COPYDATA, 0, &c as *const _ as isize, SMTO_ABORTIFHUNG, 3000, &mut r) != 0 && r == 1
+    }
+}
+
+/// `--find`: the window that is open takes it; false when there is none.
+pub(super) fn find_in_open_window() -> bool {
+    unsafe {
+        let open = FindWindowW(w("RustExplorer").as_ptr(), ptr::null());
+        if open.is_null() { return false; }
+        let mut pid = 0;
+        GetWindowThreadProcessId(open, &mut pid);
+        AllowSetForegroundWindow(pid);
+        let mut r = 0usize;
+        SendMessageTimeoutW(open, wm::WM_FIND, 0, 0, SMTO_ABORTIFHUNG, 2000, &mut r) != 0 && r == 1
     }
 }
 

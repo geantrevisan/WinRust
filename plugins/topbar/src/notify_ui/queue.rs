@@ -148,7 +148,7 @@ impl NotifyQueue {
     pub(crate) fn tick(&mut self, dt_ms: f32) -> bool {
         let mut started_leaving = false;
         for c in &mut self.visible {
-            if c.leaving || c.hovered {
+            if c.leaving || c.held() {
                 continue;
             }
             c.remaining_ms = (c.remaining_ms - dt_ms).max(0.0);
@@ -164,7 +164,7 @@ impl NotifyQueue {
     /// Returns `None` when the stack is empty or every active card is paused by hover.
     pub(crate) fn next_expiry_ms(&self) -> Option<u32> {
         self.visible.iter()
-            .filter(|c| !c.leaving && !c.hovered)
+            .filter(|c| !c.leaving && !c.held())
             .map(|c| c.remaining_ms.max(16.0).ceil() as u32)
             .min()
     }

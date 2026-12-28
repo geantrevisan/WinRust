@@ -18,8 +18,8 @@ pub(super) struct Fx {
     jump: bool, // the next frame shows the scroll position at once, see `jump`
     wheel: f32, // the part of a wheel step smaller than a pixel
     rest: f32,  // the same for the open list and the sidebar
-    previews: [f32; 14], // smooth preview floats (56 bytes, zero idle CPU when settled)
-    preview_init: u16,
+    previews: [f32; 24], // smooth preview floats (96 bytes, zero idle CPU when settled)
+    preview_init: u32,
     moving: bool,
     dt: f32,
     still: bool, // Windows' "animation effects" are off
@@ -68,10 +68,10 @@ impl Fx {
         self.switches.clear();
         (self.scroll, self.back_hover, self.preview_init) = (0.0, false, 0);
     }
-    /// Smoothly animates a preview float (`0..14`); initializes to `target` on first frame and stops requesting frames once settled.
+    /// Smoothly animates a preview float (`0..24`); initializes to `target` on first frame and stops requesting frames once settled.
     pub(super) fn preview(&mut self, slot: usize, target: f32, speed: f32) -> f32 {
         if slot >= self.previews.len() { return target; }
-        let bit = 1u16 << slot;
+        let bit = 1u32 << slot;
         let cur = if self.preview_init & bit == 0 { self.preview_init |= bit; target } else { self.previews[slot] };
         let next = self.step(cur, target, speed);
         self.previews[slot] = next;

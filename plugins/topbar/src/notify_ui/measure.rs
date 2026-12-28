@@ -9,7 +9,8 @@ use super::*;
 pub(crate) const PAD_X: i32 = 14;
 pub(crate) const PAD_TOP: i32 = 12;
 pub(crate) const PAD_BOT: i32 = 12;
-pub(crate) const BADGE_SIZE: i32 = 32;
+pub(crate) const BADGE_SIZE: i32 = 32; // the tile every card opens with, the screenshot's too
+pub(crate) const APP_ICON: i32 = 24; // the app's picture on its tile, as large as on the bar
 pub(crate) const ICON_GAP: i32 = 12;
 pub(crate) const BTN_H: i32 = 28;
 pub(crate) const BTN_GAP: i32 = 6;
@@ -62,7 +63,7 @@ pub(crate) fn btn_origin_x(_is_screenshot: bool, scale: f32) -> i32 {
 pub(crate) fn compute_card_height(m: CardMetrics, scale: f32) -> i32 {
     let pad_top = s(PAD_TOP, scale);
     let content_h = if m.is_screenshot {
-        let head = pad_top + m.title_h.max(s(22, scale));
+        let head = pad_top + m.title_h.max(s(BADGE_SIZE, scale));
         let mid = m.thumb_h.max(m.body_h);
         head + s(8, scale) + mid
     } else {
@@ -89,12 +90,15 @@ pub(crate) fn layout_button_rows(content_w: i32, btn_widths: &[(CardAction, i32)
     let gap = s(BTN_GAP, scale);
     let mut rows = Vec::new();
     let (mut row, mut x) = (0usize, 0i32);
-    for &(act, label_w) in btn_widths {
+    let pill = |label_w: i32| (label_w + s(BTN_PAD_X * 2, scale)).max(s(BTN_MIN_W, scale));
+    for (i, &(act, label_w)) in btn_widths.iter().enumerate() {
         if matches!(act, CardAction::Dismiss | CardAction::OpenCard) { continue; }
-        let raw_w = if act == CardAction::OpenFolder {
-            s(FOLDER_BTN_W, scale)
-        } else {
-            (label_w + s(BTN_PAD_X * 2, scale)).max(s(BTN_MIN_W, scale))
+        let raw_w = match act {
+            CardAction::OpenFolder => s(FOLDER_BTN_W, scale),
+            // the reply field takes the row, but for its button
+            CardAction::Write => avail - btn_widths.get(i + 1).filter(|n| n.0 == CardAction::Send).map_or(0, |n| pill(n.1).min(avail / 2) + gap),
+            CardAction::Send => pill(label_w).min(avail / 2),
+            _ => pill(label_w),
         };
         let bw = raw_w.min(avail);
         if x > 0 && x + bw > avail {
@@ -142,7 +146,7 @@ pub(crate) fn estimate_card_height(card: &ToastCard, width: i32, scale: f32) -> 
         (width - pad_x * 2 - s(BADGE_SIZE, scale) - s(ICON_GAP, scale)).max(s(100, scale))
     };
     let title_w = if is_shot {
-        (width - pad_x * 2 - s(22, scale) - s(CLOSE_BTN, scale) + s(4, scale) - s(TIME_CLOSE_GAP, scale) - s(52, scale)).max(s(80, scale))
+        (width - pad_x * 2 - s(BADGE_SIZE + ICON_GAP, scale) - s(CLOSE_BTN, scale) + s(4, scale) - s(TIME_CLOSE_GAP, scale) - s(52, scale)).max(s(80, scale))
     } else {
         text_w
     };
@@ -200,7 +204,7 @@ pub(crate) fn card_buttons_for_card(card_rect: [i32; 4], card: &ToastCard, actio
 
 pub(crate) fn shot_thumb_rect_measured(card_rect: [i32; 4], title_h: i32, scale: f32) -> [i32; 4] {
     let pad_x = s(PAD_X, scale);
-    let top = card_rect[1] + s(PAD_TOP, scale) + title_h.max(s(22, scale)) + s(8, scale);
+    let top = card_rect[1] + s(PAD_TOP, scale) + title_h.max(s(BADGE_SIZE, scale)) + s(8, scale);
     [card_rect[0] + pad_x, top, card_rect[0] + pad_x + s(THUMB_W, scale), top + s(THUMB_H, scale)]
 }
 
@@ -223,10 +227,10 @@ pub(crate) unsafe fn measure_card(dc: HDC, fonts: &CardFonts, card: &ToastCard, 
     } else {
         (width - pad_x * 2 - s(BADGE_SIZE, scale) - s(ICON_GAP, scale)).max(s(100, scale))
     };
-    let time_max = (width - pad_x * 2 - s(22, scale) - close_reserve - s(80, scale)).max(0);
+    let time_max = (width - pad_x * 2 - s(BADGE_SIZE + ICON_GAP, scale) - close_reserve - s(80, scale)).max(0);
     let time_w = time_w.min(time_max);
     let title_w = if is_shot {
-        (width - pad_x * 2 - s(22, scale) - close_reserve - time_w - s(TITLE_TIME_GAP, scale)).max(s(80, scale))
+        (width - pad_x * 2 - s(BADGE_SIZE + ICON_GAP, scale) - close_reserve - time_w - s(TITLE_TIME_GAP, scale)).max(s(80, scale))
     } else {
         text_w
     };
@@ -292,6 +296,7 @@ pub(crate) fn measure_key(card: &ToastCard, width: i32, scale: f32) -> u64 {
     card.body.hash(&mut h);
     card.time.hash(&mut h);
     card.source.hash(&mut h);
+    card.ask.as_ref().map(|a| (&a.buttons, &a.hint, &a.send)).hash(&mut h);
     width.hash(&mut h);
     scale.to_bits().hash(&mut h);
     h.finish()

@@ -277,7 +277,7 @@ pub(super) unsafe fn appbar_answer(d: &[u8]) -> LRESULT {
     res
 }
 
-pub(crate) fn work_for(mon: [i32; 4], own_work: [i32; 4]) -> [i32; 4] { REGISTRY.with_borrow(|reg| reg.work_for(mon, own_work)) }
+pub(crate) fn work_for(mon: [i32; 4], own_work: [i32; 4]) -> [i32; 4] { REGISTRY.with_borrow(|reg| reg.work_for(mon, menubar::below(mon, own_work))) }
 pub(crate) unsafe fn prune_dead() {
     let (dirty, notify) = REGISTRY.with_borrow_mut(|reg| reg.prune_dead(|h| h != 0 && IsWindow(h as HWND) != 0));
     for mon in dirty { placement::apply_appbar_work(mon); }

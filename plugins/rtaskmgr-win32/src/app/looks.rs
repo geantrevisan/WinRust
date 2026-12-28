@@ -35,8 +35,11 @@ pub fn looks(ui: &Ui, d: &Data, scale: f64) -> Option<Vec<Look>> {
     let buttons: Vec<bool> = lay.buttons.iter().map(|b| mouse::enabled(ui, d, b.1)).collect();
     // where the rows are, then the buttons above them
     let mut out = vec![(lay.body, number((ui.rows.len(), ui.scroll.to_bits()))), (lay.band, number((buttons, picked.is_some_and(crate::restart::offered))))];
+    if let Some(r) = NAV.iter().position(|n| n.0 == Page::Insights).and_then(|i| lay.nav_items.get(i)) {
+        out.push((*r, number(d.alerts())));
+    }
     for (i, m) in lay.cols.iter().enumerate().filter_map(|(i, &c)| Some((i, cols[c].metric?))) {
-        let look = (heat(th, crate::draw::agg_value(d, m), 100.0).c(), crate::draw::agg_text(d, m));
+        let look = ((crate::draw::agg_value(d, m) * 10.0) as i64, crate::draw::agg_text(d, m));
         out.push((R::new(lay.cell(i).0, lay.header.t, lay.cell(i).1, lay.header.b), number(look)));
     }
     for i in rows_shown(ui, area, row_h) {
@@ -47,7 +50,7 @@ pub fn looks(ui: &Ui, d: &Data, scale: f64) -> Option<Vec<Look>> {
         }
         let base = (ui.sel.as_deref() == Some(row.key.as_str()), matches!(ui.hit, Hit::Row(j) | Hit::Chevron(j) if j == i), row.sev);
         for (n, &c) in lay.cols.iter().enumerate() {
-            let hot = row.heat.get(c).copied().flatten().map(|(v, scale)| (heat(th, v, scale).c(), v < 0.05));
+            let hot = row.heat.get(c).copied().flatten().map(|(v, scale)| (heat(th, th.bg, v, scale).c(), busy(v, scale)));
             // none, not there yet, or this one
             let icon = row.icon_path.as_deref().filter(|_| c == 0).map(|p| d.res.icon(p));
             let look = (base, hot, row.cells.get(c), (row.depth, row.expandable, row.expanded, icon));

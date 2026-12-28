@@ -20,7 +20,7 @@ pub(crate) const VOL_I: i32 = -8;
 pub(crate) const BAT_I: i32 = -9;
 pub(crate) const TAPP: i32 = -1000;
 pub(crate) const SHOWDESK: i32 = -13; // the thin strip right of the clock: show desktop (#87)
-pub(crate) const GEAR: i32 = -12; // the gear at the left end: the bar's settings window
+pub(crate) const GEAR: i32 = -12; // the gear: the bar's settings window
 pub(crate) const TOOLS: i32 = -41; // Win7: the dropdown that holds Search, Task View, Recycle Bin and the gear
 /// Registers shell and Settings IPC messages on the main bar window and allows them through UIPI.
 pub(crate) unsafe fn register_bar_msgs(hwnd: HWND) {
@@ -31,7 +31,7 @@ pub(crate) unsafe fn register_bar_msgs(hwnd: HWND) {
     ChangeWindowMessageFilterEx(hwnd, OPEN_BAR_SETTINGS_MSG.get(), MSGFLT_ALLOW, null_mut());
     ChangeWindowMessageFilterEx(hwnd, RELOAD_OPTS_MSG.get(), MSGFLT_ALLOW, null_mut());
 }
-pub(crate) const GEAR_X: (i32, i32) = (6, 36); // its left edge and width, before scaling (sc() is applied where used)
+pub(crate) const ROW_INSET: i32 = 6; // the least air before the row's first button, before scaling (sc() is applied where used)
 pub(crate) const POW_R: i32 = -15; // Restart button next to the clock (#173)
 pub(crate) const POW_S: i32 = -16; // Shut down button
 pub(crate) const POW_H: i32 = -19; // Hibernate button, next to them where the PC can hibernate
@@ -129,8 +129,8 @@ pub(crate) struct Cds {
 }
 /// The bar's small settings: a number in a file of its own, 0 = the default. Read once, the paint code asks for them all the time.
 #[derive(Clone, Copy)]
-pub(crate) enum Opt { NoSearch, NoTaskView, NoGear, StartFirst, Keyboard, BigAltTab, HideDelay, SearchPill, FontPct, NoToasts, CpuWidget, MemWidget, NoStore, NoAltHover, MenuClick, OwnMonitor, PrtScRegion, NoKill, NeverCombine, PreviewGlass, AppIconPx, Island, IslandNotch, IslandSlim, NetWidget, NoSnip, FitContent, IslandKeepOpen, IndicatorStyle, StartGrid, StartWin7, NoDiscordCount, IslandRest, IslandQuiet, StartAll, ShotAlways, ShotNoClip, ShotNoFile, ShotFormat, ShotQuality, ShotKey, GroupClick, NoDragSnap, TrayIconPx, GpuWidget, RecycleBin, NoLang, NoStartPins, NoIconContrast, Spacing, PowerOrder, MidNew, CompactStats, IslandStats, IslandSpeed, IslandDelay, IslandFullscreen, FloatDock, StartRecent, NoMenuHints, DragCancel, NavigationIconPx, RecNoSound, SecondNoStart, SecondNoPins, SecondNoTray, SecondNoClock, SecondNoWidgets, HideTrayIcons, Attention, NoStartSearch, ShotLens, ColorRgb, ShotHint, IslandAlertSize, DimIdle, DimStrength, DimDelay, NoNet, NoSound, NoClock, WheelWindow, NoChargeAnim, StartProgram, PrtScWindows, PreviewDelay, DockSpace, SideTitles, NoLowBattery, RecMic, IslandAllScreens, AltTabPointer, NoEmoji, FlatBar, SystemIcons, HideStartPower, NoDeviceBattery, NoVolKeys, WheelVolIcon, HideSlide, SecondNoSearch, NoPowerConfirm, StartLogo, ClassicFlyouts, CalClock, CalNoReminders, CalNoNotifs, ShotAutoCopy, NoBarHibernate, OpenHere, JoinCopies, NoWinNum, IslandOpacity, IslandNoOpen, CalJump, WheelBright, NotifySide, NoBatteryPct, WinSnap, VramWidget, NoAlwaysOnTopBorder, OpaqueMaximized, NoTrayLine }
-pub(crate) const OPTS: [(Opt, &str); 123] = [
+pub(crate) enum Opt { NoSearch, NoTaskView, NoGear, StartFirst, Keyboard, BigAltTab, HideDelay, SearchPill, FontPct, NoToasts, CpuWidget, MemWidget, NoStore, NoAltHover, MenuClick, OwnMonitor, PrtScRegion, NoKill, NeverCombine, PreviewGlass, AppIconPx, Island, IslandNotch, IslandSlim, NetWidget, NoSnip, FitContent, IslandKeepOpen, IndicatorStyle, StartGrid, StartWin7, NoDiscordCount, IslandRest, IslandQuiet, StartAll, ShotAlways, ShotNoClip, ShotNoFile, ShotFormat, ShotQuality, ShotKey, GroupClick, NoDragSnap, TrayIconPx, GpuWidget, RecycleBin, NoLang, NoStartPins, NoIconContrast, Spacing, PowerOrder, MidNew, CompactStats, IslandStats, IslandSpeed, IslandDelay, IslandFullscreen, FloatDock, StartRecent, NoMenuHints, DragCancel, NavigationIconPx, RecNoSound, SecondNoStart, SecondNoPins, SecondNoTray, SecondNoClock, SecondNoWidgets, HideTrayIcons, Attention, NoStartSearch, ShotLens, ColorRgb, ShotHint, IslandAlertSize, DimIdle, DimStrength, DimDelay, NoNet, NoSound, NoClock, WheelWindow, NoChargeAnim, StartProgram, PrtScWindows, PreviewDelay, DockSpace, SideTitles, NoLowBattery, RecMic, IslandAllScreens, AltTabPointer, NoEmoji, FlatBar, SystemIcons, HideStartPower, NoDeviceBattery, NoVolKeys, WheelVolIcon, HideSlide, SecondNoSearch, NoPowerConfirm, StartLogo, ClassicFlyouts, CalClock, CalNoReminders, CalNoNotifs, ShotAutoCopy, NoBarHibernate, OpenHere, JoinCopies, NoWinNum, IslandOpacity, IslandNoOpen, CalJump, WheelBright, NotifySide, NoBatteryPct, WinSnap, VramWidget, NoAlwaysOnTopBorder, OpaqueMaximized, NoTrayLine, MenuBar, NoMenuBarStatus, NoToastReply, NoToastPicture, NoToastText, MenuBarCpu, MenuBarMem, MenuBarGpu, MenuBarDisk, MenuBarTraffic, MenuBarOnce, NoMenuBarNet, NoMenuBarSound, NoMenuBarBattery, NoMenuBarSearch, NoMenuBarClock, NoMenuBarMenus, MenuBarSize, SearchWith, MenuBarOpacity, MenuBarLook, PanelOpacity, NoticeOpacity }
+pub(crate) const OPTS: [(Opt, &str); 146] = [
     (Opt::NoSearch, "topbar-no-search.txt"),
     (Opt::NoTaskView, "topbar-no-taskview.txt"),
     (Opt::NoGear, "topbar-no-gear.txt"),
@@ -250,6 +250,29 @@ pub(crate) const OPTS: [(Opt, &str); 123] = [
     (Opt::NoAlwaysOnTopBorder, "topbar-no-aot-border.txt"), // 1: no accent border on always-on-top windows (#3943)
     (Opt::OpaqueMaximized, "topbar-opaque-maximized.txt"), // 1: bar turns 100% opaque while a window is maximized on its monitor (#4153)
     (Opt::NoTrayLine, "topbar-no-tray-line.txt"), // 1: no hairline between the app buttons and the tray side
+    (Opt::MenuBar, "topbar-menu-bar.txt"), // 1: a menu bar along the top of the screen, as on a Mac
+    (Opt::NoMenuBarStatus, "topbar-menu-bar-no-status.txt"), // 1: only its clock at the right
+    (Opt::NoToastReply, "topbar-toast-no-reply.txt"), // 1: Windows shows the notifications with buttons or a reply field
+    (Opt::NoToastPicture, "topbar-toast-no-picture.txt"), // 1: always the app's icon, not who wrote
+    (Opt::NoToastText, "topbar-toast-no-text.txt"), // 1: the title only, for a screen others see
+    (Opt::MenuBarCpu, "topbar-menu-bar-cpu.txt"), // 1: the menu bar shows the processor's load
+    (Opt::MenuBarMem, "topbar-menu-bar-memory.txt"), // 1: the memory in use
+    (Opt::MenuBarGpu, "topbar-menu-bar-gpu.txt"), // 1: the video card's load
+    (Opt::MenuBarDisk, "topbar-menu-bar-disk.txt"), // 1: how busy the disks are
+    (Opt::MenuBarTraffic, "topbar-menu-bar-traffic.txt"), // 1: the network's speed
+    (Opt::MenuBarOnce, "topbar-menu-bar-once.txt"), // 1: the bar at the bottom leaves out what the menu bar shows
+    (Opt::NoMenuBarNet, "topbar-menu-bar-no-network.txt"), // 1: no network symbol in the menu bar
+    (Opt::NoMenuBarSound, "topbar-menu-bar-no-sound.txt"), // 1: no sound symbol
+    (Opt::NoMenuBarBattery, "topbar-menu-bar-no-battery.txt"), // 1: no battery
+    (Opt::NoMenuBarSearch, "topbar-menu-bar-no-search.txt"), // 1: no search
+    (Opt::NoMenuBarClock, "topbar-menu-bar-no-clock.txt"), // 1: no clock
+    (Opt::NoMenuBarMenus, "topbar-menu-bar-no-menus.txt"), // 1: the app's name without its menus
+    (Opt::MenuBarSize, "topbar-menu-bar-size.txt"), // its height, px of a 100 % screen (20 to 48); 0: 28
+    (Opt::SearchWith, "topbar-search-with.txt"), // what Search opens: 0 the search card, 1 the file search of Rust Explorer, 2 Start, 3 Windows' own search
+    (Opt::MenuBarOpacity, "topbar-menu-bar-opacity.txt"), // the menu bar's background, percent and one (1 to 101); 0: as the bar
+    (Opt::MenuBarLook, "topbar-menu-bar-look.txt"), // 1: like on a Mac, only its texts over the wallpaper; 0: the theme's colours
+    (Opt::PanelOpacity, "topbar-panel-opacity.txt"), // panels, menus, tips and previews, percent and one; 0: solid
+    (Opt::NoticeOpacity, "topbar-notice-opacity.txt"), // the cards of notifications, percent and one; 0: as the bar
 ];
 thread_local! {
     pub(crate) static HOST: Cell<HWND> = const { Cell::new(null_mut()) };

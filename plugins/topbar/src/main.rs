@@ -56,6 +56,7 @@ mod shot;
 mod lang;
 mod settings;
 mod shared; // the look files other programs may write
+mod search_with; // what Search opens
 mod second; // a bar on every other monitor
 mod drop_target; // files dropped on the bar as an OLE drop target: a file opens with the app under the button
 mod workarea; // the strip a monitor's bar reserves: pure geometry, testable on the host
@@ -66,6 +67,7 @@ mod start_prefs; // live Start layout/grouping preferences shared with rust-sett
 mod start_index; // locale-aware first-letter index and navigation arithmetic (pure, tested)
 mod loose; // which loose .exe files rust-search finds become Start rows: pure, testable on the host
 mod dropopen; // what a drop on an app's button does: pure, testable on the host
+mod native_toast; // Windows' own banners: our cards take their place, and they never cover the bar
 mod notif; // notifications under the calendar
 mod notif_activate; // documented app-notification activation and fallbacks
 mod notif_state; // pure deduplication, backoff, batch sizing, and QUNS gating
@@ -77,6 +79,7 @@ mod rem; // reminders of the calendar
 mod days; // days off, moved working days and day names of the calendar, from the user's file
 mod lunar; // Chinese lunar dates of the calendar, pure so they can be tested on the host
 mod week; // the week number of a date: pure, testable on the host
+mod menubar; // the optional menu bar at the top of the screen
 mod shelf; // the notch a dock that got out of the way leaves at the bottom edge
 mod soda_music; // the floating taskbar player beside Search
 mod argus; // Argus's taskbar readings, hosted on the bar when its own taskbar is hidden

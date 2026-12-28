@@ -21,7 +21,7 @@ impl App {
             }
             let box_r = R::new(r.l + dx, r.t, r.r, r.b);
             if sel || hov {
-                g.round(box_r.inset(g.px(2.0)), g.px(6.0), Some(if sel { th.sel } else { th.hover }), None);
+                g.round(box_r.inset(g.px(2.0)), g.px(10.0), Some(if sel { th.sel } else { th.hover }), None);
             }
             let pad = g.px(10.0).min(r.h() / 7);
             let tw = if it.indent > 0 { g.px(56.0) } else { g.px(72.0) };
@@ -31,7 +31,7 @@ impl App {
             let details: Vec<&str> = [it.line1.as_str(), &it.line2].into_iter().filter(|s| !s.is_empty()).collect();
             let lines = item_lines(r.h(), g.s, details.len());
             let line = |(t, h): (i32, i32)| R::new(tx, r.t + t, r.r - g.px(6.0), r.t + t + h);
-            g.text(line(lines[0]), &it.title, Font::Ui, th.text);
+            g.text(line(lines[0]), &it.title, if sel { Font::Semibold } else { Font::Ui }, th.text);
             // when only one detail fits, it is the last one: the load, not the model
             let dropped = details.len() + 1 - lines.len();
             for (&at, s) in lines[1..].iter().zip(&details[dropped..]) {
@@ -45,14 +45,14 @@ impl App {
         let m = lay.perf_main;
         let it = &items[sel_idx];
         let gap = g.px(16.0);
-        let name_w = device_width(m.w(), g.text_w(&it.big_title, Font::Huge), g.text_w(&it.device, Font::Big), gap);
+        let name_w = device_width(m.w(), g.text_w(&it.big_title, Font::Huge), g.text_w(&it.device, Font::Ui), gap);
         let split = m.r - name_w;
         // text_w (GetTextExtentPoint32W) меряет на несколько px шире, чем нужно DrawTextW, так что запас не нужен
         let title_r = if name_w > 0 { split - gap } else { m.r }; // нет подписи — нет и зазора
 
         if summary {
             g.text(R::new(m.l, m.t, title_r, m.t + g.px(48.0)), &it.big_title, Font::Huge, th.text);
-            g.text_right(R::new(split, m.t + g.px(10.0), m.r, m.t + g.px(40.0)), &it.device, Font::Big, th.text);
+            g.text_right(R::new(split, m.t + g.px(10.0), m.r, m.t + g.px(40.0)), &it.device, Font::Ui, th.dim);
             let block_h = (m.h() - g.px(78.0)).max(g.px(60.0));
             let block = R::new(m.l, m.t + g.px(56.0), m.r, m.t + g.px(56.0) + block_h);
             self.draw_graph_block(g, it, block, &mut buffers);
@@ -67,7 +67,7 @@ impl App {
         let clip = R::new(lay.perf_list.r + g.px(1.0), lay.perf_main.t, lay.body.r, lay.perf_main.b);
         g.with_clip(clip, || {
             g.text(shift(R::new(m.l, m.t, title_r, m.t + g.px(48.0))), &it.big_title, Font::Huge, th.text);
-            g.text_right(shift(R::new(split, m.t + g.px(10.0), m.r, m.t + g.px(40.0))), &it.device, Font::Big, th.text);
+            g.text_right(shift(R::new(split, m.t + g.px(10.0), m.r, m.t + g.px(40.0))), &it.device, Font::Ui, th.dim);
 
             let block = shift(pl.graph);
             self.draw_graph_block(g, it, block, &mut buffers);
@@ -77,14 +77,16 @@ impl App {
                 let cy = pl.comp_y - sy;
                 g.text(R::new(m.l, cy, m.r, cy + g.px(18.0)), cap, Font::Small, th.dim);
                 let br = R::new(m.l, cy + g.px(22.0), m.r, cy + g.px(22.0) + g.px(28.0));
-                g.fill(br, th.bg.lerp(th.text, 0.06));
-                let mut x = br.l;
-                for (frac, color) in segs {
-                    let w = (br.w() as f32 * frac) as i32;
-                    g.fill(R::new(x, br.t, (x + w).min(br.r), br.b), *color);
-                    x += w;
-                }
-                g.frame(br, th.border);
+                g.round(br, g.px(8.0), Some(th.bg.lerp(th.text, 0.06)), None);
+                g.with_round_clip(br, g.px(8.0), || {
+                    let mut x = br.l;
+                    for (frac, color) in segs {
+                        let w = (br.w() as f32 * frac) as i32;
+                        g.fill(R::new(x, br.t, (x + w - 1).min(br.r), br.b), *color);
+                        x += w;
+                    }
+                });
+                g.round(br, g.px(8.0), None, Some(th.border));
             }
             // крупные показатели слева и перечень сведений справа
             let (mut bx, mut by) = (m.l, pl.stats_y - sy);
@@ -159,7 +161,7 @@ impl App {
                         if x + sw + g.px(4.0) + g.px(18.0) > max_x {
                             break;
                         }
-                        g.fill(R::new(x, sw_y, x + sw, sw_y + sw), color);
+                        g.round(R::new(x, sw_y, x + sw, sw_y + sw), g.px(2.0), Some(color), None);
                         let tx = x + sw + g.px(4.0);
                         let tr = (tx + g.text_w(text, Font::Small) + g.px(2.0)).min(max_x);
                         g.text(R::new(tx, r.t, tr, r.t + lab), text, Font::Small, g.th.dim);

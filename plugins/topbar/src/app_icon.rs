@@ -32,6 +32,22 @@ pub fn logical(bar_size: u8, icons_pct: u8, setting: u32) -> i32 {
     }
 }
 
+/// The side of the box the ink of a line symbol (the gear, Search, Task View, Recycle Bin) fills next to app icons of
+/// `app` px: three quarters of them at the default 60% of the "Icons" setting, never more than the app icon itself.
+pub fn mark(app: i32, icons_pct: u8) -> i32 {
+    (app * 3 * icons_pct as i32 / 240).clamp(app / 2, app.max(1))
+}
+
+/// The same for a button size the user chose: a font's symbol leaves about an eighth of its size empty.
+pub fn chosen_mark(px: i32) -> i32 {
+    (px * 7 / 8).max(1)
+}
+
+/// A tile of the four-square Start logo next to app icons of `app` px: 21 px in all beside a 24 px icon, solid squares look larger than drawings.
+pub fn auto_tile(app: i32) -> i32 {
+    ((app * 10 + 12) / 24).max(1)
+}
+
 /// The fixed taskbar button size includes Start, shortcuts and power. Keep a logical pixel
 /// free on either side when the bar compresses its buttons.
 pub fn navigation_px(setting: u32, scale: f32, slot: i32) -> Option<i32> {
@@ -69,6 +85,16 @@ mod tests {
         assert_eq!(start_tile(Some(48), 2, 12), 22);
         assert_eq!(start_tile(None, 1, 6), 6);
         assert_eq!(start_tile(Some(1), 1, 6), 1);
+    }
+
+    #[test]
+    fn symbols_keep_their_share_of_the_app_icon() {
+        assert_eq!([16, 24, 32].map(|app| mark(app, 60)), [12, 18, 24]);
+        assert_eq!(mark(24, 50), 15);
+        assert_eq!(mark(24, 100), 24); // as large as the app icons, not larger
+        assert_eq!([16, 24, 32, 48].map(auto_tile), [7, 10, 13, 20]);
+        assert!([16, 24, 32].iter().all(|&app| 2 * auto_tile(app) < app + 1));
+        assert_eq!(chosen_mark(24), 21);
     }
 
     #[test]

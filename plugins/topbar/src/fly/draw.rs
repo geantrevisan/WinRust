@@ -130,7 +130,7 @@ pub(super) unsafe fn paint(hw: HWND, k: Kind) {
     if glass {
         crate::liquid::present(hw, dc, bits, cr.right, cr.bottom);
     } else {
-        BitBlt(wdc, 0, 0, cr.right, cr.bottom, dc, 0, 0, SRCCOPY);
+        crate::paint::see::blit(hw, wdc, dc, cr.right, cr.bottom);
     }
     RestoreDC(dc, clean);
     CANVAS.set(canvas);

@@ -31,17 +31,18 @@ pub(crate) const META_TTL: u64 = 4000;
 // ---------- Restart and Shut down on the bar (#173): one pill between the system group and the clock ----------
 
 pub(crate) struct Layout {
-    pub(crate) gear_x: i32,  // Style/Bar settings gear: far left normally, or right of Start when start_left is on
     pub(crate) start_x: i32, // Start (Windows) button: far left corner when start_left is on, or in the main group
-    pub(crate) x0: i32,      // first slot of the main group: Search, Task View, then Start (unless start_left) and apps
+    pub(crate) x0: i32,      // first slot of the main group: the system items in the user's order (lead.rs), then the apps
     pub(crate) bw: i32,
     pub(crate) gap: i32,
     pub(crate) power: (i32, i32),
     pub(crate) apps: (i32, i32),
     pub(crate) sys: (i32, i32),
-    pub(crate) lead: i32, // how many slots the row gives to search and Task View
+    pub(crate) lead: i32, // how many slots the row gives to the system items besides Start
     pub(crate) wid: (i32, i32), // the mods' widgets, between the tray icons and the system group
     pub(crate) clock: (i32, i32),
+    pub(crate) corner: i32,     // where the first of those groups starts, in whatever order they stand
+    pub(crate) corner_end: i32, // and where the last one ends
     pub(crate) showdesk_x: i32, // the corner stays at the edge even when a player sits after the clock
     pub(crate) btn_x: Vec<i32>,
     pub(crate) btn_w: Vec<i32>,
@@ -63,16 +64,17 @@ impl Layout {
         self.btn_w.get(i as usize).copied().unwrap_or(self.bw)
     }
 
-    /// Where a lead button (search, Task View) starts; None when it is hidden.
+    /// Where a lead button (gear, search, Task View, Recycle Bin) starts; None when it is hidden.
     pub(crate) fn lead_pos(&self, key: i32) -> Option<i32> {
-        let first = opt(Opt::StartFirst) != 0 && !i18n::style::start_left();
-        lead_keys().iter().position(|&k| k == key).map(|i| self.x0 + (i as i32 + first as i32) * (self.bw + self.gap))
+        let i = lead_keys().iter().position(|&k| k == key)? as i32;
+        let past_start = start_slot().is_some_and(|s| i >= s);
+        Some(self.x0 + (i + i32::from(past_start)) * (self.bw + self.gap))
     }
 }
 
 #[derive(Clone, PartialEq, Eq)]
-pub(crate) enum DragButton { Pin(Vec<u16>), Window(isize) }
-pub(crate) struct ButtonDrag { pub(crate) button: DragButton, pub(crate) new_instance: bool, pub(crate) start_x: i32, pub(crate) start_y: i32, pub(crate) moved: bool, pub(crate) grab: i32, pub(crate) cur_x: i32 } // grab: where on the button it was taken
+pub(crate) enum DragButton { Pin(Vec<u16>), Window(isize), System(i32), Corner(i32) } // System: a system item by its hit id, Corner: one beside the clock
+pub(crate) struct ButtonDrag { pub(crate) button: DragButton, pub(crate) new_instance: bool, pub(crate) start_x: i32, pub(crate) start_y: i32, pub(crate) moved: bool, pub(crate) grab: i32, pub(crate) cur_x: i32 } // grab: where on the button it was taken, cur_x: the pointer now, both along the bar
 thread_local! { pub(crate) static BUTTON_DRAG: RefCell<Option<ButtonDrag>> = const { RefCell::new(None) }; }
 thread_local! { pub(crate) static TRAY_DRAG: RefCell<Option<String>> = const { RefCell::new(None) }; } // the tray icon held down
 
@@ -160,7 +162,7 @@ pub(crate) unsafe fn min_rect(info: usize, bar: HWND) -> bool {
     let i = BTNS.with_borrow(|b| b.iter().position(|b| b.wins.contains(&w)).or_else(|| b.iter().position(|b| !exe.is_empty() && b.wins.first().is_some_and(|&x| exe_of(x) == exe))));
     let (x, bw) = match i {
         Some(i) => (l.btn_pos(i as i32), l.btn_width(i as i32)),
-        None => ((l.x0 + l.apps.0) / 2, l.bw), // no button (yet): the middle of the bar
+        None => ((l.x0 + l.corner) / 2, l.bw), // no button (yet): the middle of the bar
     };
     let rc = if let Some(rc) = i.and_then(|i| second::button_rect(w, i as i32)) {
         rc
@@ -196,8 +198,7 @@ pub(crate) fn bar_click_axis(vertical: bool, bar_x: i32, x: i32, y: i32) -> i32 
 pub(crate) unsafe fn tip_cx(l: &Layout, h: i32) -> i32 {
     // along the bar: screen x for a bottom bar, screen y for a side bar
     (if vert() { crate::barmon::top() } else { bar_x_w().0 }) + match h {
-        GEAR => l.gear_x + sc(GEAR_X.1 / 2),
-        TRASH => l.lead_pos(h).unwrap_or(l.x0) + l.bw / 2,
+        GEAR | TRASH => l.lead_pos(h).unwrap_or(l.x0) + l.bw / 2,
         TOOLS => l.lead_pos(h).unwrap_or(l.x0) + l.bw / 2,
         SEARCH | TASKVIEW if mac_dock() => mac::lead_cx(h),
         BELL => mac::bell_x(l) + mac::bell_w() / 2,
@@ -207,12 +208,12 @@ pub(crate) unsafe fn tip_cx(l: &Layout, h: i32) -> i32 {
         SHOWDESK => l.showdesk_x + sc(3),
         POW_R | POW_S | POW_H | KEYB => l.power.0 + power_keys().iter().position(|&k| k == h).unwrap_or(0) as i32 * sc(32) + sc(16),
         CPU_METER => l.wid.0 + widgets::meter_width() / 2,
+        LANG | WIFI_I | VOL_I | BAT_I | DEV_I if !mac_dock() => l.sys.0 + system_center(h),
         LANG | WIFI_I | VOL_I | BAT_I => l.sys.0 + system_center(h),
-        DEV_I if mac_dock() => {
+        DEV_I => {
             let st = mac::status().0;
             l.sys.0 + (st.dev_cut + st.w) / 2
         }
-        DEV_I => l.sys.1 - sc(tray_grid::metrics().end + dev_slot() * devbat::list().len() as i32) / 2,
         t if (TAPP..TAPP + 100).contains(&t) => tray::tip_center(l.apps.0, t),
         i => l.btn_pos(i) + l.btn_width(i) / 2,
     }

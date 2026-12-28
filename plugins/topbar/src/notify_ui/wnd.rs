@@ -8,8 +8,9 @@ use super::liquid::{DockCapState, LiquidGeom};
 use super::liquid_draw::with_cap_recoil;
 use super::measure::{CardMeasure, fallback_measure};
 use super::model::{CardAction, ToastCard, ToastSource};
-use super::place::{AnchorInput, BarEdge, PresentMode, StackLayout, card_width, mode_for, notify_side_from_opt};
+use super::place::{AnchorInput, BarEdge, NotifySide, PresentMode, StackLayout, card_width, mode_for};
 use super::queue::{DeferredQueue, NotifyQueue};
+use super::swipe::Swipe;
 use super::wnd_sync::{ensure_measures, promote_fitting, rebalance_to_work, sync_anims};
 use std::time::Instant;
 
@@ -62,6 +63,7 @@ pub(super) struct Host {
     pub(super) hover_uid: Option<u64>,
     pub(super) hot: Option<(u64, CardAction)>,
     pub(super) pressed: Option<PressTarget>,
+    pub(super) swipe: Swipe,
     pub(super) chip_hot: bool,
     pub(super) focus_idx: Option<usize>,
     pub(super) last_layout: Option<StackLayout>,
@@ -73,7 +75,7 @@ pub(super) struct Host {
 
 impl Host {
     fn new() -> Self {
-        Self { hwnd: null_mut(), queue: NotifyQueue::new(), anims: HashMap::new(), dock_cap: DockCapState::new(), present: None, measures: HashMap::new(), deferred: DeferredQueue::new(), thumbs: HashMap::new(), hover_uid: None, hot: None, pressed: None, chip_hot: false, focus_idx: None, last_layout: None, last_count: None, tracking: false, shown: false, dirty: false }
+        Self { hwnd: null_mut(), queue: NotifyQueue::new(), anims: HashMap::new(), dock_cap: DockCapState::new(), present: None, measures: HashMap::new(), deferred: DeferredQueue::new(), thumbs: HashMap::new(), hover_uid: None, hot: None, pressed: None, swipe: Swipe::default(), chip_hot: false, focus_idx: None, last_layout: None, last_count: None, tracking: false, shown: false, dirty: false }
     }
 
     /// Deducts elapsed unpaused notification lifetime exactly once before any state update or timer reschedule.
@@ -105,6 +107,11 @@ unsafe fn ensure_hwnd() -> HWND {
     hwnd
 }
 
+/// What stands along the top of the monitor and is no part of the work area: the menu bar, and the island under it.
+fn reserved_top() -> i32 {
+    menubar::height() + if opt(Opt::Island) != 0 && matches!(opt(Opt::NotifySide), 4) { sc(48) } else { 0 }
+}
+
 unsafe fn current_anchor() -> AnchorInput {
     let mon = barmon::rect();
     let mut work = mon;
@@ -130,7 +137,7 @@ unsafe fn current_anchor() -> AnchorInput {
     let bh = (br.bottom - br.top).max(0);
     let square = style().square();
     let dock_r = if square { 0.0 } else if mac_dock() { mac::radius(bh) as f32 } else if i18n::win11() { (8.0 * scale).min(bh as f32 * 0.5) } else { bh as f32 * 0.5 };
-    AnchorInput { mon, work, bar: [br.left, br.top, br.right, br.bottom], bar_visible, edge, mode, side: notify_side_from_opt(opt(Opt::NotifySide)), scale, square, dock_r }
+    AnchorInput { mon, work, bar: [br.left, br.top, br.right, br.bottom], bar_visible, edge, mode, side: NotifySide::Right, scale, square, dock_r }.placed(opt(Opt::NotifySide), reserved_top())
 }
 
 pub(super) unsafe fn free_card(card: ToastCard) {
@@ -139,23 +146,6 @@ pub(super) unsafe fn free_card(card: ToastCard) {
         ToastSource::ScreenshotSaved { path, .. } => HOST.with_borrow_mut(|h| { if let Some(hb) = h.thumbs.remove(&path) { DeleteObject(hb); } }),
         _ => {}
     }
-}
-
-unsafe fn load_thumb(path: &PathBuf) -> Option<HBITMAP> {
-    if let Some(hb) = HOST.with_borrow(|h| h.thumbs.get(path).copied()) {
-        return Some(hb);
-    }
-    use windows_sys::Win32::Graphics::GdiPlus::{GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GpBitmap};
-    let mut bm: *mut GpBitmap = null_mut();
-    if GdipCreateBitmapFromFile(wide(&path.to_string_lossy()).as_ptr(), &mut bm) != 0 || bm.is_null() {
-        return None;
-    }
-    let mut hb: HBITMAP = null_mut();
-    let ok = GdipCreateHBITMAPFromBitmap(bm as _, &mut hb, 0xFF00_0000) == 0 && !hb.is_null();
-    GdipDisposeImage(bm as _);
-    if !ok { return None; }
-    HOST.with_borrow_mut(|h| h.thumbs.insert(path.clone(), hb));
-    Some(hb)
 }
 
 unsafe fn allow_card(card: &ToastCard) -> bool {
@@ -170,7 +160,7 @@ unsafe fn allow_card(card: &ToastCard) -> bool {
 
 pub(super) unsafe fn present_card(card: ToastCard) {
     if !allow_card(&card) { return free_card(card); }
-    if fly::any_open() && !card.source.is_screenshot() {
+    if fly::any_open() && !card.source.is_screenshot() && card.ask.is_none() { // a question does not wait
         let evicted = HOST.with_borrow_mut(|h| h.deferred.push(card));
         if let Some(old) = evicted { free_card(old); }
         return;
@@ -204,7 +194,7 @@ pub(super) unsafe fn tick_and_render(hwnd: HWND) {
     let (moving, cap_only, empty, next_expiry, layout_opt, snap, chip_info) = HOST.with_borrow_mut(|h| {
         h.flush_elapsed(now);
         let w = card_width(anchor.work[2] - anchor.work[0], anchor.scale);
-        removed = h.queue.remove_finished(|uid, _| h.anims.get(&uid).is_none_or(|a| a.exit_done(now, reduced)), 0);
+        removed = h.queue.remove_finished(|uid, _| h.swipe.gone(uid, w as f32, now) || (!h.swipe.is_out(uid) && h.anims.get(&uid).is_none_or(|a| a.exit_done(now, reduced))), 0);
         for c in &removed { h.anims.remove(&c.uid); h.measures.remove(&c.uid); }
         ensure_measures(h, anchor.work[2] - anchor.work[0], anchor.scale);
         let mut demoted = rebalance_to_work(h, &anchor);
@@ -223,17 +213,20 @@ pub(super) unsafe fn tick_and_render(hwnd: HWND) {
             }
             return (false, None, true, None, None, Vec::new(), None);
         }
+        h.swipe.tidy(now, |uid| h.queue.find(uid).is_some());
         sync_anims(h, &anchor, now, reduced);
-        let layout = h.last_layout.clone().unwrap();
+        let mut layout = h.last_layout.clone().unwrap();
+        if h.swipe.any() { (layout.bounds[0], layout.bounds[2]) = ((layout.bounds[0] - w).max(anchor.mon[0]), (layout.bounds[2] + w).min(anchor.mon[2])); } // room to be dragged in
         let cap_pose = h.dock_cap.pose(now, anchor.scale);
-        let mut moving = h.dock_cap.is_moving(now);
+        let mut moving = h.dock_cap.is_moving(now) || h.swipe.moving(now);
         let mut snap = Vec::with_capacity(h.queue.visible.len());
         for (idx, (c, slot)) in h.queue.visible.iter().zip(layout.cards.iter()).enumerate() {
             let anim = h.anims.get(&c.uid).copied().unwrap_or_else(|| CardAnim::spawn(now, slot.seed, slot.target_shape, slot.anchor, anchor.mode == PresentMode::Floating, true));
             let m = h.measures.get(&c.uid).map(|(_, m)| m.clone()).unwrap_or_else(|| fallback_measure(c, w, anchor.scale));
             moving |= anim.is_moving(now);
             let p_btn = match h.pressed { Some(PressTarget::CardBtn(u, a)) if u == c.uid => Some(a), _ => None };
-            snap.push((c.clone(), m, anim.sample(now), slot.anchor, slot.target, slot.bridge, slot.bridge.map(|_| cap_pose), h.hot.filter(|(u, _)| *u == c.uid).map(|(_, a)| a), p_btn, h.focus_idx == Some(idx)));
+            let bridge = slot.bridge.filter(|_| !h.swipe.slides(c.uid));
+            snap.push((c.clone(), m, h.swipe.place(c.uid, anim.sample(now), now), slot.anchor, slot.target, bridge, bridge.map(|_| cap_pose), h.hot.filter(|(u, _)| *u == c.uid).map(|(_, a)| a), p_btn, h.focus_idx == Some(idx)));
         }
         let chip = layout.chip.zip(layout.chip_clear).map(|(r, cr)| (r, cr, h.queue.overflow_count(), h.chip_hot));
         h.dirty = false;
@@ -253,7 +246,7 @@ pub(super) unsafe fn tick_and_render(hwnd: HWND) {
     } else if let Some(layout) = layout_opt {
         let thumbs: Vec<Option<HBITMAP>> = snap.iter().map(|(c, ..)| match &c.source {
             ToastSource::ScreenshotAuto { capture_id, .. } => shot::auto_copy::bmp_for(*capture_id),
-            ToastSource::ScreenshotSaved { path, video: false, .. } => load_thumb(path),
+            ToastSource::ScreenshotSaved { path, video: false, .. } => super::cache::load_thumb(path),
             _ => None,
         }).collect();
         let app_icons: Vec<Option<HICON>> = snap.iter().map(|(c, ..)| super::app_icon::lookup_cached(&c.source, &c.app)).collect();

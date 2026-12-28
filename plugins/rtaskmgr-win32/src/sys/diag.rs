@@ -130,25 +130,50 @@ pub fn dpc_share(a: CpuTimes, b: CpuTimes) -> (f32, f32) {
 }
 
 /// Видимые окна верхнего уровня, которые Windows считает зависшими (не обрабатывают сообщения 5 с).
-pub fn hung_windows() -> Vec<(u32, String)> {
+pub fn hung_windows() -> Vec<crate::faults::Hung> {
+    use crate::faults::Hung;
     use winapi::shared::{minwindef::{BOOL, LPARAM}, windef::HWND};
     use winapi::um::winuser::{EnumWindows, GetWindow, GetWindowTextW, GetWindowThreadProcessId, IsHungAppWindow, IsWindowVisible, GW_OWNER};
     unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> BOOL {
         unsafe {
-            let v = &mut *(l as *mut Vec<(u32, String)>);
-            if IsWindowVisible(h) != 0 && GetWindow(h, GW_OWNER).is_null() && IsHungAppWindow(h) != 0 {
+            let v = &mut *(l as *mut Vec<Hung>);
+            if IsWindowVisible(h) == 0 || !GetWindow(h, GW_OWNER).is_null() {
+                return 1;
+            }
+            // after a while Windows puts a white picture of its own ("Ghost", of dwm.exe) in place of the window
+            let h = behind_ghost(h);
+            if !h.is_null() && IsHungAppWindow(h) != 0 {
                 let mut buf = [0u16; 256];
                 let n = GetWindowTextW(h, buf.as_mut_ptr(), 256).max(0) as usize;
                 let mut pid = 0u32;
-                GetWindowThreadProcessId(h, &mut pid);
-                if n > 0 && !v.iter().any(|x| x.0 == pid) {
-                    v.push((pid, String::from_utf16_lossy(&buf[..n])));
+                let tid = GetWindowThreadProcessId(h, &mut pid);
+                if n > 0 && !v.iter().any(|x| x.pid == pid) {
+                    v.push(Hung { pid, tid, title: String::from_utf16_lossy(&buf[..n]) });
                 }
             }
         }
         1
     }
-    let mut v: Vec<(u32, String)> = vec![];
+    /// The window itself, or the one that the ghost `h` stands for; null when it cannot be told.
+    unsafe fn behind_ghost(h: HWND) -> HWND {
+        use std::sync::OnceLock;
+        use winapi::um::{libloaderapi::{GetModuleHandleW, GetProcAddress}, winuser::GetClassNameW};
+        static REAL: OnceLock<usize> = OnceLock::new();
+        unsafe {
+            let mut class = [0u16; 8];
+            let n = GetClassNameW(h, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
+            if String::from_utf16_lossy(&class[..n]) != "Ghost" {
+                return h;
+            }
+            let user32: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+            let f = *REAL.get_or_init(|| GetProcAddress(GetModuleHandleW(user32.as_ptr()), c"HungWindowFromGhostWindow".as_ptr()) as usize);
+            if f == 0 {
+                return std::ptr::null_mut();
+            }
+            std::mem::transmute::<usize, unsafe extern "system" fn(HWND) -> HWND>(f)(h)
+        }
+    }
+    let mut v: Vec<Hung> = vec![];
     unsafe { EnumWindows(Some(cb), &mut v as *mut _ as LPARAM) };
     v
 }

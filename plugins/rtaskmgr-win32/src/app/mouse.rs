@@ -36,6 +36,8 @@ impl App {
                 }
                 lay.perf_items.iter().position(|r| r.contains(x, y)).map_or(Hit::None, Hit::PerfItem)
             }
+            Page::Insights => if lay.body.contains(x, y) { lay.insights.hit(x, y + ui.scroll as i32) } else { Hit::None },
+            Page::Faults => lay.faults.hit(x, y, ui.scroll as i32, ui.fault_scroll as i32),
             Page::Settings => lay.setting_cards.iter().position(|c| c.0.contains(x, y)).map_or(Hit::None, Hit::Setting),
             _ if ui.has_table() => {
                 if lay.header.contains(x, y) {
@@ -67,7 +69,7 @@ impl App {
                         if r.header {
                             return Hit::None; // a section heading is no row to select
                         }
-                        let chev_x = lay.col_x[0] + (12.0 * self.scale) as i32 + r.depth as i32 * (22.0 * self.scale) as i32;
+                        let chev_x = lay.col_x[0] + (16.0 * self.scale) as i32 + r.depth as i32 * (22.0 * self.scale) as i32;
                         if matches!(ui.page, Page::Processes | Page::Users) && r.expandable && x >= chev_x - (4.0 * self.scale) as i32 && x < chev_x + (22.0 * self.scale) as i32 {
                             return Hit::Chevron(i);
                         }
@@ -93,6 +95,9 @@ impl App {
             return Some(row.tip.clone());
         }
         let text = row.cells.get(c).filter(|t| !t.is_empty())?;
+        if ui.page == Page::Startup && c == 3 && text == "—" && !sys::is_admin() {
+            return Some(t!("нужен администратор", "administrator needed", ar: "يلزم المسؤول", ja: "管理者権限が必要です", pt: "requer administrador", zh: "需要管理员权限", es: "se necesita administrador", de: "Administrator erforderlich", fr: "droits d’administrateur requis", tr: "yönetici izni gerekiyor", tw: "需要系統管理員權限", uk: "потрібен адміністратор", pl: "wymagany administrator").into());
+        }
         let need = unsafe {
             let dc = GetDC(hwnd);
             let g = G { dc, seen: std::ptr::null_mut(), s: self.scale, th: ui.th, fonts: &self.fonts };
@@ -215,6 +220,15 @@ pub(super) fn tip_text(s: &str) -> String {
     match s.char_indices().nth(600) {
         Some((i, _)) => format!("{}…", &s[..i]),
         None => s.into(),
+    }
+}
+
+/// Whether the thing in this row runs or is switched on, in the column that says so. None: another column.
+pub fn state_dot(d: &Data, page: Page, row: &Row, col: usize) -> Option<bool> {
+    match (page, col) {
+        (Page::Services, 3) => Some(applies(d, row, Btn::SvcStop)),
+        (Page::Startup, 2) => Some(applies(d, row, Btn::StartDisable)),
+        _ => None,
     }
 }
 

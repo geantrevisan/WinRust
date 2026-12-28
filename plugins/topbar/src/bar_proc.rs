@@ -142,6 +142,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             0x47 => open_game_bar(),
             0x4E => { fly::toggle(fly::Kind::Cal); dim::wake(hwnd); }
             0x50 => fly::project(),
+            0x53 => { search_with::open_other(); }
             _ => {}
         },
         WIN_EMOJI => { emoji::show(); dim::wake(hwnd); }
@@ -248,7 +249,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             liquid::stop(); shelf::release(); mac::release_unused();
             lang::stop(); desk_icons::reset(); popups::stop_desktop_watch();
             drop_target::uninstall(hwnd);
-            notify_ui::on_destroy();
+            notify_ui::on_destroy(); native_toast::restore();
             let [l, t, r, b] = tray::appbar::on_bar_destroy(barmon::rect());
             if !placement::explorer_appbar::remove(hwnd) {
                 let mut ab = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, ..zeroed() };
@@ -279,7 +280,7 @@ unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     let diff = |o: Opt| old[o as usize] != next[o as usize];
     let clock_changed = settings::clock_format::reload();
     if clock_changed { clear_clock_prefs(); }
-    snap::reload_stick(); tiler::reload();
+    snap::reload_stick(); tiler::reload(); reload_corner(); menubar::reload_order();
     if diff(Opt::Attention) { PostMessageW(hwnd, ATTENTION_CHANGED, 0, 0); }
     if diff(Opt::DimIdle) || diff(Opt::DimStrength) || diff(Opt::DimDelay) { PostMessageW(hwnd, DIM_CHANGED, 0, 0); }
     if diff(Opt::NoStartPins) { fly::pinned_page_option_changed(); }

@@ -8,6 +8,7 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
     if h <= 0 || !left || mid {
         clear_toggle();
     }
+    if h == SEARCH && left && search_with::open_other() { return; }
     match h {
         // the wide pill is a search field itself: typing goes into it, the results open over it (#228)
         SEARCH if left && lead_keys().iter().filter(|&&k| k == SEARCH).count() > 1 => {

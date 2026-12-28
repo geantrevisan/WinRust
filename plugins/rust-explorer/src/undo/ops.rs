@@ -42,7 +42,7 @@ pub(crate) fn classify_shell_outcome(outcome: &sh::Outcome, cut: bool, count: us
 /// operation, so there is no full "scan every drive before and after" on the UI thread.
 /// true = all of it was deleted; false = the shell failed or the user cancelled. Blocks: only for a drop, which has to
 /// tell its source what happened; everything else uses `delete_in_background`.
-pub(crate) fn delete_to_bin(h: HWND, paths: &[PathBuf], _dir: &Path) -> bool {
+pub(crate) fn delete_to_bin(h: HWND, paths: &[PathBuf], dir: &Path) -> bool {
     let (done, history) = if paths.iter().any(sh::is_portable) {
         if paths.iter().any(|p| sh::is_portable(p) && p.components().count() <= 2) { return false; }
         if !ask_delete::confirm_permanent(h, paths) { return false; }
@@ -56,7 +56,11 @@ pub(crate) fn delete_to_bin(h: HWND, paths: &[PathBuf], _dir: &Path) -> bool {
         recycle_paths(h, paths, asked)
     };
     match history {
-        Some(HistoryEvent::Action(action)) => record(action),
+        Some(HistoryEvent::Action(action)) => {
+            let said = notice::done_text(&action, dir);
+            record(action);
+            notice::done(h, said);
+        }
         Some(HistoryEvent::Unsupported) => record_unsupported(),
         None => {}
     }

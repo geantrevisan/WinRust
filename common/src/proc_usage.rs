@@ -1,5 +1,6 @@
 //! What every process uses, from one call into the kernel. Opening them one by one costs three calls each, and says nothing
 //! about the protected ones.
+//! Shared by the Task Manager and the menu bar's meters.
 use std::{collections::HashMap, mem::size_of};
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -18,6 +19,20 @@ pub struct Usage {
 
 /// Every process by PID. Empty: the kernel did not answer.
 pub fn process_usage() -> HashMap<u32, Usage> {
+    let mut out = HashMap::with_capacity(256);
+    visit(|pid, _, u| { out.insert(pid, u); });
+    out
+}
+
+/// The same with the name of each process's exe ("chrome.exe").
+pub fn named_usage() -> HashMap<u32, (String, Usage)> {
+    let mut out = HashMap::with_capacity(256);
+    visit(|pid, name, u| { out.insert(pid, (String::from_utf16_lossy(name), u)); });
+    out
+}
+
+/// Calls `f` with every process: its PID, the name of its exe and what it uses.
+fn visit(mut f: impl FnMut(u32, &[u16], Usage)) {
     #[link(name = "ntdll")]
     unsafe extern "system" {
         fn NtQuerySystemInformation(class: u32, info: *mut std::ffi::c_void, len: u32, ret: *mut u32) -> i32;
@@ -34,7 +49,7 @@ pub fn process_usage() -> HashMap<u32, Usage> {
         created: u64,
         user: u64,
         kernel: u64,
-        name: (usize, usize),
+        name: (usize, usize), // UNICODE_STRING: the length in bytes, and where in this buffer
         priority: usize,
         pid: usize,
         parent: usize,
@@ -63,19 +78,21 @@ pub fn process_usage() -> HashMap<u32, Usage> {
         if st < 0 {
             break;
         }
-        let (mut out, mut at) = (HashMap::with_capacity(256), 0);
+        let (from, mut at) = (buf.as_ptr() as usize, 0);
         while at + size_of::<Spi5>() <= len {
             let p = unsafe { buf.as_ptr().cast::<u8>().add(at).cast::<Spi5>().read_unaligned() };
             let (cpu, io) = (p.kernel.saturating_add(p.user), p.read.saturating_add(p.written));
-            out.insert(p.pid as u32, Usage { born: p.created, cpu, private_ws: p.private_ws, commit: p.pagefile as u64, io });
+            let bytes = p.name.0 & 0xFFFF;
+            let inside = p.name.1 % 2 == 0 && p.name.1 >= from && p.name.1.saturating_add(bytes) <= from + len;
+            let name = if inside { unsafe { std::slice::from_raw_parts(p.name.1 as *const u16, bytes / 2) } } else { &[] };
+            f(p.pid as u32, name, Usage { born: p.created, cpu, private_ws: p.private_ws, commit: p.pagefile as u64, io });
             if p.next == 0 {
                 break;
             }
             at += p.next as usize;
         }
-        return out;
+        return;
     }
-    HashMap::new()
 }
 
 /// The processes of `now` that were not there before.
@@ -89,7 +106,7 @@ mod tests {
 
     #[test]
     fn the_kernel_and_the_process_itself_say_the_same() {
-        use winapi::{shared::minwindef::FILETIME, um::processthreadsapi::{GetCurrentProcess, GetProcessTimes}};
+        use windows_sys::Win32::{Foundation::FILETIME, System::Threading::{GetCurrentProcess, GetProcessTimes}};
         let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
         let times = || unsafe {
             let (mut born, mut exit, mut kernel, mut user) = (zero, zero, zero, zero);
@@ -106,6 +123,14 @@ mod tests {
         assert!((before..=after).contains(&u.cpu), "{before} {} {after}", u.cpu);
         assert!(u.private_ws > 0 && u.commit > u.private_ws / 4 && u.io > 100_000, "{u:?}");
         assert!(all.len() > 20 && all[&4].cpu > 0, "the kernel's own process answers too");
+    }
+
+    #[test]
+    fn every_process_has_its_exe_name() {
+        let all = named_usage();
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(all[&std::process::id()].0, exe.file_name().unwrap().to_string_lossy());
+        assert!(all.len() > 20 && all.values().filter(|p| p.0.is_empty()).count() < 3, "only the idle process has none");
     }
 
     #[test]
