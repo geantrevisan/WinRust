@@ -324,6 +324,7 @@ pub(crate) unsafe fn grouped_icons_draw(lp: LPARAM) -> LRESULT {
                 draw_group_heading(dc, full_band, &title, folded, hot == b as isize);
             }
             overlays::fade_cut_labels(list, dc, clip, &items);
+            if !desk() { overlays::tag_dots(list, dc, clip, &items); }
             overlays::draw_link_arrows_for(list, dc, cr, clip, false, &items);
             if !desk() && type_badges::on() { type_badges::draw_for(list, dc, cr, clip, &items); }
             checks::draw_for(list, dc, cr, clip, &items);

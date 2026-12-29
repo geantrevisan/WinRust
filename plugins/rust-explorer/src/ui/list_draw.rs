@@ -266,7 +266,9 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
                 fill(dc, rc(frame.left + 1, frame.top + 1, frame.right - 1, frame.bottom - 1), self::pill(), sc(4));
                 fill(dc, rc(frame.left + 1, frame.bottom - sc(2), frame.right - 1, frame.bottom), pal().accent, sc(2));
             } else if seen(rc(x[0], r.top, x[1], r.bottom)) {
-                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, x[1] - sc(8), pill.bottom), clipcue::ink(ink.unwrap_or(pal().text), card, clip), DT_LEFT);
+                let dot = if drives { None } else { ST.with(|c| c.try_borrow().ok().and_then(|st| crate::tags::dot(&st.dir, &name, is_dir))) };
+                if let Some(c) = dot { spot(dc, x[1] - sc(14), (pill.top + pill.bottom) / 2, c); }
+                text(dc, &shown, rc(x[0] + icon_x() + iw + sc(12), pill.top, x[1] - sc(if dot.is_some() { 24 } else { 8 }), pill.bottom), clipcue::ink(ink.unwrap_or(pal().text), card, clip), DT_LEFT);
             }
             SelectObject(dc, f_det as HFONT);
             let dim = clipcue::ink(if let Some(ink) = ink { mix(ink, bg, 0.15) } else if sel { mix(pal().dim, pal().text, 0.45) } else { pal().dim }, card, clip);

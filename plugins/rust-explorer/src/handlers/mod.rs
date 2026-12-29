@@ -59,7 +59,7 @@ thread_local! { static RETRY: std::cell::RefCell<Option<(usize, String, String)>
 pub(super) unsafe fn on_create(h: HWND) -> LRESULT {
         ui::set_dpi(GetDpiForWindow(h));
         let inst = GetModuleHandleW(ptr::null());
-        labels::reload(); desk_arrow::allow_broadcast(h); // before the pane and the tabs are painted
+        labels::reload(); tags::reload(); desk_arrow::allow_broadcast(h); // before the pane and the tabs are painted
         // desktop mode has no tab bar / address bar: the null handles are harmless to every SendMessage below
         let (mut tab, mut edit) = (0 as HWND, 0 as HWND);
         if !desk() {
@@ -166,7 +166,7 @@ pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
             4 => nav(h, true),
             5 => nav(h, false),
             6 => { if let Some(p) = up_target(&cur_dir()) { go(h, p) } }
-            7 => { clear_shares(); forget_sizes(); rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); ui::nav_refresh(); if ui::recent() { show_recent(h) } else { reload_kept(h) } }
+            7 => { clear_shares(); forget_sizes(); rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); ui::nav_refresh(); if ui::shelf() { tags::show_shelf(h) } else { reload_kept(h) } }
             8 => viewmode::drop_down(h),
             9 => search_focus(),
             10..=14 => {
@@ -193,6 +193,7 @@ pub(super) unsafe fn on_ui(h: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::SAVENET) => { if let Some(p) = ui::place_to_save() { edit_pin(h, &p, pins::Action::Pin); } }
             20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::RECENT) => show_recent(h),
+            20 if ui::nav_path(lp as usize).is_some_and(|p| tags::open_row(h, &p)) => {}
             20 if ui::nav_path(lp as usize).is_some_and(|p| p.as_os_str() == ui::FAVORITES) => labels::flip_folded(),
             20 => { if let Some(p) = ui::nav_path(lp as usize) { if is_bin(&p) { activate(h, p, true); } else { open_path(h, p); } } } // a folder in the left pane
             23 => bg_menu(h, None), // the folder menu: a long list leaves no empty spot to right-click (#320)

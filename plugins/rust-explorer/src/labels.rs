@@ -5,7 +5,7 @@ use super::*;
 use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject, HBITMAP};
 
 /// The colours, in the menu's order: name in the file, 0x00BBGGRR. Strong enough for light and dark windows.
-const COLORS: [(&str, u32); 7] = [
+pub(crate) const COLORS: [(&str, u32); 7] = [
     ("red", 0x4D48E5), ("orange", 0x156BF7), ("yellow", 0x03B2E2), ("green", 0x6CA430),
     ("blue", 0xF6823B), ("purple", 0xC64E8E), ("gray", 0x988D8B),
 ];
@@ -14,7 +14,7 @@ type Label = (usize, PathBuf); // place in COLORS, folder
 
 thread_local! { static LABELS: RefCell<Vec<Label>> = const { RefCell::new(Vec::new()) }; } // as last read, for painting
 
-fn color_name(i: usize) -> &'static str {
+pub(crate) fn color_name(i: usize) -> &'static str {
     match i {
         0 => t!("Красная", "Red", ar: "أحمر", ja: "赤", pt: "Vermelha", zh: "红色", es: "Roja", de: "Rot", fr: "Rouge", tr: "Kırmızı", tw: "紅色", ko: "빨강", uk: "Червона", pl: "Czerwona"),
         1 => t!("Оранжевая", "Orange", ar: "برتقالي", ja: "オレンジ", pt: "Laranja", zh: "橙色", es: "Naranja", de: "Orange", fr: "Orange", tr: "Turuncu", tw: "橙色", ko: "주황", uk: "Помаранчева", pl: "Pomarańczowa"),
@@ -34,7 +34,7 @@ pub(crate) fn favorites_label() -> &'static str {
     t!("Избранное", "Favorites", ar: "المفضلة", ja: "お気に入り", pt: "Favoritos", zh: "收藏", es: "Favoritos", de: "Favoriten", fr: "Favoris", tr: "Sık kullanılanlar", tw: "我的最愛", ko: "즐겨찾기", uk: "Вибране", pl: "Ulubione")
 }
 
-fn file() -> PathBuf { PathBuf::from(env::var_os("APPDATA").unwrap_or_default()).join(r"WinRust\folder-labels.txt") }
+pub(crate) fn file() -> PathBuf { PathBuf::from(env::var_os("APPDATA").unwrap_or_default()).join(r"WinRust\folder-labels.txt") }
 
 fn parse(text: &str) -> Vec<Label> {
     let mut v: Vec<Label> = Vec::new();
@@ -108,9 +108,26 @@ fn update(change: impl FnOnce(&mut Vec<Label>) -> bool) -> std::io::Result<()> {
     fs::rename(&temp, &file) // readers see either the complete old list or the complete new one
 }
 
-fn set(folder: &Path, color: Option<usize>) -> std::io::Result<()> {
-    let folder = pins::normalize(folder).ok_or(std::io::ErrorKind::InvalidInput)?;
-    update(|v| { put_label(v, folder, color); true })
+fn set(folders: &[PathBuf], color: Option<usize>) -> std::io::Result<()> {
+    update(|v| {
+        for p in folders.iter().filter_map(|p| pins::normalize(p)) { put_label(v, p, color); }
+        true
+    })
+}
+
+/// Folders renamed or moved in WinRust keep their labels, and so do the labelled folders in them.
+pub(crate) fn moved(pairs: &[(PathBuf, PathBuf)]) {
+    let carry = |v: &mut Vec<Label>| {
+        let mut any = false;
+        for (from, to) in pairs {
+            for (_, p) in v.iter_mut() {
+                let inside = p.strip_prefix(from).ok().map(Path::to_path_buf);
+                if let Some(rest) = inside { *p = if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) }; any = true; }
+            }
+        }
+        any
+    };
+    if LABELS.with_borrow(|v| carry(&mut v.clone())) && update(carry).is_ok() { ui::nav_refresh_pins(); }
 }
 
 /// Moves the labelled folder `folder` to place `to` of the Favorites list without it (dragged in the left pane, #2715).
@@ -146,10 +163,13 @@ impl Drop for Spots {
     fn drop(&mut self) { for &b in &self.0 { unsafe { DeleteObject(b); } } }
 }
 
-/// Fills menu `m` with the colours, the one `folder` has ticked, and "Remove label" when it has one.
-unsafe fn fill_menu(m: HMENU, folder: &Path) -> Spots {
-    if desk() { reload(); } // the desktop has no pane that keeps them up to date
-    let now = of(folder);
+/// The colour of a folder's label or a file's tag.
+fn color_of(p: &Path) -> Option<usize> { of(p).or_else(|| tags::of(p)) }
+
+/// Fills menu `m` with the colours, the one all of `paths` have ticked, and "Remove label" when one of them has one.
+unsafe fn fill_menu(m: HMENU, paths: &[PathBuf]) -> Spots {
+    if desk() { reload(); tags::reload(); } // the desktop has no pane that keeps them up to date
+    let now = paths.first().and_then(|p| color_of(p)).filter(|&c| paths.iter().all(|p| color_of(p) == Some(c)));
     let mut spots = Spots(Vec::new());
     for (i, c) in COLORS.iter().enumerate() {
         let id = MENU_COLOR + i as u32;
@@ -158,7 +178,7 @@ unsafe fn fill_menu(m: HMENU, folder: &Path) -> Spots {
         spots.0.push(bmp);
         if now == Some(i) { unsafe { CheckMenuItem(m, id, MF_BYCOMMAND | MF_CHECKED) }; }
     }
-    if now.is_some() {
+    if paths.iter().any(|p| color_of(p).is_some()) {
         unsafe {
             menu::sep(m);
             menu::item(m, (MENU_COLOR + COLORS.len() as u32) as usize, "\u{E711}", t!("Убрать метку", "Remove label", ar: "إزالة التسمية", ja: "ラベルを外す", pt: "Remover etiqueta", zh: "移除标签", es: "Quitar etiqueta", de: "Markierung entfernen", fr: "Retirer l’étiquette", tr: "Etiketi kaldır", tw: "移除標籤", ko: "라벨 제거", uk: "Прибрати мітку", pl: "Usuń etykietę"), false);
@@ -168,23 +188,23 @@ unsafe fn fill_menu(m: HMENU, folder: &Path) -> Spots {
 }
 
 /// The submenu of WinRust's own short menus. Keep the result until the menu is closed.
-pub(crate) unsafe fn append(m: HMENU, folder: &Path) -> Spots {
+pub(crate) unsafe fn append(m: HMENU, paths: &[PathBuf]) -> Spots {
     unsafe {
         let sub = CreatePopupMenu();
-        let spots = fill_menu(sub, folder);
+        let spots = fill_menu(sub, paths);
         menu::submenu(m, "\u{E8EC}", menu_label(), sub);
         spots
     }
 }
 
 /// The colours in a menu of their own: Windows' long menu has one entry for them.
-pub(crate) fn ask(h: HWND, folder: &Path, at: Option<POINT>) {
+pub(crate) fn ask(h: HWND, paths: &[PathBuf], at: Option<POINT>) {
     let id = unsafe {
         let m = CreatePopupMenu();
-        let _spots = fill_menu(m, folder);
+        let _spots = fill_menu(m, paths);
         menu::track_at(h, m, at) as u32
     };
-    if is_color(id) { pick(h, folder, id); }
+    if is_color(id) { pick(h, paths, id); }
 }
 
 pub(crate) fn is_color(id: u32) -> bool { (MENU_COLOR..=MENU_COLOR + COLORS.len() as u32).contains(&id) }
@@ -198,10 +218,12 @@ fn saved(h: HWND, result: std::io::Result<()>) {
     if message != 0 { unsafe { PostMessageW(HWND_BROADCAST, message, h as usize, 0); } }
 }
 
-/// A colour, or "Remove label", was picked for `folder`: every window shows it.
-pub(crate) fn pick(h: HWND, folder: &Path, id: u32) {
+/// A colour, or "Remove label", was picked for `paths`: every window shows it. Folders become favorites, files get a dot.
+pub(crate) fn pick(h: HWND, paths: &[PathBuf], id: u32) {
     let color = Some((id - MENU_COLOR) as usize).filter(|&i| i < COLORS.len());
-    saved(h, set(folder, color));
+    let (folders, files): (Vec<PathBuf>, Vec<PathBuf>) = paths.iter().cloned().partition(|p| p.is_dir());
+    let done = if folders.is_empty() { Ok(()) } else { set(&folders, color) };
+    saved(h, done.and_then(|_| if files.is_empty() { Ok(()) } else { tags::set(&files, color) }));
 }
 
 /// A favorite folder dragged to place `to` of the Favorites list without it.

@@ -147,6 +147,7 @@ pub(crate) fn undo_last(h: HWND) {
                 STACK.with_borrow_mut(|s| s.restore(index, generation, remaining));
             }
             if let Some(completed) = outcome.completed {
+                tags::moved(&completed.moves(true));
                 STACK.with_borrow_mut(|s| s.push_redo(completed));
             }
             if let Some(text) = outcome.error {
@@ -176,6 +177,7 @@ pub(crate) fn redo_last(h: HWND) {
                 STACK.with_borrow_mut(|s| s.restore_redo(index, generation, remaining));
             }
             if let Some(completed) = outcome.completed {
+                tags::moved(&completed.moves(false));
                 STACK.with_borrow_mut(|s| s.push_undo(completed));
             }
             if let Some(text) = outcome.error {

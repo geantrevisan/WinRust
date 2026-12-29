@@ -7,7 +7,12 @@ use winrust_common::reg;
 const MOST: usize = 100;
 
 /// Files for the list on screen, unless the user went on; `done` = no more to come.
-pub(crate) struct Recent { request: u32, rows: Vec<Row>, done: bool }
+pub(crate) struct Recent { request: u32, rows: Vec<Row>, done: bool, shelf: String }
+
+impl Recent {
+    /// All of `rows` for the list `shelf`.
+    pub(crate) fn new(request: u32, shelf: String, rows: Vec<Row>) -> Recent { Recent { request, rows, done: true, shelf } }
+}
 
 pub(crate) fn recent_label() -> &'static str { t!("Недавние файлы", "Recent files", ar: "الملفات الأخيرة", ja: "最近使ったファイル", pt: "Arquivos recentes", zh: "最近使用的文件", es: "Archivos recientes", de: "Zuletzt verwendete Dateien", fr: "Fichiers récents", tr: "Son kullanılan dosyalar", tw: "最近使用的檔案", ko: "최근 파일", uk: "Нещодавні файли", pl: "Ostatnie pliki") }
 /// What the date column means here.
@@ -32,10 +37,10 @@ pub(crate) fn show_recent(h: HWND) {
     let (request, hw) = (wm::NETWORK_NAV.bump(), h as isize);
     SORT_COL.store(1, Relaxed); // newest first; a folder brings its own order back
     SORT_ASC.store(false, Relaxed);
-    show_rows(h, Vec::new(), true);
+    show_shelf_rows(h, ui::RECENT, Vec::new(), true);
     std::thread::spawn(move || {
         sh::init();
-        let post = |rows, done| _ = wm::ROWS.post(hw, Answer::Recent(Recent { request, rows, done }));
+        let post = |rows, done| _ = wm::ROWS.post(hw, Answer::Recent(Recent { request, rows, done, shelf: ui::RECENT.into() }));
         // a network that does not answer holds up its own files only
         let (far, near): (Vec<_>, Vec<_>) = targets().into_iter().partition(|(p, _)| remote(p));
         let mut found = existing(near);
@@ -49,15 +54,15 @@ pub(crate) fn show_recent(h: HWND) {
 }
 
 pub(crate) fn recent_answered(h: HWND, r: Recent) {
-    if !wm::NETWORK_NAV.is_live(r.request) || !ui::recent() { return; }
+    if !wm::NETWORK_NAV.is_live(r.request) || ui::search_query().as_ref() != Some(&r.shelf) { return; }
     let (mut rows, picked) = (r.rows, selected().2);
     sort_rows(&mut rows, SORT_COL.load(Relaxed), SORT_ASC.load(Relaxed), None);
-    show_rows(h, rows, !r.done);
+    show_shelf_rows(h, &r.shelf, rows, !r.done);
     unsafe { select_paths(&picked) };
 }
 
-fn show_rows(h: HWND, rows: Vec<Row>, live: bool) {
-    prepare_search_list(h, ui::RECENT, rows, recent_label(), "", live);
+pub(crate) fn show_shelf_rows(h: HWND, shelf: &str, rows: Vec<Row>, live: bool) {
+    prepare_search_list(h, shelf, rows, tags::shelf_title(shelf), "", live);
     ui::place_edit(ST.with_borrow(|st| st.tab));
     ui::nav_dirty(); // the pane highlights where we are
 }

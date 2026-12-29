@@ -253,7 +253,7 @@ fn view_above(dir: &Path, view_of: impl Fn(&str) -> Option<(bool, i32)>) -> Opti
 
 /// The user picked the order shown now for `dir`.
 pub(super) fn remember_sort(from: HWND, dir: &Path) {
-    if ui::recent() { return; } // the order of the recent files, not of the folder behind them
+    if ui::shelf() { return; } // the order of the recent files, not of the folder behind them
     let sort = (SORT_COL.load(Relaxed), SORT_ASC.load(Relaxed));
     edit_entry(from, dir, today(), |v, i| v[i].sort = Some(sort));
 }

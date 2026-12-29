@@ -114,7 +114,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
             let k = hit(&l, x, y);
             if k == NONE {
                 if m == WM_LBUTTONDBLCLK && inside(&l.pill, x, y) {
-                    if searching() && !recent() { crate::edits::search_focus(); } else { crate::edits::address_focus(); }
+                    if searching() && !shelf() { crate::edits::search_focus(); } else { crate::edits::address_focus(); }
                     InvalidateRect(h, ptr::null(), 0);
                     return 0;
                 }
@@ -128,7 +128,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
                     PRESS.set((CRUMB + i as i32, now()));
                     PostMessageW(GetParent(h), WM_UI, 21, i as isize); // a path part: go there
                 } else if inside(&l.pill, x, y) {
-                    if searching() && !recent() { crate::edits::search_focus(); } else { crate::edits::address_focus(); }
+                    if searching() && !shelf() { crate::edits::search_focus(); } else { crate::edits::address_focus(); }
                 } else {
                     crate::edits::close_if_inactive();
                 }

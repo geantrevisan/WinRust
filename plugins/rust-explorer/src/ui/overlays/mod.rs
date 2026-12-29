@@ -242,6 +242,19 @@ unsafe fn wash(dc: HDC, r: RECT, bg: u32) {
     DeleteDC(mdc);
 }
 
+/// The colour of tagged files and labelled folders, at the top right of their icons.
+pub(crate) unsafe fn tag_dots(list: HWND, dc: HDC, clip: RECT, items: &[usize]) {
+    for &i in items {
+        let dot = ST.with(|c| c.try_borrow().ok().and_then(|st| st.rows.get(i).filter(|r| !r.hdr).and_then(|r| crate::tags::dot(&st.dir, &r.name, r.dir))));
+        let Some(c) = dot else { continue };
+        let mut r = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
+        if SendMessageW(list, LVM_GETITEMRECT, i, &mut r as *mut _ as isize) == 0 || !rects_intersect(r, clip) { continue; }
+        let (x, y) = (r.right - sc(16), r.top + sc(16));
+        fill(dc, rc(x - sc(7), y - sc(7), x + sc(7), y + sc(7)), listbg(), sc(14)); // apart from the picture under it
+        fill(dc, rc(x - sc(5), y - sc(5), x + sc(5), y + sc(5)), c, sc(10));
+    }
+}
+
 /// `LVIS_CUT` only fades the icon in the native list. The Explorer theme draws selected labels from its
 /// highlight colours and ignores `clrText`, so fade the already-painted labels of cut items toward the
 /// actual selection fill on POSTPAINT, leaving selection, focus rectangle and accelerator drawing in place (#4358).
@@ -287,6 +300,7 @@ pub(crate) unsafe fn icon_list_draw(cd: &NMLVCUSTOMDRAW) -> LRESULT {
             #[cfg(test)]
             record_test_overlay_pass(items.len());
             fade_cut_labels(list, cd.nmcd.hdc, clip, &items);
+            if !desk() { tag_dots(list, cd.nmcd.hdc, clip, &items); }
             draw_link_arrows_for(list, cd.nmcd.hdc, cr, clip, false, &items);
             if !desk() && type_badges::on() { type_badges::draw_for(list, cd.nmcd.hdc, cr, clip, &items); }
             checks::draw_for(list, cd.nmcd.hdc, cr, clip, &items);

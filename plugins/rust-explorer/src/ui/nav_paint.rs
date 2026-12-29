@@ -28,7 +28,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let f_pin = kept_font(11, 400, winrust_common::style::icon_face()) as HFONT;
     let of = SelectObject(dc, f_txt);
     // where we are = the deepest item that contains the current folder
-    let cur = if recent() { RECENT.into() } else { ST.with(|c| c.try_borrow().ok().map(|s| s.dir.to_string_lossy().to_lowercase())).unwrap_or_default() };
+    let cur = if shelf() { search_query().unwrap_or_default() } else { ST.with(|c| c.try_borrow().ok().map(|s| s.dir.to_string_lossy().to_lowercase())).unwrap_or_default() };
     let dragged = NAVDRAG.get().filter(|d| d.2).map(|d| d.0);
     let drag_sec = dragged.and_then(drag_range);
     let hot = dragged.map_or(NAVHOT.get(), |d| d as i32); // the dragged item stays lit
@@ -67,6 +67,9 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 let (mut iw, mut ih) = (0, 0);
                 ImageList_GetIconSize(himl as _, &mut iw, &mut ih);
                 ImageList_Draw(himl as _, icon, dc, line.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
+            } else if let Some(c) = crate::tags::pane_dot(&it.path) {
+                let (x, y) = (line.left + sc(25), (line.top + line.bottom) / 2);
+                fill(dc, rc(x - sc(6), y - sc(6), x + sc(6), y + sc(6)), c, sc(12));
             } else {
                 SelectObject(dc, f_glyph);
                 let ink = label.filter(|_| inset > 0).unwrap_or_else(|| mix(skin::glyph_ink(it.glyph), lit_ink.unwrap_or(pal().accent), ta));

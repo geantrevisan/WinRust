@@ -131,7 +131,20 @@ fn drain_pending() {
     }
 }
 
+impl UndoAction {
+    /// What went where; the other way round for an undo.
+    fn moves(&self, back: bool) -> Vec<(PathBuf, PathBuf)> {
+        let v = match self {
+            UndoAction::Rename { from, to } => vec![(from.clone(), to.clone())],
+            UndoAction::Renames(v) | UndoAction::Move(v) => v.clone(),
+            _ => vec![],
+        };
+        if back { v.into_iter().map(|(a, b)| (b, a)).collect() } else { v }
+    }
+}
+
 pub(super) fn record(action: UndoAction) {
+    tags::moved(&action.moves(false));
     next_edition();
     if OPERATING.get() {
         PENDING.with_borrow_mut(|p| p.push(HistoryEvent::Action(action)));

@@ -208,10 +208,10 @@ pub fn set_onedrive_hidden(hide: bool) -> std::io::Result<()> {
 pub fn nav_refresh_pins() {
     if NAVWND.get() == 0 { return; }
     nav_follow();
-    if labels::reload() {
+    if labels::reload() | crate::tags::reload() {
         nav_refresh();
-        let tabs = ST.with_borrow(|st| st.tab);
-        if !tabs.is_null() { unsafe { InvalidateRect(tabs, ptr::null(), 0); } }
+        let (tabs, list) = ST.with_borrow(|st| (st.tab, st.list));
+        for h in [tabs, list] { if !h.is_null() { unsafe { InvalidateRect(h, ptr::null(), 0); } } }
         return;
     }
     if section_folded(Section::Quick) { return; } // the Quick access rows are hidden: nothing in them shows, hides or moves

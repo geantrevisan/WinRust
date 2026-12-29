@@ -67,7 +67,7 @@ pub(crate) fn drop_hits(h: HWND, gone: HashSet<PathBuf>) {
 /// under the numbers of the old list.
 pub(crate) fn relist_hits(h: HWND) {
     let q = ui::search_query().unwrap_or_default();
-    if search_live() { return if ui::recent() { show_recent(h) } else { search(h, &q) }; }
+    if search_live() { return if ui::shelf() { tags::show_shelf(h) } else { search(h, &q) }; }
     let keep = selected().2;
     let mut rows = ST.with_borrow_mut(|st| std::mem::take(&mut st.rows));
     for r in &mut rows { (r.thumb, r.icon) = (-2, r.icon.max(-1)); } // what was asked for comes under the old numbers

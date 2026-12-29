@@ -46,6 +46,7 @@ The file manager, Recycle Bin and desktop. `main.rs` wires modules, re-exports s
 | `places.rs` | wallpaper, the saved window place and where the desktop icons may go. |
 | `power.rs` | The shut-down box behind Alt+F4 on the desktop (#189). |
 | `quicklook/` | Space shows the selected file large without a program (`kind.rs` what as, `load.rs` reader thread, `pdf.rs` Windows.Data.Pdf, `film.rs` mfplay.dll, `window.rs`, `paint.rs`). The window never takes the keyboard, so the list keeps the arrows and it follows the selection. Files are read into memory and let go of; a film is not, so `activate` and `delete_in_background` close it. Cloud-only files are not fetched. |
+| `tags.rs` | Colour tags of files (`%APPDATA%\WinRust\file-tags.txt`), a dot next to the name and a list per colour in the left pane. Folders keep their labels (`labels.rs`). `undo::record` and the undo runs call `tags::moved`, so a rename or move takes the tag along. A list of our own (`ui::shelf()`: recent files, a colour) is shown like search hits but is no search. |
 | `preview.rs` | A bigger picture next to the pointer while it rests on a picture or a video (#139). A cloud-only file shows the picture the cloud has of it and is not downloaded. |
 | `progress/` | Windows 11 style file-operation progress dialog and `panel.rs`. |
 | `recycle/` | rust-explorer --bin: the Recycle Bin window (reads `$Recycle.Bin\<SID>\$I*`; `follow.rs`: the open window follows the bin). |

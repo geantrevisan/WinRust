@@ -94,7 +94,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         jobs::cancel();
         return true;
     }
-    if vk == 0x1B && mods == 0 && !desk() && ui::searching() && !ui::recent() {
+    if vk == 0x1B && mods == 0 && !desk() && ui::searching() && !ui::shelf() {
         nav(h, true); // Esc closes the search, as in Explorer
         return true;
     }
@@ -144,7 +144,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
                 toggle_show_hidden();
                 reload_kept(h);
             }
-            Action::ExplorerRefresh if ui::recent() => { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); show_recent(h); }
+            Action::ExplorerRefresh if ui::shelf() => { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); tags::show_shelf(h); }
             Action::ExplorerRefresh => { // reload, then keep the selected rows (the renamed file) selected and in view
                 if showing_drives() || is_home(&dir) || sh::is_portable(&dir) { ui::nav_refresh(); }
                 if !desk() { rowicons::refresh_types(); thumbicons::clear_cache(); listing::pictures::clear_caches(); }

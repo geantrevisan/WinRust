@@ -134,6 +134,8 @@ pub fn set_search(q: Option<String>) { SEARCHING.set(q); }
 pub fn searching() -> bool { SEARCHING.with_borrow(|query| query.is_some()) }
 /// The left pane's "Recent files" row, no folder either; as a query (no file name has a colon): the list shows those files.
 pub const RECENT: &str = "::recent";
+/// The list on screen is one of WinRust's own: recent files or a colour, not a search.
+pub(crate) fn shelf() -> bool { SEARCHING.with_borrow(|q| q.as_deref().is_some_and(crate::tags::is_shelf)) }
 pub fn recent() -> bool { SEARCHING.with_borrow(|q| q.as_deref() == Some(RECENT)) }
 
 thread_local! {

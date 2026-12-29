@@ -23,7 +23,7 @@ use local::{Listed, scan_dir, wide_path};
 pub(super) use local::{flip_layout, local_search};
 pub(crate) use lan::{computers, is_network, is_network_address, no_folder};
 pub(super) use net::{clear_shares, map_drive_dialog, net_connect, net_list_shares, shares_of_cached, unc_root_server, unc_server, unc_share};
-pub(crate) use recent::{Recent, home_recent_rows, opened_label, recent_allowed, recent_answered, recent_label, remote, show_recent};
+pub(crate) use recent::{Recent, home_recent_rows, opened_label, recent_allowed, recent_answered, recent_label, show_shelf_rows, remote, show_recent};
 pub(crate) use scope::{SearchScope, drive_of, effective_scope, is_drive_root, next_scope, scope_chip_label, search_hint};
 pub(super) use sizes::{AUTO_SIZE_MAX_DIRS, can_calc_folder_sizes, cancel_dir_sizes, dir_size_era, everything_sizes_enabled, fill_known_sizes, folder_size_running, folder_sizes, forget_sizes, remember_size, should_auto_calc_folder_sizes};
 #[cfg(test)]
@@ -75,7 +75,7 @@ pub(crate) fn find_pattern_wide(dir: &Path) -> Vec<u16> {
 }
 
 fn search_title(q: &str, n: usize, where_: &str, more: &str, live: bool) -> String {
-    if q == ui::RECENT { return recent_label().into(); } // shown like hits, but nobody searched
+    if tags::is_shelf(q) { return tags::shelf_title(q).into(); } // shown like hits, but nobody searched
     if live {
         if n == 0 {
             tf!("поиск: {} - выполняется…{}", "search: {} - searching…{}", ar: "بحث: {} - جارٍ البحث…{}", ja: "検索: {} - 検索中…{}", pt: "pesquisa: {} - procurando…{}", zh: "搜索：{} - 正在搜索…{}", es: "búsqueda: {} - buscando…{}", de: "Suche: {} - wird gesucht…{}", fr: "recherche : {} — recherche en cours…{}", tr: "arama: {} - aranıyor…{}", tw: "搜尋：{} - 搜尋中…{}", ko: "검색: {} - 검색 중…{}", uk: "пошук: {} - триває…{}", pl: "wyszukiwanie: {} – trwa…{}", q, where_)
