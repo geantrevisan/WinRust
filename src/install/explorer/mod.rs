@@ -72,7 +72,7 @@ fn remove_dword((key, name): Dword<'_>) -> Result<(), String> {
         return Err(trim_registry_error(key, name, code));
     }
     if trim_read((key, name))?.is_some() {
-        return Err(tf!("{key}: не удалось подтвердить удаление {name}", "{key}: could not verify the deletion of {name}", ar: "{key}: تعذر التحقق من حذف {name}", es: "{key}: no se pudo comprobar la eliminación de {name}", de: "{key}: Löschen von {name} konnte nicht überprüft werden", fr: "{key} : impossible de vérifier la suppression de {name}", tr: "{key}: silme işlemi doğrulanamadı {name}", tw: "{key}：無法驗證 {name} 的刪除結果", uk: "{key}: не вдалося підтвердити видалення {name}", pl: "{key}: nie udało się potwierdzić usunięcia {name}"));
+        return Err(tf!("{key}: не удалось подтвердить удаление {name}", "{key}: could not verify the deletion of {name}", pt: "{key}: não foi possível confirmar a exclusão de {name}", ar: "{key}: تعذر التحقق من حذف {name}", es: "{key}: no se pudo comprobar la eliminación de {name}", de: "{key}: Löschen von {name} konnte nicht überprüft werden", fr: "{key} : impossible de vérifier la suppression de {name}", tr: "{key}: silme işlemi doğrulanamadı {name}", tw: "{key}：無法驗證 {name} 的刪除結果", uk: "{key}: не вдалося підтвердити видалення {name}", pl: "{key}: nie udało się potwierdzić usunięcia {name}"));
     }
     Ok(())
 }

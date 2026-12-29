@@ -156,7 +156,7 @@ unsafe fn paint_shutdown_button(dc: HDC, w: i32, h: i32, over: Option<Act>, p: &
     let gap = sc(8);
     fill(dc, RECT { left: arrow.left, top: full.top + gap, right: arrow.left + sc(1).max(1), bottom: full.bottom - gap }, mix(p.bg, p.text, 0.16), 0);
     SelectObject(dc, f_glyph);
-    text(dc, "\u{F04D}", RECT { left: main.left + sc(10), top: main.top, right: main.left + sc(40), bottom: main.bottom }, icon_ink(), DT_CENTER | DT_VCENTER);
+    text(dc, "\u{E7E8}", RECT { left: main.left + sc(10), top: main.top, right: main.left + sc(40), bottom: main.bottom }, icon_ink(), DT_CENTER | DT_VCENTER);
     SelectObject(dc, f_txt);
     text(dc, crate::power_verb(3), RECT { left: main.left + sc(46), top: main.top, right: main.right - sc(4), bottom: main.bottom }, p.text, DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
     SelectObject(dc, f_glyph);

@@ -66,7 +66,7 @@ pub(super) fn trim_write((key, name): Dword<'_>, value: u32) -> Result<(), Strin
 fn write_service_start(name: &str, start: u32) -> Result<(), ServiceError> {
     change_start(name, start)?;
     if trim_read_err((&svc_key(name), "Start"))? != Some(start) {
-        return Err(ServiceError::other(tf!("{name}: не удалось подтвердить тип запуска", "{name}: could not verify the startup mode", ar: "{name}: تعذر التحقق من وضع بدء التشغيل", es: "{name}: no se pudo comprobar el tipo de inicio", de: "{name}: Starttyp konnte nicht überprüft werden", fr: "{name} : impossible de vérifier le mode de démarrage", tr: "{name}: başlangıç modu doğrulanamadı", tw: "{name}：無法驗證啟動模式", uk: "{name}: не вдалося підтвердити тип запуску", pl: "{name}: nie udało się potwierdzić trybu uruchamiania")));
+        return Err(ServiceError::other(tf!("{name}: не удалось подтвердить тип запуска", "{name}: could not verify the startup mode", pt: "{name}: não foi possível confirmar o modo de inicialização", ar: "{name}: تعذر التحقق من وضع بدء التشغيل", es: "{name}: no se pudo comprobar el tipo de inicio", de: "{name}: Starttyp konnte nicht überprüft werden", fr: "{name} : impossible de vérifier le mode de démarrage", tr: "{name}: başlangıç modu doğrulanamadı", tw: "{name}：無法驗證啟動模式", uk: "{name}: не вдалося підтвердити тип запуску", pl: "{name}: nie udało się potwierdzić trybu uruchamiania")));
     }
     Ok(())
 }
@@ -108,7 +108,7 @@ impl ServiceOps for WinServiceOps {
 
     fn invalid_saved_state(&self, name: &str, value: u32) -> String {
         tf!("{name}: неверное сохранённое состояние {value}",
-            "{name}: invalid saved service state {value}", ar: "{name}: حالة خدمة محفوظة غير صالحة {value}", es: "{name}: estado guardado del servicio no válido {value}", de: "{name}: ungültiger gespeicherter Dienstzustand {value}", fr: "{name} : état de service enregistré invalide {value}", tr: "{name}: geçersiz kayıtlı hizmet durumu {value}", tw: "{name}：已儲存的服務狀態 {value} 無效", uk: "{name}: неприпустимий збережений стан {value}", pl: "{name}: nieprawidłowy zapisany stan usługi {value}")
+            "{name}: invalid saved service state {value}", pt: "{name}: estado salvo do serviço inválido: {value}", ar: "{name}: حالة خدمة محفوظة غير صالحة {value}", es: "{name}: estado guardado del servicio no válido {value}", de: "{name}: ungültiger gespeicherter Dienstzustand {value}", fr: "{name} : état de service enregistré invalide {value}", tr: "{name}: geçersiz kayıtlı hizmet durumu {value}", tw: "{name}：已儲存的服務狀態 {value} 無效", uk: "{name}: неприпустимий збережений стан {value}", pl: "{name}: nieprawidłowy zapisany stan usługi {value}")
     }
 
     fn protected_service_skipped(&self, _name: &str) -> String {

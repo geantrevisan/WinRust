@@ -117,7 +117,7 @@ pub(crate) fn available_version_for(
     transport: &impl ReleaseTransport,
 ) -> Result<Option<String>, String> {
     let m = fetch_manifest(base, work, key, transport)?;
-    let parse = |v: &str| ver(v).ok_or_else(|| tf!("Неверная версия: {v}", "Invalid version: {v}", ar: "إصدار غير صالح: {v}", tw: "無法辨識版本 {v}", uk: "Неправильна версія: {v}", es: "Versión no válida: {v}", de: "Ungültige Version: {v}", pl: "Nieprawidłowa wersja: {v}"));
+    let parse = |v: &str| ver(v).ok_or_else(|| tf!("Неверная версия: {v}", "Invalid version: {v}", pt: "Versão inválida: {v}", ar: "إصدار غير صالح: {v}", tw: "無法辨識版本 {v}", uk: "Неправильна версія: {v}", es: "Versión no válida: {v}", de: "Ungültige Version: {v}", pl: "Nieprawidłowa wersja: {v}"));
     let (mv, cv) = (parse(&m.version)?, parse(current_ver)?);
     let ok = if allow_equal { mv >= cv } else { mv > cv };
     Ok(ok.then_some(m.version))
@@ -160,7 +160,7 @@ pub(crate) fn check_release_with_policy(
 ) -> Result<String, String> {
     let m = fetch_manifest(cfg.base, cfg.work, cfg.key, transport)?;
     if cfg.approved.is_some_and(|v| v != m.version) {
-        return Err(winrust_common::t!("Версия изменилась. Проверьте снова.", "Release changed. Check again.", ar: "تغيّر الإصدار. تحقق مرة أخرى.", tw: "可用的版本已變更，請重新檢查更新。", uk: "Версія змінилася. Перевірте ще раз.", es: "La versión publicada cambió. Compruebe de nuevo.", de: "Die Version hat sich geändert. Bitte erneut prüfen.", pl: "Wydanie się zmieniło. Sprawdź ponownie.").into());
+        return Err(winrust_common::t!("Версия изменилась. Проверьте снова.", "Release changed. Check again.", pt: "A versão publicada mudou. Verifique de novo.", ar: "تغيّر الإصدار. تحقق مرة أخرى.", tw: "可用的版本已變更，請重新檢查更新。", uk: "Версія змінилася. Перевірте ще раз.", es: "La versión publicada cambió. Compruebe de nuevo.", de: "Die Version hat sich geändert. Bitte erneut prüfen.", pl: "Wydanie się zmieniło. Sprawdź ponownie.").into());
     }
     // Only a newer release replaces anything: an older signed manifest is a rollback attack, an equal one would
     // overwrite a local build of the same version. Explicit Stable restore bypasses only this version gate;
