@@ -1,5 +1,6 @@
 use crate::*;
 
+mod names;
 mod snapshot;
 
 /// Compact file index. A file's slot is its MFT record number (the low 48 bits of the FRN; the sequence
@@ -30,7 +31,7 @@ pub(crate) struct Index {
     pub(crate) ents: Vec<Ent>,
     pub(crate) arena: Vec<u8>,
     live: usize,
-    pub(crate) garbage: usize, // arena bytes owned by deleted/renamed entries
+    pub(crate) garbage: usize, // arena bytes owned by deleted/renamed entries, at most: a name may have more owners
     settled: bool,             // after shrink() or a snapshot load: grow in fixed chunks, not by half
     links: Vec<Link>,          // sorted by record
     pub(crate) doubt: Vec<u64>, // file references whose names changed in a way the journal does not tell: read again by `resolve`
@@ -239,16 +240,16 @@ impl Index {
         })
     }
 
+    /// Drops the dead names, and keeps one copy of a name that several files have.
     pub(crate) fn compact(&mut self) {
-        let mut arena = Vec::with_capacity(self.arena.len().saturating_sub(self.garbage));
+        let live = self.live + self.links.len();
+        let mut names = names::Names::new(live, self.arena.len().saturating_sub(self.garbage));
         // references into the packed table are fine: `Ent` has the same packing
         for e in self.ents.iter_mut().filter(|e| e.len > 0).chain(self.links.iter_mut().map(|l| &mut l.name)) {
             let s = e.off as usize;
-            let off = u32::try_from(arena.len()).expect("live arena fits in u32");
-            arena.extend_from_slice(&self.arena[s..s + e.len as usize]);
-            e.off = off;
+            e.off = names.put(&self.arena[s..s + e.len as usize]);
         }
-        self.arena = arena;
+        self.arena = names.into_arena();
         self.garbage = 0;
     }
 
@@ -317,8 +318,11 @@ mod tests {
         let bad_off = raw_snapshot(1, 16, 1, &[(0, u32::MAX, 10)], b"0123456789abcdef");
         assert!(Index::read_from(&bad_off).is_none());
 
-        let overlap = raw_snapshot(2, 10, 2, &[(0, 0, 10), (0, 0, 10)], b"0123456789");
-        assert!(Index::read_from(&overlap).is_none());
+        for half in [(0, 5, 5), (0, 0, 9), (0, 2, 3)] {
+            assert!(Index::read_from(&raw_snapshot(2, 10, 2, &[(0, 0, 10), half], b"0123456789")).is_none(), "{half:?}");
+        }
+        // two files of one name share it
+        assert!(Index::read_from(&raw_snapshot(2, 10, 2, &[(0, 0, 10), (0, 0, 10)], b"0123456789")).is_some());
     }
 
     #[test]

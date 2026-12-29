@@ -1,7 +1,8 @@
 //! The index as a file, so that a start does not have to scan the drive.
 use super::*;
 
-pub(super) const MAGIC: &[u8; 8] = b"RSIDX002"; // 002: every name of a file with several
+pub(super) const MAGIC: &[u8; 8] = b"RSIDX003"; // 003: files of one name may share it in the arena
+const BEFORE: &[u8; 8] = b"RSIDX002"; // the same layout, a copy of the name for each file
 pub(super) const HEADER: usize = 8 + 7 * 8;
 
 impl Index {
@@ -38,7 +39,7 @@ impl Index {
     /// Inverse of write_to. None for anything that is not a fully consistent snapshot: the arena is read
     /// back through `from_utf8_unchecked`, so every live name is re-validated here.
     pub(crate) fn read_from(b: &[u8]) -> Option<(Index, u64, i64)> {
-        if b.len() < HEADER || &b[..8] != MAGIC {
+        if b.len() < HEADER || (&b[..8] != MAGIC && &b[..8] != BEFORE) {
             return None;
         }
         let num = |i: usize| u64::from_le_bytes(b[8 + i * 8..16 + i * 8].try_into().unwrap());
@@ -58,13 +59,15 @@ impl Index {
             return None;
         }
         let arena = b[table_end..].to_vec();
-        let (mut ents, mut links, mut used) = (Vec::with_capacity(n_ents), Vec::with_capacity(n_links), 0usize);
+        let (mut ents, mut links, mut used) = (Vec::with_capacity(n_ents), Vec::with_capacity(n_links), Vec::with_capacity(live.min(n_ents)));
         let int = |c: &[u8]| u32::from_le_bytes(c.try_into().unwrap());
         let mut slot = |c: &[u8]| {
             let e = Ent { parent: int(&c[0..4]), off: int(&c[4..8]), len: u16::from_le_bytes([c[8], c[9]]) };
             let name = arena.get(e.off as usize..(e.off as usize).checked_add(e.len as usize)?);
-            if e.len > 0 { std::str::from_utf8(name?).ok()?; }
-            used = used.checked_add(e.len as usize)?;
+            if e.len > 0 {
+                std::str::from_utf8(name?).ok()?;
+                used.push(u64::from(e.off) << 16 | u64::from(e.len));
+            }
             Some(e)
         };
         for c in b[HEADER..ents_end].as_chunks::<12>().0 {
@@ -74,8 +77,21 @@ impl Index {
             links.push(Link { rec: int(&c[0..4]), name: slot(&c[4..])? });
         }
         let doubt = b[links_end..table_end].as_chunks::<8>().0.iter().map(|&c| u64::from_le_bytes(c)).collect();
-        let garbage = arena_len.checked_sub(used)?;
+        // files may have the same name, but no name lies half over another
+        used.sort_unstable();
+        used.dedup();
+        let mut end = 0;
+        let mut whole = 0usize;
+        for n in used {
+            let (off, len) = (n >> 16, n & 0xFFFF);
+            if off < end { return None; }
+            (end, whole) = (off + len, whole + len as usize);
+        }
+        let garbage = arena_len.checked_sub(whole)?;
         let fits = ents.iter().filter(|e| e.len > 0).count() == live && links.is_sorted_by_key(|l| l.rec) && links.iter().all(|l| l.name.len > 0);
-        fits.then_some((Index { ents, arena, live, garbage, settled: true, links, doubt, ..Self::default() }, jid, usn))
+        if !fits { return None; }
+        let mut idx = Index { ents, arena, live, garbage, settled: true, links, doubt, ..Self::default() };
+        if &b[..8] == BEFORE { idx.compact(); }
+        Some((idx, jid, usn))
     }
 }
