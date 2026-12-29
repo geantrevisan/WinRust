@@ -98,6 +98,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         nav(h, true); // Esc closes the search, as in Explorer
         return true;
     }
+    if quicklook::key(vk, mods) { return true; }
     let (list, dir, paths) = selected();
     // Enter / Space / Left / Right on a date heading folds or unfolds its group
     let focus_hdr = ST.with_borrow(|st| {
@@ -112,7 +113,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
             Action::ExplorerParent => if let Some(p) = up_target(&dir) { go(h, p); }
             // a space within a name being typed belongs to the name
             Action::ExplorerQuickLook if vk == 0x20 && mods == 0 && TYPED.get().is_some_and(|t| t.elapsed().as_millis() < 1000) => return false,
-            Action::ExplorerQuickLook => if let Some(p) = paths.first().filter(|p| p.is_file()) { unsafe { activate(h, p.clone(), false) }; }
+            Action::ExplorerQuickLook => quicklook::toggle(h),
             Action::ExplorerSearch => search_focus(),
             Action::ExplorerAddress => address_focus(),
             Action::ExplorerToggleView => toggle_view(h),

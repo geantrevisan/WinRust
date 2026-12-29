@@ -85,6 +85,7 @@ fn recycle_paths(h: HWND, paths: &[PathBuf], asked: bool) -> (bool, Option<Histo
 /// shell through the operation's progress sink; WM_JOB records the undo and reloads.
 /// Items without a Recycle Bin (portable/MTP, UNC/network, removable drives, or NukeOnDelete volumes) confirm once and delete permanently.
 pub(crate) fn delete_in_background(h: HWND, paths: &[PathBuf]) {
+    quicklook::close(); // a film on show would be in use
     if paths.iter().any(sh::is_portable) || ask_delete::permanently_deletes(paths) {
         delete_permanently(h, paths);
         return;

@@ -202,6 +202,7 @@ pub(super) fn zip_open(desktop: bool, default_app: bool) -> ZipOpen {
 
 /// Enter / double click on a row.
 pub(super) unsafe fn activate(h: HWND, p: PathBuf, is_dir: bool) {
+    quicklook::close();
     // a namespace row of the desktop (Recycle Bin, This PC, Control Panel, Network): desk_sys opens it, the rest of
     // this function only ever sees real files
     if activate_row(h, &p) { return; }

@@ -270,5 +270,6 @@ pub(super) fn refresh() {
 mod layout;
 mod paint;
 mod snapshot;
+pub(crate) use snapshot::{paint_icon, paint_image};
 mod window;
 pub(super) use window::proc;

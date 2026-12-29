@@ -62,7 +62,7 @@ fn is_media(p: &Path) -> bool {
 
 /// Whether the file is on this disk, or only in the cloud: reading it would download it (#134), but the cloud has a small picture of it.
 /// None: it is neither, as a file in an archive.
-fn here(p: &Path) -> Option<bool> {
+pub(crate) fn here(p: &Path) -> Option<bool> {
     const CLOUD: u32 = 0x0040_0000; // RECALL_ON_DATA_ACCESS
     const AWAY: u32 = 0x1000 | 0x0004_0000; // OFFLINE, RECALL_ON_OPEN
     let has = fs::metadata(p).ok().filter(|m| m.is_file())?.file_attributes();

@@ -46,11 +46,14 @@ pub fn start_thumbs(main: isize) {
 }
 
 /// The item's picture, at most `size` on a side, as an HBITMAP the caller deletes. Blocks: for worker threads.
-pub fn image(path: &PathBuf, size: i32) -> Option<isize> {
+pub fn image(path: &PathBuf, size: i32) -> Option<isize> { image_in(path, (size, size)) }
+
+/// The same, fitted into `w` x `h`.
+pub fn image_in(path: &PathBuf, (cx, cy): (i32, i32)) -> Option<isize> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let bmp = SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(PCWSTR(wide(path).as_ptr()), None)
-            .and_then(|f| f.GetImage(SIZE { cx: size, cy: size }, SIIGBF_RESIZETOFIT));
+            .and_then(|f| f.GetImage(SIZE { cx, cy }, SIIGBF_RESIZETOFIT));
         CoUninitialize();
         bmp.ok().map(|b| b.0 as isize)
     }
