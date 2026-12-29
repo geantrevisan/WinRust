@@ -179,6 +179,20 @@ pub(super) fn bar_side_strips(side: winrust_common::style::Side, autohide: bool,
     }
 }
 
+/// The menu bar over the primary monitor (rect `b`): it keeps its strip while a fullscreen window hides it, so icons stay put.
+pub(super) fn menu_bar_strip(b: RECT, (sw, sh): (i32, i32)) -> i32 {
+    let thick = b.bottom - b.top;
+    // just made, it is one pixel until it gets its place
+    if b.top == 0 && (0..sw).contains(&b.left) && thick > 1 && thick <= sh / 4 { thick } else { 0 }
+}
+
+fn menu_bar() -> i32 {
+    let h = unsafe { FindWindowW(w("WinRustMenuBar").as_ptr(), ptr::null()) };
+    let mut b: RECT = unsafe { std::mem::zeroed() };
+    if h.is_null() || unsafe { GetWindowRect(h, &mut b) } == 0 { return 0; }
+    menu_bar_strip(b, unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) })
+}
+
 /// What the bar reserves at the top and bottom of the screen.
 pub(super) fn work_strips() -> (i32, i32) {
     let mut r: RECT = unsafe { std::mem::zeroed() };
@@ -233,9 +247,9 @@ pub(super) fn desk_sides() -> (i32, i32) {
     pad(raw)
 }
 
-/// Margins of the desktop's icon list, from the bar's real size: its reserved strip (any height, top or bottom).
+/// Margins of the desktop's icon list, from the bar's real size: its reserved strip (any height, top or bottom), or the menu bar's.
 /// The dock style reserves nothing but floats over the bottom edge, so it gets a fixed gap while topbar runs.
-pub(super) fn desk_top() -> i32 { work_strips().0 + ui::sc(8) }
+pub(super) fn desk_top() -> i32 { work_strips().0.max(menu_bar()) + ui::sc(8) }
 
 pub(super) fn desk_bottom() -> i32 {
     let (top, reserved) = work_strips();

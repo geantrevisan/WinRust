@@ -271,6 +271,11 @@ pub fn context_menu(x: i32) {
             Some(B::TaskMgr) => open(&wide(&format!(r"{}\System32\taskmgr.exe", std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))),
             Some(B::Lock) => crate::arrange::set_locked(!crate::arrange::locked()),
             Some(B::BarSettings) => crate::open_bar_settings(),
+            Some(B::BarButtons) => {
+                let host = PICK_HOST.get();
+                crate::buttons::hide::menu(x, None);
+                if let Host::Bar(bar) = host { move_menu(x, bar, crate::at_top()); }
+            }
             Some(B::QuickSettings) => crate::fly::toggle(crate::fly::Kind::Quick),
             Some(B::WinSettings) => open(&wide("ms-settings:")),
             Some(B::Personalization) => open(&wide("ms-settings:personalization")),

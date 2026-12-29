@@ -13,6 +13,8 @@ pub enum Item {
     TaskMgr,
     Lock,
     BarSettings,
+    /// Which buttons stand in front of the apps.
+    BarButtons,
     QuickSettings,
     WinSettings,
     Personalization,
@@ -34,8 +36,8 @@ pub enum Entry {
 use Item::*;
 
 /// The catalog in its default order: Windows 10 items first, then WinRust items.
-pub const CATALOG: [Item; 16] = [
-    Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, QuickSettings,
+pub const CATALOG: [Item; 17] = [
+    Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, BarButtons, QuickSettings,
     WinSettings, Personalization, DiskCleaner, Hardware, Opacity, Oxid, Purge, CloseBar,
 ];
 
@@ -53,6 +55,7 @@ pub fn key(i: Item) -> &'static str {
         TaskMgr => "taskmgr",
         Lock => "lock",
         BarSettings => "bars",
+        BarButtons => "buttons",
         QuickSettings => "quicksettings",
         WinSettings => "winset",
         Personalization => "person",
@@ -79,6 +82,7 @@ pub fn label(i: Item, op: u8) -> String {
         TaskMgr => t!("Диспетчер задач", "Task Manager", ar: "إدارة المهام", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器", es: "Administrador de tareas", de: "Task-Manager", fr: "Gestionnaire des tâches", tr: "Görev Yöneticisi", tw: "工作管理員", uk: "Диспетчер завдань", pl: "Menedżer zadań").to_string(),
         Lock => t!("Заблокировать панель", "Lock the taskbar", ar: "قفل شريط المهام", ja: "タスク バーをロック", pt: "Bloquear a barra de tarefas", zh: "锁定任务栏", es: "Bloquear la barra de tareas", de: "Leiste fixieren", fr: "Verrouiller la barre des tâches", tr: "Görev çubuğunu kilitle", tw: "鎖定工作列", ko: "작업 표시줄 잠금", uk: "Заблокувати панель", pl: "Zablokuj pasek zadań").to_string(),
         BarSettings => t!("Настройки панели", "Bar settings", ar: "إعدادات الشريط", ja: "バーの設定", pt: "Configurações da barra", zh: "任务栏设置", es: "Configuración de la barra", de: "Leisteneinstellungen", fr: "Paramètres de la barre", tr: "Çubuk ayarları", tw: "工作列設定", ko: "작업 표시줄 설정", uk: "Налаштування панелі", pl: "Ustawienia paska").to_string(),
+        BarButtons => t!("Кнопки панели", "Bar buttons", ar: "أزرار الشريط", ja: "バーのボタン", pt: "Botões da barra", zh: "任务栏按钮", es: "Botones de la barra", de: "Schaltflächen der Leiste", fr: "Boutons de la barre", tr: "Çubuk düğmeleri", tw: "工作列按鈕", ko: "작업 표시줄 단추", uk: "Кнопки панелі", pl: "Przyciski paska").to_string(),
         QuickSettings => t!("Быстрые параметры", "Quick settings", ar: "الإعدادات السريعة", zh: "快速设置", tw: "快速設定", es: "Configuración rápida", ja: "クイック設定", pt: "Configurações rápidas", uk: "Швидкі параметри", fr: "Paramètres rapides", de: "Schnelleinstellungen", tr: "Hızlı ayarlar", pl: "Szybkie ustawienia").to_string(),
         WinSettings => t!("Параметры Windows", "Windows Settings", ar: "إعدادات Windows", ja: "Windows の設定", pt: "Configurações do Windows", zh: "Windows 设置", es: "Configuración de Windows", de: "Windows-Einstellungen", fr: "Paramètres Windows", tr: "Windows Ayarları", tw: "Windows 設定", uk: "Параметри Windows", pl: "Ustawienia systemu Windows").to_string(),
         Personalization => t!("Персонализация", "Personalization", ar: "التخصيص", ja: "個人用設定", pt: "Personalização", zh: "个性化", es: "Personalización", de: "Personalisierung", fr: "Personnalisation", tr: "Kişiselleştirme", tw: "個人化", ko: "개인 설정", uk: "Персоналізація", pl: "Personalizacja").to_string(),

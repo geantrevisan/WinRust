@@ -20,7 +20,7 @@ pub(crate) enum MatchTier { UniqueStem = 1, RegisteredExe = 2, ExactAumid = 3 }
 pub(crate) struct WinCand {
     pub(crate) hwnd: isize, pub(crate) pid: u32, pub(crate) aumid: String, pub(crate) exe: String,
     pub(crate) cls: String, pub(crate) visible: bool, pub(crate) iconic: bool, pub(crate) app_style: bool,
-    pub(crate) w: i32, pub(crate) h: i32, pub(crate) z_order: usize,
+    pub(crate) w: i32, pub(crate) h: i32, pub(crate) z_order: usize, pub(crate) titled: bool,
 }
 
 fn is_shell_or_sink_class(cls: &str) -> bool {
@@ -41,12 +41,20 @@ pub(crate) fn parse_cmd_exe(cmd: &str) -> Option<String> {
     n.ends_with(".exe").then_some(n)
 }
 
+/// A browser's window names its profile ("Chrome.UserData.Profile2") where the site's notification says just "Chrome".
+/// `al` is in lower case. A site installed as an app ("Chrome._crx_…") is another app.
+fn profile_of(window: &str, al: &str) -> bool {
+    window.to_ascii_lowercase().strip_prefix(al).is_some_and(|rest| rest.starts_with(".userdata."))
+}
+
 /// Pure identity tier check. Windows declaring a conflicting explicit AUMID are never matched by exe or stem fallback.
 pub(crate) fn match_tier(c: &WinCand, aumid: &str, app: &str, reg_exes: &[String]) -> Option<MatchTier> {
     if is_shell_or_sink_class(&c.cls) { return None; }
-    if !c.visible && !c.iconic && !c.app_style && (c.w < 120 || c.h < 80) { return None; }
+    // a hidden window may be shown: only one that is an app's own, never a helper (Chrome's `crashpad_SessionEndWatcher` has a caption
+    // too, and came up as an empty white box)
+    if !c.visible && !c.iconic && (!c.app_style || !c.titled || c.w < 120 || c.h < 80) { return None; }
     let al = aumid.trim().to_ascii_lowercase();
-    if !al.is_empty() && !c.aumid.is_empty() { return c.aumid.eq_ignore_ascii_case(&al).then_some(MatchTier::ExactAumid); }
+    if !al.is_empty() && !c.aumid.is_empty() { return (c.aumid.eq_ignore_ascii_case(&al) || profile_of(&c.aumid, &al)).then_some(MatchTier::ExactAumid); }
     let exe_n = norm_exe(&c.exe);
     if !exe_n.is_empty() && reg_exes.iter().any(|r| r == &exe_n) { return Some(MatchTier::RegisteredExe); }
     if c.aumid.is_empty() && !exe_n.is_empty() && (exact_stem_matches(&exe_n, aumid) || exact_stem_matches(&exe_n, app)) {
@@ -129,7 +137,7 @@ unsafe fn enum_candidates() -> Vec<WinCand> {
             let (visible, iconic) = (IsWindowVisible(h) != 0, IsIconic(h) != 0);
             let app_style = (st & (WS_CAPTION | WS_THICKFRAME)) != 0 || ex & WS_EX_APPWINDOW != 0;
             if visible || iconic || app_style {
-                ctx.out.push(WinCand { hwnd: h as isize, pid, aumid: apps::win_aumid(h), exe: apps::exe_of(h), cls, visible, iconic, app_style, w: r.right - r.left, h: r.bottom - r.top, z_order: *ctx.z });
+                ctx.out.push(WinCand { hwnd: h as isize, pid, aumid: apps::win_aumid(h), exe: apps::exe_of(h), cls, visible, iconic, app_style, w: r.right - r.left, h: r.bottom - r.top, titled: GetWindowTextLengthW(h) > 0, z_order: *ctx.z });
                 *ctx.z += 1;
             }
         }
@@ -252,7 +260,7 @@ fn run_activation(trays: &[TraySnap], aumid: &str, app: &str, title: &str) -> is
 mod tests {
     use super::*;
     fn cand(hwnd: isize, aumid: &str, exe: &str, cls: &str, vis: bool, iconic: bool, z: usize) -> WinCand {
-        WinCand { hwnd, pid: hwnd as u32, aumid: aumid.into(), exe: exe.into(), cls: cls.into(), visible: vis, iconic, app_style: true, w: 1200, h: 800, z_order: z }
+        WinCand { hwnd, pid: hwnd as u32, aumid: aumid.into(), exe: exe.into(), cls: cls.into(), visible: vis, iconic, app_style: true, w: 1200, h: 800, z_order: z, titled: true }
     }
 
     #[test]
@@ -268,6 +276,22 @@ mod tests {
         assert_eq!(match_tier(&other, "Microsoft.VisualStudioCode", "Visual Studio Code", &reg), None);
         assert_eq!(match_tier(&dbc, "DiscordBotClient", "DiscordBotClient", &[]), Some(MatchTier::UniqueStem));
         assert_eq!(match_tier(&sink, "com.discord.libdiscord", "Discord", &[]), None);
+    }
+
+    #[test]
+    fn a_sites_notification_finds_the_browser_and_never_shows_its_hidden_helpers() {
+        let exe = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        let reg = vec![norm_exe(exe)];
+        let helper = WinCand { w: 136, h: 39, titled: false, ..cand(1, "", exe, "crashpad_SessionEndWatcher", false, false, 0) };
+        let browser = cand(2, "Chrome.UserData.Profile2", exe, "Chrome_WidgetWin_1", true, true, 1);
+        let site = cand(3, "Chrome._crx_abc.UserData.Profile2", exe, "Chrome_WidgetWin_1", true, false, 2);
+        let pick = |c: &[WinCand], id: &str| pick_best_window(c, id, "Google Chrome", &reg).map(|w| w.hwnd);
+        assert_eq!(pick(&[helper.clone(), browser.clone(), site.clone()], "Chrome"), Some(2));
+        assert_eq!(pick(&[helper.clone(), browser, site], "Chrome._crx_abc.UserData.Profile2"), Some(3));
+        assert_eq!(pick(std::slice::from_ref(&helper), "Chrome"), None);
+        assert_eq!(pick(&[WinCand { w: 1200, h: 800, ..helper }], "Chrome"), None, "no title: still a helper");
+        let tray_app = cand(4, "", r"C:\App\Chat.exe", "Main", false, false, 0);
+        assert_eq!(pick_best_window(&[tray_app], "", "Chat", &[]).map(|w| w.hwnd), Some(4), "an app closed to the tray still opens");
     }
 
     #[test]

@@ -56,12 +56,15 @@ pub(crate) unsafe fn desktops_menu(x: i32) {
         items.push(fly::MItem::new(t!("Закрыть этот рабочий стол", "Close this desktop", ar: "إغلاق سطح المكتب هذا", ja: "このデスクトップを閉じる", pt: "Fechar esta área de trabalho", zh: "关闭此桌面", es: "Cerrar este escritorio", de: "Diesen Desktop schließen", fr: "Fermer ce bureau", tr: "Bu masaüstünü kapat", tw: "關閉此桌面", ko: "이 데스크톱 닫기", uk: "Закрити цей робочий стіл", pl: "Zamknij ten pulpit")).hint("Ctrl+Win+F4"));
     }
     items.push(fly::MItem::new(t!("Представление задач", "Task View", ar: "عرض المهام", ja: "タスク ビュー", pt: "Visão de Tarefas", zh: "任务视图", es: "Vista de tareas", de: "Aktive Anwendungen", fr: "Affichage des tâches", tr: "Görev Görünümü", tw: "工作檢視", ko: "작업 보기", uk: "Подання завдань", pl: "Widok zadań")).hint("Win+Tab").sep());
+    items.push(buttons::hide::hide_row());
+    let last = items.len() - 1;
     let title = t!("Рабочие столы", "Desktops", ar: "أسطح المكتب", ja: "デスクトップ", pt: "Áreas de trabalho", zh: "桌面", es: "Escritorios", de: "Desktops", fr: "Bureaux", tr: "Masaüstleri", tw: "桌面", ko: "데스크톱", uk: "Робочі столи", pl: "Pulpity");
     let sub = t!("Колесо мыши на кнопке тоже переключает", "The mouse wheel on the button switches too", ar: "عجلة الماوس على الزر تبدّل أيضًا", ja: "ボタン上のホイールでも切り替え", pt: "A roda do mouse no botão também alterna", zh: "在按钮上滚动滚轮也可切换", es: "La rueda del ratón en el botón también cambia", de: "Auch per Mausrad auf der Schaltfläche wechseln", fr: "La molette sur le bouton change aussi de bureau", tr: "Düğme üzerinde fare tekerleği de geçiş yapar", tw: "在按鈕上捲動滾輪也可切換", ko: "버튼 위에서 마우스 휠로도 전환", uk: "Коліщатко миші на кнопці також перемикає", pl: "Kółko myszy na przycisku też przełącza");
     fly::menu(x, Some((null_mut(), "\u{E7C4}", title.to_string(), sub.to_string())), items, move |i| match i {
         i if i < count => step_desktops(i as isize - cur as isize),
         i if i == count => keys(&[VK_CONTROL, VK_LWIN, b'D' as u16]),
         i if i == count + 1 && count > 1 => keys(&[VK_CONTROL, VK_LWIN, VK_F4]),
+        i if i == last => buttons::hide::hide(TASKVIEW),
         _ => keys(&[VK_LWIN, VK_TAB]),
     });
 }

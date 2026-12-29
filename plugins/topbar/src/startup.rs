@@ -127,6 +127,8 @@ pub(super) fn run() {
                 settings::bar_settings();
             } else if p == "bar-menu" {
                 fly::context_menu(barmon::width() / 2);
+            } else if p == "bar-buttons" {
+                buttons::hide::menu(barmon::width() / 2, Some(GEAR));
             } else if p == "menu" {
                 // an app button's menu with three windows, laid out like app_menu's; nothing in it acts
                 let row = |t: &str| fly::MItem::new(t).closable();

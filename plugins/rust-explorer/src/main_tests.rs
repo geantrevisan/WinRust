@@ -125,6 +125,17 @@ mod tests {
     }
 
     #[test]
+    fn the_first_row_of_icons_starts_below_the_menu_bar() {
+        let r = |left, top, right, bottom| super::RECT { left, top, right, bottom };
+        let strip = |b| super::menu_bar_strip(b, (1920, 1080));
+        assert_eq!(strip(r(0, 0, 1920, 28)), 28);
+        assert_eq!(strip(r(48, 0, 1920, 28)), 28, "beside a bar on the left");
+        assert_eq!(strip(r(0, 0, 1, 1)), 0, "just made, not placed yet");
+        assert_eq!(strip(r(-1920, 0, 0, 28)), 0, "over another monitor");
+        assert_eq!(strip(r(0, 1080, 1920, 1108)), 0, "over a monitor below");
+    }
+
+    #[test]
     fn desktop_follows_the_bars_current_edge() {
         use winrust_common::style::{Side, Style};
         let top = super::RECT { left: 0, top: 0, right: 1920, bottom: 34 };

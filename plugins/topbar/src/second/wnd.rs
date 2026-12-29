@@ -126,7 +126,8 @@ unsafe fn right_click(hwnd: HWND, x: i32, y: i32) {
         CLOCK => clock_menu(cx),
         0 => start_menu(cx),
         i if i > 0 => return app_menu_on(hwnd, i, Some((cx, hwnd, top))),
-        _ => return, // Search has none, as on the primary bar; a tray icon's own menu comes from the icon itself on WM_RBUTTONUP
+        SEARCH => crate::buttons::hide::second_search(cx),
+        _ => return, // a tray icon's own menu comes from the icon itself on WM_RBUTTONUP
     }
     fly::move_menu(cx, hwnd, top);
 }

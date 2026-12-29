@@ -233,6 +233,7 @@ thread_local! {
     static LIST_OFFSET: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
     static CHECK_WORK_AREA: Cell<bool> = const { Cell::new(true) };
     static LAST_WORK_AREAS: std::cell::RefCell<Vec<RECT>> = const { std::cell::RefCell::new(Vec::new()) };
+    static LAST_TOP: Cell<i32> = const { Cell::new(0) }; // `desk_top` the icons were placed with: the menu bar comes after the work area
     static WPE_POLL_LEFT: Cell<u8> = const { Cell::new(0) };
 }
 
@@ -273,6 +274,7 @@ pub fn place_list(list: HWND) {
     let (vx, vy, width, height) = virt();
     let mut areas = current_areas(vx, vy);
     LAST_WORK_AREAS.with_borrow_mut(|last| last.clone_from(&areas));
+    LAST_TOP.set(desk_top());
     let b = work_bounds(&areas, width, height);
     LIST_OFFSET.set((b.left, b.top));
     unsafe { MoveWindow(list, b.left, b.top, b.right - b.left, b.bottom - b.top, 1) };
@@ -299,7 +301,7 @@ pub fn check_work_area(list: HWND) {
         let mut r = RECT::default();
         if areas.is_empty() || unsafe { GetWindowRect(list, &mut r) } == 0 { return; }
         let actual = RECT { left: r.left - vx, top: r.top - vy, right: r.right - vx, bottom: r.bottom - vy };
-        if LAST_WORK_AREAS.with_borrow(|last| placement_matches(last, &areas, actual, width, height)) { return; }
+        if LAST_TOP.get() == desk_top() && LAST_WORK_AREAS.with_borrow(|last| placement_matches(last, &areas, actual, width, height)) { return; }
     }
     CHECK_WORK_AREA.set(false);
     super::place_desk_list(list);

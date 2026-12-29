@@ -18,7 +18,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `bar_proc.rs` | main bar window procedure (`wndproc`). |
 | `bar_state.rs` | core bar constants, option table, and shared thread-local/atomic state. |
 | `bar_timer.rs` | `WM_TIMER` dispatch for the main bar window. |
-| `buttons/` | the window list, the buttons, their order, layout and hit testing. `lead.rs`: the system items (Start, search, Task View, bin, gear) and their order, saved in `%APPDATA%\topbar-system-order.txt`; `carry.rs`: hold, drag and drop of an item, which pins a running app dropped among the pins; `drag.rs`: the sliding of the others. |
+| `buttons/` | the window list, the buttons, their order, layout and hit testing. `hide.rs`: hiding them from a right click and from "Bar buttons" in the bar's menu. `lead.rs`: the system items (Start, search, Task View, bin, gear) and their order, saved in `%APPDATA%\topbar-system-order.txt`; `carry.rs`: hold, drag and drop of an item, which pins a running app dropped among the pins; `drag.rs`: the sliding of the others. |
 | `clip.rs` + `clip/` | Win+Shift+S: interactive snip overlay (`actions.rs`, `capture.rs`, `draw.rs`, `input.rs`, `paint_view.rs`, `text_tool.rs`, `wnd.rs`), Region/Window/Full, inline annotations (Pen/Box/Ellipse/Arrow/Text/Blur/Redact), Pin, Edit, Save, OCR, Copy. Win+Shift+R opens it on Video: the selection is recorded by `rec.rs`. `topbar --clip [video]` opens it without a bar. |
 | `clip/ui.rs` | Pure layout, hit-testing, and geometry for the snip overlay (host-tested). |
 | `clock.rs` | clock texts, their settings, and the Discord badge. |

@@ -19,6 +19,7 @@ mod status;
 mod toast_gate;
 mod drag;
 mod corner;
+pub(crate) mod hide;
 mod lead;
 mod carry;
 mod layout;
