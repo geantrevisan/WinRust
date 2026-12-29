@@ -50,5 +50,7 @@ pub(crate) use settings::{
 };
 pub(crate) use release_targets::StaleCheck;
 pub(crate) use watch::{
-    NEWER, autoupdate_watch, current, internet_online, look_for_update, metered, NOTIFY_SUPPRESSED,
+    NEWER, autoupdate_watch, current, internet_online, look_for_update, NOTIFY_SUPPRESSED,
 };
+#[cfg(debug_assertions)]
+pub(crate) use watch::metered; // the status line of a debug build
