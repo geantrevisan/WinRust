@@ -36,6 +36,7 @@ pub(crate) const POW_R: i32 = -15; // Restart button next to the clock (#173)
 pub(crate) const POW_S: i32 = -16; // Shut down button
 pub(crate) const POW_H: i32 = -19; // Hibernate button, next to them where the PC can hibernate
 pub(crate) const CPU_METER: i32 = -18;
+pub(crate) const FOCUS: i32 = -43; // the pill with the time "Do not disturb" has left
 pub(crate) const KEYB: i32 = -17; // touch keyboard button, in the same pill (#195)
 pub(crate) const DEV_I: i32 = -31; // the connected devices' batteries, at the end of the system pill
 pub(crate) const BELL: i32 = -30; // the macOS style's notification bell, left of the clock (clear of WinRust's own ids, which grow downwards)

@@ -157,6 +157,7 @@ fn main() {
     let arg1 = args.get(1).map(String::as_str);
     let start = start_page(arg1);
     let app_query = start_app_query(start, args.get(2).map(String::as_str));
+    let card = args.get(2).filter(|_| start == Some(TOPBAR_PAGE)).and_then(|n| topbar_opts::named_view(n));
     let class = wide("WinRustSettings");
     let apply_ver = arg1.and_then(winrust_common::install::parse_apply_uri);
     let dev_action = arg1.and_then(winrust_common::install::parse_dev_uri);
@@ -170,7 +171,7 @@ fn main() {
             let starting = !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS;
             let guard = (!h.is_null()).then(|| OwnedHandle::from_raw_handle(h));
             let old = FindWindowW(class.as_ptr(), null());
-            if !old.is_null() && mini::reuse(old, start, app_query.as_deref()) { return; }
+            if !old.is_null() && mini::reuse(old, start, card, app_query.as_deref()) { return; }
             if starting && old.is_null() { return; } // two quick clicks before the first window exists
             guard
         }
@@ -228,6 +229,7 @@ fn main() {
         if !mini::active() { overview::refresh(); bt::refresh(ping); }
         if let Some(page) = start {
             goto(hwnd, page); // reads the page fresh and starts what it needs (a Wi-Fi scan, the Bluetooth lists)
+            if let Some(c) = card { topbar_opts::open_named(hwnd, c); }
             if dev_action.is_some() { rows::handle_dev_notice(); }
             if let Some(q) = app_query.as_deref() {
                 apply_app_query(hwnd, q);

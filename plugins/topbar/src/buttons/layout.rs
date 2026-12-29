@@ -177,7 +177,8 @@ pub(crate) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         return system_hit(d);
     }
     if on(l.wid) {
-        return if x < l.wid.0 + widgets::meter_width() { CPU_METER } else { NONE };
+        let at = x - l.wid.0 - widgets::meter_width();
+        return if at < 0 { CPU_METER } else if at < widgets::focus_width() { FOCUS } else { NONE };
     }
     if on(l.apps) {
         // no chevron when nothing is hidden: the first kept icon then sits in its slot

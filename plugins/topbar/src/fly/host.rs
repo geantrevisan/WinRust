@@ -63,6 +63,11 @@ pub(super) unsafe fn tile_menu(head: Option<(HICON, &'static str, String, String
     }
 }
 
+/// For how long "Do not disturb" is on.
+pub(super) unsafe fn quiet_menu() {
+    tile_menu(None, crate::quiet::choices(), |i| unsafe { crate::quiet::choose(i) });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

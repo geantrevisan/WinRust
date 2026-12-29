@@ -126,7 +126,8 @@ pub(super) unsafe fn show_late(title: &str, body: &str) -> bool {
 pub(crate) unsafe fn drain_and_show() {
     let items: Vec<ToastCard> = INBOX.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect();
     for card in items {
-        present_card(card);
+        if card.source != ToastSource::TrayBalloon { present_card(card); }
+        else if let Some(card) = notice::from_tray(card) { present_card(card); }
     }
     let fresh: Vec<notif::Note> = notif::FRESH.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect();
     let batch: Vec<_> = {
@@ -159,10 +160,11 @@ pub(crate) unsafe fn flush_pending() {
 }
 
 pub(crate) unsafe fn push_app(id: u32, aumid: String, app: String, title: String, body: String, time: String) {
+    let Some(shown) = notice::decide(&aumid, &title, &body) else { return };
     let (ask, picture) = crate::native_toast::of(&title, &body);
-    let body = if opt(Opt::NoToastText) != 0 { String::new() } else { body };
+    let body = if opt(Opt::NoToastText) != 0 || !shown.text { String::new() } else { body };
     let card = ToastCard::new(ToastSource::App { notif_id: id, aumid }, app, title, body, time, super::reply::card_ms().max(DEFAULT_TIMEOUT_MS));
-    present_card(ToastCard { ask, picture, ..card });
+    present_card(ToastCard { ask, picture, through: shown.through, ..card });
     let visible = HOST.with_borrow(|h| h.shown && h.queue.visible.iter().any(|c| {
         !c.leaving && matches!(c.source, ToastSource::App { notif_id, .. } if notif_id == id)
     }));

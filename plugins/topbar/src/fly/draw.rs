@@ -257,7 +257,7 @@ pub(super) unsafe fn tile_faces() -> (i32, [bool; TILES as usize], [(&'static st
         ("\u{E7F4}", t!("Проецировать", "Project", ar: "العرض", ja: "表示", pt: "Projetar", zh: "投影", es: "Proyectar", de: "Projizieren", fr: "Projeter", tr: "Yansıt", tw: "投影", uk: "Проєктувати", pl: "Wyświetlanie").to_string(), String::new()),
         ("\u{E705}", "VPN".to_string(), vpn_sub),
         ("\u{E793}", t!("Режим Windows", "Windows mode", ar: "وضع Windows", zh: "深浅色模式", tw: "深淺色模式", ja: "Windows のモード", pt: "Modo do Windows", cs: "Režim Windows", es: "Modo de Windows", de: "Windows-Modus", fr: "Mode Windows", tr: "Windows modu", ko: "Windows 모드", uk: "Режим Windows", pl: "Tryb Windows").to_string(), mode.to_string()),
-        ("\u{E7ED}", t!("Не беспокоить", "Do not disturb", ar: "عدم الإزعاج", ja: "応答不可", pt: "Não incomodar", zh: "勿扰", cs: "Nerušit", es: "No molestar", de: "Nicht stören", fr: "Ne pas déranger", tr: "Rahatsız etmeyin", tw: "勿擾模式", ko: "방해 금지", uk: "Не турбувати", pl: "Nie przeszkadzać").to_string(), onoff(Some(crate::quiet::on()))),
+        ("\u{E7ED}", crate::quiet::name().to_string(), Some(crate::quiet::end_text()).filter(|s| !s.is_empty()).unwrap_or_else(|| onoff(Some(crate::quiet::on())))),
     ];
     (q, states, tiles)
 }

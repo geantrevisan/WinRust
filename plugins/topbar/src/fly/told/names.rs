@@ -85,6 +85,7 @@ impl Names {
             Act::WifiMore => more(0),
             Act::BtMore => more(1),
             Act::NightMenu => more(7),
+            Act::QuietMenu => more(11),
             Act::VpnApp => more(9),
             Act::VpnQuit => button(t!("Закрыть VPN", "Close the VPN", pt: "Fechar a VPN", es: "Cerrar la VPN", zh: "关闭 VPN", tw: "關閉 VPN")),
             Act::BtDev(i) => BT_DEVS.with_borrow(|v| v.get(i).map(|d| (Role::Line, d.name.clone(), String::new(), State::Selected(d.connected)))),

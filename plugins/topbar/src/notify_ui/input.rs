@@ -201,6 +201,22 @@ unsafe fn press_target_at(sx: i32, sy: i32) -> Option<PressTarget> {
     })
 }
 
+/// Right button on a card: how its app may notify.
+unsafe fn card_menu(hwnd: HWND, pt: POINT) {
+    let Some((uid, _)) = actionable_card_at(pt.x, pt.y) else { return };
+    let card = HOST.with_borrow_mut(|h| {
+        let c = h.queue.visible.iter_mut().find(|c| c.uid == uid)?;
+        let id = match &c.source {
+            ToastSource::App { aumid, .. } => aumid.clone(),
+            ToastSource::TrayBalloon => notice::tray_id(&c.app),
+            _ => return None,
+        };
+        c.remaining_ms = c.remaining_ms.max(c.timeout_ms as f32); // it does not leave under the menu
+        Some((id, c.app.clone(), c.title.clone()))
+    });
+    if let Some((id, app, title)) = card.filter(|c| !c.0.is_empty()) { notice::menu(hwnd, &id, &app, &title); }
+}
+
 pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
@@ -276,6 +292,12 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
                 None if down.is_some() => tick_and_render(hwnd),
                 None => {}
             }
+            0
+        }
+        WM_RBUTTONUP => {
+            let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
+            ClientToScreen(hwnd, &mut pt);
+            card_menu(hwnd, pt);
             0
         }
         WM_KEYDOWN => {

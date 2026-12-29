@@ -85,12 +85,13 @@ pub(crate) struct ToastCard {
     pub(crate) feedback: Option<String>,
     pub(crate) ask: Option<Ask>,
     pub(crate) picture: Option<Picture>,
+    pub(crate) through: bool, // it comes while "Do not disturb" is on too
 }
 
 impl ToastCard {
     pub(crate) fn new(source: ToastSource, app: String, title: String, body: String, time: String, timeout_ms: u64) -> Self {
         let timeout_ms = timeout_ms.max(1000);
-        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, hovered: false, feedback: None, ask: None, picture: None }
+        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, hovered: false, feedback: None, ask: None, picture: None, through: false }
     }
 
     /// Its time does not run: the pointer is on it, or it can still be answered (Windows decides how long).

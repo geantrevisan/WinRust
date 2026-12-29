@@ -166,6 +166,17 @@ pub(crate) fn open_view(page: usize, title: &str) {
     }
 }
 
+/// The card of the taskbar page that a program names when it opens this window there ("topbar notices").
+pub(crate) fn named_view(name: &str) -> Option<usize> {
+    let v = match name { "notices" => TopbarView::Notices, _ => return None };
+    VIEWS.iter().position(|&x| x == v)
+}
+pub(crate) unsafe fn open_named(hwnd: HWND, i: usize) {
+    let Some(&v) = VIEWS.get(i) else { return };
+    VIEW.set(v);
+    unsafe { refresh_page(hwnd) };
+}
+
 pub(super) fn grid_cols(area_logical: i32) -> usize {
     if area_logical < 420 { 1 } else { 2 }
 }

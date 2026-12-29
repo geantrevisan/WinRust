@@ -87,6 +87,7 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
         }
         // WinRust Settings, as asked (#852); the bar's own settings are on right-click. Without it: the bar's.
         TOOLS if left => fly::toggle_click(fly::Kind::Tools),
+        FOCUS => quiet::menu(tip_cx(&bar_layout(BAR.load(Relaxed) as HWND), FOCUS)),
         TOOLS => {}
         GEAR => {
             AllowSetForegroundWindow(u32::MAX); // else it opens behind the window in front

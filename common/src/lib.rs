@@ -48,6 +48,7 @@ pub mod mft_read;
 pub mod mft_runs;
 pub mod mods;
 pub mod net_trace;
+pub mod notice_rules;
 pub mod numbers;
 pub mod frames;
 pub mod hdr;

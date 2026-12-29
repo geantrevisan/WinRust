@@ -194,6 +194,8 @@ pub(crate) enum Cmd {
     ResetColors,
     OpenPage(usize),
     BarAction(u8),
+    NoticeApp(String, String), // how this app (id, name) may notify: a menu
+    NoticeWords, // asks for the people and words that always come through
     UiFont,
     ResetUiFont,
     /// Opens Windows Settings > Default apps on the page of this registered app; `true`: it is already the default.
@@ -261,6 +263,8 @@ pub(crate) enum Prompt {
     NightSchedule,
     /// Custom DNS servers for the selected adapter (prefill text).
     Dns(String),
+    /// The people and words whose notifications always show, with commas between them (prefill text).
+    NoticeWords(String),
     /// Manual IPv4 address, prefix length, and optional gateway for the selected adapter (prefill text).
     Ipv4(String),
 }

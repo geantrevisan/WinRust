@@ -113,9 +113,28 @@ fn left_on_bar(s: &str, above: impl Fn(&str) -> bool) -> Option<String> {
     (!kept.is_empty()).then(|| kept.join("\n"))
 }
 
+/// The pill of a timed "Do not disturb": a moon and what is left. It comes before the readings.
+fn focus_pill() -> Option<String> {
+    use winrust_common::mods::parts::{Icon, Part, encode};
+    crate::quiet::countdown().map(|left| encode(&[Part::Icon(Icon::Moon), Part::Text(left)], 20))
+}
+
+/// The width of that pill with the gap before it, 0 while there is none.
+pub(crate) fn focus_width() -> i32 {
+    let t = texts();
+    if vert() || focus_pill().is_none() || t.first().is_none_or(|s| !s.contains("imoon")) { return 0; }
+    unsafe {
+        let [_, f_small, _, _] = bar_fonts();
+        let dc = CreateCompatibleDC(null_mut());
+        let w = slots(dc, f_small, &t).first().copied().unwrap_or(0) + sc(GAP);
+        DeleteDC(dc);
+        w
+    }
+}
+
 fn own() -> (Vec<String>, bool) {
     let mut changed = false;
-    let mut v = Vec::new();
+    let mut v = Vec::from_iter(focus_pill());
     let mut cpu: Option<String> = None;
     if crate::opt(Opt::CpuWidget) != 0 {
         let now = cpu_times();

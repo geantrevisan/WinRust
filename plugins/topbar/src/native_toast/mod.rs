@@ -22,6 +22,7 @@ const LATE_MS: u64 = 1500; // a banner nobody took by now is shown
 const OWED_LATE_MS: u64 = 700; // or goes to its card, when that was shown before: Windows shows one notification after the other
 const WAIT_MS: u64 = 1200; // how long a new notification waits for its banner
 const OWED_MS: u64 = 60_000; // how late a banner may still come for a card that did not wait any longer
+const MUTED_MS: u64 = 5000; // the banner of a muted notification comes within this time
 const LOCATION: u32 = 0x800B; // EVENT_OBJECT_LOCATIONCHANGE
 
 static TAKE: AtomicBool = AtomicBool::new(false); // our cards replace the banners
@@ -30,6 +31,7 @@ static SHOWN: AtomicBool = AtomicBool::new(false); // the banner on the screen i
 static UP_SINCE: AtomicU64 = AtomicU64::new(0); // when the banner came up, 0 = none
 static TAKEN_AT: AtomicU64 = AtomicU64::new(0); // when a card last took a banner's place
 static OWED_AT: AtomicU64 = AtomicU64::new(0); // when a card was shown before its banner
+static MUTED_AT: AtomicU64 = AtomicU64::new(0); // when a notification came that the user muted
 static HOOKED: AtomicIsize = AtomicIsize::new(0); // the process whose moves are followed
 
 thread_local! {
@@ -182,6 +184,7 @@ unsafe fn show_untaken() {
                     keep_pictures(w, &seen, &notes);
                     live::add(&seen, &notes, true);
                 }
+                _ if now_ms().saturating_sub(MUTED_AT.load(Relaxed)) < MUTED_MS => {}
                 _ => {
                     reveal(w);
                     continue;
@@ -224,6 +227,13 @@ fn windows_quiet() -> bool {
     let (mut stamp, mut profile, mut size) = (0u32, 0u32, 4u32);
     let ok = unsafe { NtQueryWnfStateData(&QUIET_HOURS_PROFILE, null(), null(), &mut stamp, &mut profile, &mut size) } >= 0;
     ok && size == 4 && matches!(profile, 1 | 2)
+}
+
+/// A notification came that the user does not want to see: its banner stays hidden, now or when it comes.
+pub(crate) fn swallow() {
+    if !TAKE.load(Relaxed) { return; }
+    let now = unsafe { now_ms() };
+    for at in [&MUTED_AT, &OWED_AT, &TAKEN_AT] { at.store(now, Relaxed); }
 }
 
 /// The buttons and the reply field of a notification are on the card (a setting).

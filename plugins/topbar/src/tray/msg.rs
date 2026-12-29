@@ -199,7 +199,7 @@ pub(super) unsafe fn tray_msg(d: &[u8]) -> (bool, bool) {
     });
     if let Some(note) = said.filter(|_| crate::toast_enabled(opt(Opt::NoToasts))) {
         shared::spawn(move || {
-            if notif::welcome() {
+            if !quiet::closed() && notif::quns_allows_toast(notif::current_quns()) { // its own rule decides about the card
                 let time = clock::short_time_now();
                 let src_app = note.app.clone();
                 notify_ui::enqueue(notify_ui::ToastCard::new(notify_ui::ToastSource::TrayBalloon, src_app, note.app, note.text, time, notify_ui::model::DEFAULT_TIMEOUT_MS));

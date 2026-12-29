@@ -30,7 +30,7 @@ fn banner_off(aumid: &str) -> bool {
 pub(crate) fn set_pop_allowed(allow: bool) { POP_ALLOWED.store(allow, Relaxed); }
 pub(crate) fn watcher_active() -> bool {
     (POP_ALLOWED.load(Relaxed) || (crate::mac_dock() && crate::i18n::style::glass_cfg().bell))
-        && !crate::quiet::on() && !super::FULLSCREEN.load(Relaxed)
+        && !crate::quiet::closed() && !super::FULLSCREEN.load(Relaxed)
 }
 
 #[derive(Clone, PartialEq)]
@@ -222,7 +222,10 @@ fn poll_inner(pop: bool, from_event: bool, src: &'static str, origin: Instant) -
         let fresh_count = new.as_ref().map_or(0, Vec::len);
         let quns_opt = current_quns();
         let quiet = crate::quiet::on();
-        let allow = pop && fresh_count > 0 && !quiet && quns_allows_toast(quns_opt)
+        let new = new.map(crate::notice::sift); // their apps' own rules, and "Do not disturb"
+        let kept = new.as_ref().map_or(0, Vec::len);
+        if pop && !quiet && kept < fresh_count { crate::native_toast::swallow(); } // Windows' banner of a muted app stays away too
+        let allow = pop && kept > 0 && quns_allows_toast(quns_opt)
             && unsafe { crate::native_toast::leaves_card(&new.iter().flatten().map(|n| crate::notify_ui::toast_texts(n.id)).collect::<Vec<_>>(), new.iter().flatten().all(|n| banner_off(&n.aumid))) };
         if let Some(new) = new && allow {
             FRESH.lock().unwrap_or_else(|e| e.into_inner()).extend(take_fresh_batch(new));

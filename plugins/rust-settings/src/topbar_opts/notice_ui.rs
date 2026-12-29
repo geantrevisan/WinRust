@@ -53,6 +53,7 @@ pub(super) fn rows() -> Vec<Row> {
         sw_h::<116>(t!("Текст сообщения", "Message text", pt: "Texto da mensagem", es: "Texto del mensaje", zh: "消息内容", tw: "訊息內容"),
             t!("Без него видно только, кто написал", "When off, only who wrote is shown", pt: "Desligado, aparece só quem mandou", es: "Desactivado, solo se ve quién escribe", zh: "关闭后仅显示发送者", tw: "關閉後僅顯示傳送者")),
     ]);
+    v.extend(super::notice_apps::rows());
     if preview::has_battery() {
         v.push(sw_h::<43>(t!("Предупреждать о низком заряде батареи", "Warn when the battery is low", ar: "التحذير عند انخفاض البطارية", ja: "バッテリー残量が少ないときに警告", pt: "Avisar quando a bateria estiver fraca", zh: "电池电量不足时提醒", es: "Avisar cuando la batería esté baja", tw: "電池電量不足時提醒", uk: "Попереджати про низький заряд батареї", fr: "Avertir lorsque la batterie est faible", de: "Bei niedrigem Akkustand warnen", tr: "Pil düşükken uyar", pl: "Ostrzegaj o niskim poziomie baterii"),
             t!("При 15% и 10%, без Проводника", "At 15% and 10%, when Explorer isn't running", ar: "عند 15% و10%، عندما لا يكون Explorer قيد التشغيل", zh: "在 15% 和 10% 时提醒（无资源管理器时）", tw: "於 15% 和 10% 時提醒（無檔案總管時）", es: "Al 15% y 10%, sin el Explorador", ja: "15%と10%で通知（エクスプローラー非実行時）", pt: "Em 15% e 10%, sem o Explorer", uk: "При 15% і 10%, без Провідника", fr: "À 15 % et 10 %, quand l’Explorateur ne tourne pas", de: "Bei 15 % und 10 %, wenn der Explorer nicht läuft", tr: "%15 ve %10'da, Gezgin çalışmıyorken", pl: "Przy 15% i 10%, gdy Eksplorator nie działa")));

@@ -115,7 +115,7 @@ pub(crate) unsafe fn register(hwnd: HWND) {
 
 /// A second launch only focuses the window and restarts the pulse. Page links
 /// carry an index, never an address in another process.
-pub(crate) unsafe fn reuse(old: HWND, page: Option<usize>, app_query: Option<&str>) -> bool {
+pub(crate) unsafe fn reuse(old: HWND, page: Option<usize>, card: Option<usize>, app_query: Option<&str>) -> bool {
     unsafe {
         let ours = !GetPropW(old,wide(PROP).as_ptr()).is_null();
         if !ours && page.is_some() { return false; }
@@ -137,7 +137,7 @@ pub(crate) unsafe fn reuse(old: HWND, page: Option<usize>, app_query: Option<&st
                     }
                 }
             }
-            PostMessageW(old,REOPEN,page.map_or(0, |p| p+1),0);
+            PostMessageW(old,REOPEN,page.map_or(0, |p| p+1),card.map_or(0, |c| c as isize+1));
         }
         true
     }
@@ -171,6 +171,7 @@ pub(crate) unsafe fn message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Op
                         sidebar::close_search(hwnd);
                         goto(hwnd,wp-1);
                     }
+                    if wp-1 == TOPBAR_PAGE && lp > 0 { topbar_opts::open_named(hwnd, lp as usize-1); }
                 }
                 if IsIconic(hwnd)==0 && IsWindowVisible(hwnd)!=0 { motion::pulse(hwnd); }
                 return Some(0);

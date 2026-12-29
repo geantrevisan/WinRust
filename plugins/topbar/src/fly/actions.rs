@@ -220,6 +220,7 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             11 => crate::quiet::toggle(),
             _ => {}
         },
+        Act::QuietMenu => quiet_menu(),
         Act::NightMenu => {
             let now = if crate::quick::night_light() == Some(true) { crate::quick::night_kelvin() } else { 0 };
             let mut items = vec![MItem::new(t!("Выкл.", "Off", ar: "إيقاف", ja: "オフ", pt: "Desligado", zh: "关", es: "Desactivado", de: "Aus", fr: "Désactivé", tr: "Kapalı", tw: "關閉", uk: "Вимк.", pl: "Wył.")).on(now == 0)];
