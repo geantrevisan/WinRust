@@ -64,6 +64,7 @@ mod sidebar;
 mod draw;
 mod input;
 mod keys;
+mod reader;
 mod pick_keys;
 mod prompts;
 use labels::*;
@@ -188,6 +189,7 @@ fn main() {
         let inst = GetModuleHandleW(null());
         let wc = WNDCLASSW { style: 0, lpfnWndProc: Some(proc), cbClsExtra: 0, cbWndExtra: 0, hInstance: inst, hIcon: LoadIconW(inst, 1 as _), hCursor: LoadCursorW(null_mut(), IDC_ARROW), hbrBackground: null_mut(), lpszMenuName: null(), lpszClassName: class.as_ptr() };
         RegisterClassW(&wc);
+        chrome::load();
         let p = winrust_common::place::centered(1100 * dpi / 96, 860 * dpi / 96);
         let hwnd = CreateWindowExW(0, class.as_ptr(), wide(t!("Параметры", "Settings", ar: "الإعدادات", ja: "設定", pt: "Configurações", zh: "设置", es: "Configuración", de: "Einstellungen", fr: "Paramètres", tr: "Ayarlar", tw: "設定", uk: "Параметри", pl: "Ustawienia")).as_ptr(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, p.x, p.y, p.w, p.h, null_mut(), null_mut(), inst, null());
         frame(hwnd);

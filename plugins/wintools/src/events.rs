@@ -1,6 +1,6 @@
 //! The newest events of any channel, filtered by level and text; the message of the selected one below.
 //! A channel can be exported to .evtx, and cleared once its copy is saved.
-use crate::gui::*;
+use crate::{gui::*, theme::{self, Frame}};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::System::EventLog::*;
@@ -11,19 +11,19 @@ mod message;
 mod rows;
 mod saved;
 use message::{Publishers, message, said};
-use rows::{level, local_time};
-use saved::{is_file, open_saved};
+use rows::{level, local_time, sign};
+use saved::{export, is_file, open_saved};
 
 const COUNT: usize = 1000; // shortcut: newest 1000 per log, add paging when someone needs older ones
 const LOGS: [&str; 4] = ["System", "Application", "Security", "Setup"]; // first in the list, then every other channel
 /// (label, the query) of the level box.
 fn levels() -> [(&'static str, &'static str); 5] {
     [
-        (t!("Все уровни", "All levels", ar: "كل المستويات", zh: "所有级别", tw: "所有層級", uk: "Усі рівні", es: "Todos los niveles", fr: "Tous les niveaux", de: "Alle Ebenen", tr: "Tüm düzeyler", pl: "Wszystkie poziomy"), "*"),
-        (t!("Критические и ошибки", "Critical and errors", ar: "الحرج والأخطاء", zh: "关键和错误", tw: "重大與錯誤", uk: "Критичні та помилки", es: "Críticos y errores", fr: "Critiques et erreurs", de: "Kritisch und Fehler", tr: "Kritik ve hatalar", pl: "Krytyczne i błędy"), "*[System[(Level=1 or Level=2)]]"),
-        (t!("Предупреждения", "Warnings", ar: "التحذيرات", zh: "警告", tw: "警告", uk: "Попередження", es: "Advertencias", fr: "Avertissements", de: "Warnungen", tr: "Uyarılar", pl: "Ostrzeżenia"), "*[System[(Level=3)]]"),
-        (t!("Сведения", "Information", ar: "المعلومات", zh: "信息", tw: "資訊", uk: "Відомості", es: "Información", fr: "Informations", de: "Informationen", tr: "Bilgi", pl: "Informacje"), "*[System[(Level=4 or Level=0)]]"),
-        (t!("Подробно", "Verbose", ar: "مفصّل", zh: "详细", tw: "詳細", uk: "Докладно", es: "Detallado", fr: "Commentaires", de: "Ausführlich", tr: "Ayrıntılı", pl: "Pełne"), "*[System[(Level=5)]]"),
+        (t!("Все уровни", "All levels", ar: "كل المستويات", pt: "Todos os níveis", zh: "所有级别", tw: "所有層級", uk: "Усі рівні", es: "Todos los niveles", fr: "Tous les niveaux", de: "Alle Ebenen", tr: "Tüm düzeyler", pl: "Wszystkie poziomy"), "*"),
+        (t!("Критические и ошибки", "Critical and errors", ar: "الحرج والأخطاء", pt: "Críticos e erros", zh: "关键和错误", tw: "重大與錯誤", uk: "Критичні та помилки", es: "Críticos y errores", fr: "Critiques et erreurs", de: "Kritisch und Fehler", tr: "Kritik ve hatalar", pl: "Krytyczne i błędy"), "*[System[(Level=1 or Level=2)]]"),
+        (t!("Предупреждения", "Warnings", ar: "التحذيرات", pt: "Avisos", zh: "警告", tw: "警告", uk: "Попередження", es: "Advertencias", fr: "Avertissements", de: "Warnungen", tr: "Uyarılar", pl: "Ostrzeżenia"), "*[System[(Level=3)]]"),
+        (t!("Сведения", "Information", ar: "المعلومات", pt: "Informações", zh: "信息", tw: "資訊", uk: "Відомості", es: "Información", fr: "Informations", de: "Informationen", tr: "Bilgi", pl: "Informacje"), "*[System[(Level=4 or Level=0)]]"),
+        (t!("Подробно", "Verbose", ar: "مفصّل", pt: "Detalhado", zh: "详细", tw: "詳細", uk: "Докладно", es: "Detallado", fr: "Commentaires", de: "Ausführlich", tr: "Ayrıntılı", pl: "Pełne"), "*[System[(Level=5)]]"),
     ]
 }
 
@@ -80,7 +80,7 @@ fn show() {
     let needle = text(ctl_h(4)).to_lowercase();
     let was = selected(ctl_h(1)).and_then(|i| ROWS.with_borrow(|r| r.get(i).copied()));
     clear(ctl_h(1));
-    set_text(ctl_h(2), "");
+    theme::set_text_box(ctl_h(2), "");
     send(ctl_h(1), WM_SETREDRAW, 0, 0);
     let rows: Vec<usize> = EVENTS.with_borrow(|v| {
         let mut publishers = Publishers::default();
@@ -90,13 +90,13 @@ fn show() {
         rows
     });
     for &i in &rows {
-        let Some(cells) = EVENTS.with_borrow(|v| {
+        let Some((sign, cells)) = EVENTS.with_borrow(|v| {
             v.get(i).map(|e| {
                 let field = |tag, attr| field(&e.xml, tag, attr).unwrap_or("").to_string();
-                [level(&field("Level", None)).to_string(), local_time(&field("TimeCreated", Some("SystemTime"))), e.provider.clone(), field("EventID", None)]
+                (sign(&field("Level", None)), [level(&field("Level", None)).to_string(), local_time(&field("TimeCreated", Some("SystemTime"))), e.provider.clone(), field("EventID", None)])
             })
         }) else { continue };
-        row(ctl_h(1), &cells.each_ref().map(String::as_str));
+        row_with(ctl_h(1), sign, &cells.each_ref().map(String::as_str));
     }
     send(ctl_h(1), WM_SETREDRAW, 1, 0);
     let again = was.and_then(|i| rows.iter().position(|&r| r == i));
@@ -106,32 +106,12 @@ fn show() {
     }
 }
 
-/// Asks where to, then writes the channel (with the level filter) as .evtx. true = the file is written.
-fn export(h: HWND, query: &str) -> bool {
-    let Some(mut to) = save_file(h, "", "*.evtx|*.evtx|") else { return false };
-    if to.extension().is_none() {
-        to.set_extension("evtx");
-    }
-    // written beside the target first: a failed export must not cost an older file
-    let mut tmp = to.clone().into_os_string();
-    tmp.push(format!(".{}.evtx", std::process::id()));
-    let log = channel();
-    let ok = unsafe { EvtExportLog(0, w(&log).as_ptr(), w(query).as_ptr(), w(&tmp.to_string_lossy()).as_ptr(), if is_file(&log) { EvtExportLogFilePath } else { EvtExportLogChannelPath }) } != 0
-        && std::fs::rename(&tmp, &to).is_ok();
-    if !ok {
-        let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0) as u32;
-        let _ = std::fs::remove_file(&tmp);
-        os_error(h, &log, code);
-    }
-    ok
-}
-
 fn clear_log(h: HWND) {
     let log = channel();
     if is_file(&log) {
         return info(h, t!("Это сохранённый журнал: очистить можно только журналы Windows", "This is a saved log: only the logs of Windows can be cleared", ar: "هذا سجل محفوظ: لا يمكن مسح سوى سجلات Windows", ja: "これは保存されたログです。消去できるのは Windows のログだけです", pt: "Este é um log salvo: só os logs do Windows podem ser limpos", zh: "这是已保存的日志：只能清除 Windows 的日志", es: "Este es un registro guardado: solo se pueden borrar los registros de Windows", de: "Das ist ein gespeichertes Protokoll: Nur die Protokolle von Windows lassen sich löschen", fr: "Ceci est un journal enregistré : seuls les journaux de Windows peuvent être effacés", tr: "Bu kayıtlı bir günlük: yalnızca Windows günlükleri temizlenebilir", tw: "這是已儲存的記錄檔：只能清除 Windows 的記錄檔", uk: "Це збережений журнал: очистити можна лише журнали Windows", pl: "To jest zapisany dziennik: czyścić można tylko dzienniki Windows"));
     }
-    let ask = tf!("Очистить журнал «{log}»? Сначала сохраните его копию: без неё журнал не очищается.", "Clear the '{log}' log? Save a copy first: without one it is not cleared.", ar: "مسح سجل '{log}'؟ احفظ نسخة أولًا: دونها لن يُمسح.", zh: "要清除“{log}”日志吗？请先保存副本：如果不保存副本，将不会清除日志。", tw: "要清除「{log}」記錄嗎？請先儲存複本：若未儲存複本，將不會清除記錄。", uk: "Очистити журнал «{log}»? Спочатку збережіть його копію: без неї журнал не очищується.", es: "¿Borrar el registro «{log}»? Guarde primero una copia: sin ella no se borra.", fr: "Effacer le journal « {log} » ? Enregistrez d’abord une copie : sans elle, il n’est pas effacé.", de: "Das Protokoll „{log}“ löschen? Speichern Sie zuerst eine Kopie: Ohne sie wird es nicht gelöscht.", tr: "\"{log}\" günlüğü temizlensin mi? Önce bir kopyasını kaydedin: kopya olmadan temizlenmez.", pl: "Wyczyścić dziennik „{log}”? Najpierw zapisz kopię: bez niej nie zostanie wyczyszczony.");
+    let ask = tf!("Очистить журнал «{log}»? Сначала сохраните его копию: без неё журнал не очищается.", "Clear the '{log}' log? Save a copy first: without one it is not cleared.", ar: "مسح سجل '{log}'؟ احفظ نسخة أولًا: دونها لن يُمسح.", pt: "Limpar o log '{log}'? Salve uma cópia primeiro: sem ela, o log não é limpo.", zh: "要清除“{log}”日志吗？请先保存副本：如果不保存副本，将不会清除日志。", tw: "要清除「{log}」記錄嗎？請先儲存複本：若未儲存複本，將不會清除記錄。", uk: "Очистити журнал «{log}»? Спочатку збережіть його копію: без неї журнал не очищується.", es: "¿Borrar el registro «{log}»? Guarde primero una copia: sin ella no se borra.", fr: "Effacer le journal « {log} » ? Enregistrez d’abord une copie : sans elle, il n’est pas effacé.", de: "Das Protokoll „{log}“ löschen? Speichern Sie zuerst eine Kopie: Ohne sie wird es nicht gelöscht.", tr: "\"{log}\" günlüğü temizlensin mi? Önce bir kopyasını kaydedin: kopya olmadan temizlenmez.", pl: "Wyczyścić dziennik „{log}”? Najpierw zapisz kopię: bez niej nie zostanie wyczyszczony.");
     // the copy holds everything, whatever the level filter says
     if !confirm(h, &ask) || !export(h, "*") {
         return;
@@ -179,7 +159,7 @@ fn load(h: HWND) {
     let log = channel();
     let log = log.as_str();
     clear(ctl_h(1));
-    set_text(ctl_h(2), "");
+    theme::set_text_box(ctl_h(2), "");
     ROWS.set(Vec::new());
     EVENTS.set(Vec::new());
     let q = unsafe { EvtQuery(0, w(log).as_ptr(), w(query()).as_ptr(), if is_file(log) { EvtQueryFilePath } else { EvtQueryChannelPath } | EvtQueryReverseDirection) };
@@ -205,32 +185,40 @@ fn load(h: HWND) {
 unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_CREATE => {
-            let combo = ctl(h, "COMBOBOX", "", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32, 0, 1);
+            let logs = combo(h, 1);
             for l in channels() {
-                send(combo, CB_ADDSTRING, 0, w(&l).as_ptr() as isize);
+                send(logs, CB_ADDSTRING, 0, w(&l).as_ptr() as isize);
             }
-            let level = ctl(h, "COMBOBOX", "", WS_TABSTOP | CBS_DROPDOWNLIST as u32, 0, 4);
+            let level = combo(h, 4);
             for (l, _) in levels() {
                 send(level, CB_ADDSTRING, 0, w(l).as_ptr() as isize);
             }
             send(level, CB_SETCURSEL, 0, 0);
-            let search = ctl(h, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, WS_EX_CLIENTEDGE, 5);
-            send(search, EM_SETCUEBANNER, 1, w(t!("Поиск: источник, код, текст", "Search: source, id, text", ar: "البحث: المصدر والمعرّف والنص", zh: "搜索：来源、ID、文本", tw: "搜尋：來源、識別碼、文字", uk: "Пошук: джерело, код, текст", es: "Buscar: origen, id, texto", fr: "Rechercher : source, ID, texte", de: "Suche: Quelle, ID, Text", tr: "Ara: kaynak, kimlik, metin", pl: "Szukaj: źródło, identyfikator, tekst")).as_ptr() as isize);
-            send(combo, CB_SETCURSEL, 0, 0);
-            let list = list(h, 2, &[(t!("Уровень", "Level", ar: "المستوى", zh: "级别", tw: "層級", uk: "Рівень", es: "Nivel", fr: "Niveau", de: "Ebene", tr: "Düzey", pl: "Poziom"), 130), (t!("Время", "Time", ar: "الوقت", zh: "时间", tw: "時間", uk: "Час", es: "Hora", fr: "Date et heure", de: "Zeit", tr: "Zaman", pl: "Czas"), 150), (t!("Источник", "Source", ar: "المصدر", zh: "来源", tw: "來源", uk: "Джерело", es: "Origen", fr: "Source", de: "Quelle", tr: "Kaynak", pl: "Źródło"), 340), (t!("Код", "ID", ar: "ID", zh: "ID", tw: "識別碼", uk: "Код", es: "Id", fr: "ID", de: "ID", tr: "Kimlik", pl: "ID"), 70)]);
-            let text = ctl(h, "EDIT", "", WS_VSCROLL | (ES_MULTILINE | ES_READONLY) as u32, WS_EX_CLIENTEDGE, 3);
-            CTL.set([combo as isize, list as isize, text as isize, level as isize, search as isize]);
+            let search = ctl(h, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, 0, 5);
+            theme::frame(search, Frame::Field);
+            let cue = t!("Поиск: источник, код, текст", "Search: source, id, text", ar: "البحث: المصدر والمعرّف والنص", pt: "Pesquisar: fonte, ID, texto", zh: "搜索：来源、ID、文本", tw: "搜尋：來源、識別碼、文字", uk: "Пошук: джерело, код, текст", es: "Buscar: origen, id, texto", fr: "Rechercher : source, ID, texte", de: "Suche: Quelle, ID, Text", tr: "Ara: kaynak, kimlik, metin", pl: "Szukaj: źródło, identyfikator, tekst");
+            send(search, EM_SETCUEBANNER, 1, w(cue).as_ptr() as isize);
+            theme::hint(search, cue);
+            send(logs, CB_SETCURSEL, 0, 0);
+            let list = list(h, 2, &[(t!("Уровень", "Level", ar: "المستوى", pt: "Nível", zh: "级别", tw: "層級", uk: "Рівень", es: "Nivel", fr: "Niveau", de: "Ebene", tr: "Düzey", pl: "Poziom"), 130), (t!("Время", "Time", ar: "الوقت", pt: "Hora", zh: "时间", tw: "時間", uk: "Час", es: "Hora", fr: "Date et heure", de: "Zeit", tr: "Zaman", pl: "Czas"), 150), (t!("Источник", "Source", ar: "المصدر", pt: "Fonte", zh: "来源", tw: "來源", uk: "Джерело", es: "Origen", fr: "Source", de: "Quelle", tr: "Kaynak", pl: "Źródło"), 340), (t!("Код", "ID", ar: "ID", pt: "ID", zh: "ID", tw: "識別碼", uk: "Код", es: "Id", fr: "ID", de: "ID", tr: "Kimlik", pl: "ID"), 70)]);
+            let text = ctl(h, "EDIT", "", WS_VSCROLL | (ES_MULTILINE | ES_READONLY) as u32, 0, 3);
+            theme::frame(text, Frame::Text);
+            theme::hint(text, t!("Выберите событие, чтобы увидеть подробности", "Select an event to see its details", ar: "حدد حدثًا لعرض تفاصيله", ja: "イベントを選択すると詳細が表示されます", pt: "Selecione um evento para ver os detalhes", zh: "选择一个事件以查看详细信息", tw: "選取事件以檢視詳細資料", ko: "이벤트를 선택하면 자세한 내용이 표시됩니다", uk: "Виберіть подію, щоб побачити подробиці", es: "Seleccione un evento para ver los detalles", fr: "Sélectionnez un événement pour voir ses détails", de: "Wählen Sie ein Ereignis aus, um die Details zu sehen", tr: "Ayrıntıları görmek için bir olay seçin", pl: "Wybierz zdarzenie, aby zobaczyć szczegóły", cs: "Vyberte událost a zobrazí se podrobnosti"));
+            theme::hint(list, t!("Событий нет", "No events", ar: "لا توجد أحداث", ja: "イベントはありません", pt: "Nenhum evento", zh: "没有事件", tw: "沒有事件", ko: "이벤트 없음", uk: "Подій немає", es: "No hay eventos", fr: "Aucun événement", de: "Keine Ereignisse", tr: "Olay yok", pl: "Brak zdarzeń", cs: "Žádné události"));
+            CTL.set([logs as isize, list as isize, text as isize, level as isize, search as isize]);
             sort_mark(list, rows::sorted_by().0, rows::sorted_by().1);
-            menu(h, &[(t!("Действие", "Action", ar: "الإجراء", zh: "操作", tw: "動作", uk: "Дія", es: "Acción", fr: "Action", de: "Aktion", tr: "Eylem", pl: "Akcja"), &[(8, t!("Копировать\tCtrl+C", "Copy\tCtrl+C", ar: "نسخ\tCtrl+C", ja: "コピー\tCtrl+C", pt: "Copiar\tCtrl+C", zh: "复制\tCtrl+C", tw: "複製\tCtrl+C", uk: "Копіювати\tCtrl+C", es: "Copiar\tCtrl+C", fr: "Copier\tCtrl+C", de: "Kopieren\tStrg+C", tr: "Kopyala\tCtrl+C", pl: "Kopiuj\tCtrl+C")), (0, ""), (2, t!("Обновить\tF5", "Refresh\tF5", ar: "تحديث\tF5", zh: "刷新\tF5", tw: "重新整理\tF5", uk: "Оновити\tF5", es: "Actualizar\tF5", fr: "Actualiser\tF5", de: "Aktualisieren\tF5", tr: "Yenile\tF5", pl: "Odśwież\tF5")), (9, t!("Открыть сохранённый журнал…", "Open saved log…", ar: "فتح سجل محفوظ…", ja: "保存されたログを開く…", pt: "Abrir log salvo…", zh: "打开保存的日志…", es: "Abrir registro guardado…", de: "Gespeichertes Protokoll öffnen…", fr: "Ouvrir un journal enregistré…", tr: "Kayıtlı günlüğü aç…", tw: "開啟已儲存的記錄檔…", uk: "Відкрити збережений журнал…", pl: "Otwórz zapisany dziennik…")), (6, t!("Экспорт в .evtx…", "Export as .evtx…", ar: "التصدير بصيغة .evtx…", zh: "导出为 .evtx…", tw: "匯出為 .evtx…", uk: "Експорт у .evtx…", es: "Exportar como .evtx…", fr: "Exporter en .evtx…", de: "Als .evtx exportieren…", tr: ".evtx olarak dışa aktar…", pl: "Eksportuj jako .evtx…")), (7, t!("Очистить журнал…", "Clear log…", ar: "مسح السجل…", zh: "清除日志…", tw: "清除記錄…", uk: "Очистити журнал…", es: "Borrar registro…", fr: "Effacer le journal…", de: "Protokoll löschen…", tr: "Günlüğü temizle…", pl: "Wyczyść dziennik…")), (3, t!("Перезапустить от администратора", "Restart as administrator", ar: "إعادة التشغيل كمسؤول", zh: "以管理员身份重新启动", tw: "以系統管理員身分重新啟動", uk: "Перезапустити від адміністратора", es: "Reiniciar como administrador", fr: "Redémarrer en tant qu’administrateur", de: "Als Administrator neu starten", tr: "Yönetici olarak yeniden başlat", pl: "Uruchom ponownie jako administrator"))])]);
+            menu(h, &[(t!("Действие", "Action", ar: "الإجراء", pt: "Ação", zh: "操作", tw: "動作", uk: "Дія", es: "Acción", fr: "Action", de: "Aktion", tr: "Eylem", pl: "Akcja"), &[(8, t!("Копировать\tCtrl+C", "Copy\tCtrl+C", ar: "نسخ\tCtrl+C", ja: "コピー\tCtrl+C", pt: "Copiar\tCtrl+C", zh: "复制\tCtrl+C", tw: "複製\tCtrl+C", uk: "Копіювати\tCtrl+C", es: "Copiar\tCtrl+C", fr: "Copier\tCtrl+C", de: "Kopieren\tStrg+C", tr: "Kopyala\tCtrl+C", pl: "Kopiuj\tCtrl+C")), (0, ""), (2, t!("Обновить\tF5", "Refresh\tF5", ar: "تحديث\tF5", pt: "Atualizar\tF5", zh: "刷新\tF5", tw: "重新整理\tF5", uk: "Оновити\tF5", es: "Actualizar\tF5", fr: "Actualiser\tF5", de: "Aktualisieren\tF5", tr: "Yenile\tF5", pl: "Odśwież\tF5")), (9, t!("Открыть сохранённый журнал…", "Open saved log…", ar: "فتح سجل محفوظ…", ja: "保存されたログを開く…", pt: "Abrir log salvo…", zh: "打开保存的日志…", es: "Abrir registro guardado…", de: "Gespeichertes Protokoll öffnen…", fr: "Ouvrir un journal enregistré…", tr: "Kayıtlı günlüğü aç…", tw: "開啟已儲存的記錄檔…", uk: "Відкрити збережений журнал…", pl: "Otwórz zapisany dziennik…")), (6, t!("Экспорт в .evtx…", "Export as .evtx…", ar: "التصدير بصيغة .evtx…", pt: "Exportar como .evtx…", zh: "导出为 .evtx…", tw: "匯出為 .evtx…", uk: "Експорт у .evtx…", es: "Exportar como .evtx…", fr: "Exporter en .evtx…", de: "Als .evtx exportieren…", tr: ".evtx olarak dışa aktar…", pl: "Eksportuj jako .evtx…")), (7, t!("Очистить журнал…", "Clear log…", ar: "مسح السجل…", pt: "Limpar log…", zh: "清除日志…", tw: "清除記錄…", uk: "Очистити журнал…", es: "Borrar registro…", fr: "Effacer le journal…", de: "Protokoll löschen…", tr: "Günlüğü temizle…", pl: "Wyczyść dziennik…")), (3, t!("Перезапустить от администратора", "Restart as administrator", ar: "إعادة التشغيل كمسؤول", pt: "Reiniciar como administrador", zh: "以管理员身份重新启动", tw: "以系統管理員身分重新啟動", uk: "Перезапустити від адміністратора", es: "Reiniciar como administrador", fr: "Redémarrer en tant qu’administrateur", de: "Als Administrator neu starten", tr: "Yönetici olarak yeniden başlat", pl: "Uruchom ponownie jako administrator"))])]);
         }
         WM_SIZE => {
             let (cx, cy) = client(h);
-            let (top, low) = (px(32), cy / 3);
-            place(ctl_h(0), px(4), px(4), px(380), px(400));
-            place(ctl_h(3), px(390), px(4), px(190), px(200));
-            place(ctl_h(4), px(586), px(4), cx - px(590), px(24));
-            place(ctl_h(1), 0, top, cx, cy - top - low);
-            place(ctl_h(2), 0, cy - low, cx, low);
+            let (edge, gap, bar) = (px(12), px(8), theme::field_height());
+            let (top, low, wide) = (px(4) + bar + gap, cy / 3, cx - 2 * edge);
+            let (log, level) = ((wide * 2 / 5).min(px(380)), (wide / 4).min(px(190)));
+            place(ctl_h(0), edge, px(4), log, px(400));
+            place(ctl_h(3), edge + log + gap, px(4), level, px(240));
+            place(ctl_h(4), edge + log + level + 2 * gap, px(4), wide - log - level - 2 * gap, bar);
+            place(ctl_h(1), edge, top, wide, cy - top - low - gap - edge);
+            place(ctl_h(2), edge, cy - low - edge, wide, low);
         }
         WM_NOTIFY => {
             let (id, code) = notification(lp);
@@ -238,7 +226,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 let at = selected(ctl_h(1)).and_then(|i| ROWS.with_borrow(|r| r.get(i).copied()));
                 let text = at.and_then(|i| EVENTS.with_borrow(|v| v.get(i).map(message)));
                 if let Some(s) = text {
-                    set_text(ctl_h(2), &s.replace("\r\n", "\n").replace('\n', "\r\n"));
+                    theme::set_text_box(ctl_h(2), &s.replace("\r\n", "\n").replace('\n', "\r\n"));
                 }
             } else if id == 2 && code == LVN_COLUMNCLICK {
                 rows::clicked(unsafe { (*(lp as *const NMLISTVIEW)).iSubItem } as usize);
@@ -275,7 +263,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
 }
 
 pub fn run(file: Option<std::path::PathBuf>) {
-    let h = window("wintools-events", t!("Просмотр событий", "Event Viewer", ar: "عارض الأحداث", zh: "事件查看器", tw: "事件檢視器", uk: "Перегляд подій", es: "Visor de eventos", fr: "Observateur d’événements", de: "Ereignisanzeige", tr: "Olay Görüntüleyicisi", pl: "Podgląd zdarzeń"), 900, 620, proc, MAIN, 0);
+    let h = window("wintools-events", t!("Просмотр событий", "Event Viewer", ar: "عارض الأحداث", pt: "Visualizador de Eventos", zh: "事件查看器", tw: "事件檢視器", uk: "Перегляд подій", es: "Visor de eventos", fr: "Observateur d’événements", de: "Ereignisanzeige", tr: "Olay Görüntüleyicisi", pl: "Podgląd zdarzeń"), 900, 620, proc, MAIN, 0);
     match file {
         Some(file) => open_saved(h, &file),
         None => load(h),

@@ -1,7 +1,8 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{tile_inset, subtle_hover, draw_stack_on_outline, draw_store_banner, draw_pin_tile, draw_tile_label, draw_list_row_text, draw_drag_ghost, draw_start_footer};
+use super::start_tiles::{tile_inset, subtle_hover, draw_stack_on_outline, draw_store_banner, draw_pin_tile, draw_tile_label, draw_list_row_text, draw_drag_ghost};
+use super::start_foot::draw_start_footer;
 use super::start_rail::draw_start_letter_rail;
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
@@ -40,7 +41,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         IntersectClipRect(dc, 0, sc(vp_top), sc(w), sc(vp_bot));
         paint_start_letters(dc, w, over, hov, f_title, f_semi, f_txt);
         RestoreDC(dc, saved);
-        if RectVisible(dc, &r(0, vp_bot, w, h)) != 0 { draw_start_footer(dc, w, h, f_glyph, f_small, over); }
+        if RectVisible(dc, &r(0, vp_bot, w, h)) != 0 { draw_start_footer(dc, w, h, [f_glyph, f_small, f_title, f_semi], over); }
         return;
     }
 
@@ -75,6 +76,14 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                 if RectVisible(dc, &rc) != 0 {
                     SelectObject(dc, f_semi);
                     text(dc, heading, rc, pal().text, DT_LEFT);
+                    SelectObject(dc, f_txt);
+                }
+            }
+            StartNode::Hint { top, bottom } => {
+                let rc = start_node_rect(24, *top, w - 24, *bottom, sy);
+                if RectVisible(dc, &rc) != 0 {
+                    SelectObject(dc, f_small);
+                    text(dc, pin_how(), rc, pal().dim, DT_LEFT | DT_END_ELLIPSIS);
                     SelectObject(dc, f_txt);
                 }
             }
@@ -177,7 +186,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     RestoreDC(dc, saved);
     draw_start_letter_rail(dc, w, &layout, sy, vp_top, vp_bot, card, f_txt, f_semi, f_small, over);
     if RectVisible(dc, &r(0, vp_bot, w, h)) != 0 {
-        draw_start_footer(dc, w, h, f_glyph, f_small, over);
+        draw_start_footer(dc, w, h, [f_glyph, f_small, f_title, f_semi], over);
     }
 
     if q.is_empty() {

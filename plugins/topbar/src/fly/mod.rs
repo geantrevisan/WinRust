@@ -34,7 +34,7 @@ mod panel_keys;
 mod pos;
 mod start_bar;
 mod state;
-mod sync;
+mod sync; mod told; // told: what a screen reader hears
 mod wheel;
 mod wnd;
 mod wnd_key;
@@ -173,7 +173,7 @@ const WM_APP_ICON: u32 = WM_APP + 20;
 const ICON_TIMER: usize = 7; // icons that finished loading are shown together, not with a repaint each
 const RECLAIM_TIMER: usize = 8; // reclaims focus from stock Start when it briefly steals activation
 const WM_APP_APPS: u32 = WM_APP + 21;
-/// Start's height below its app list: the gap and the power buttons.
+/// Start's height below its app list in the Windows 7 and 98 looks: the gap and the power buttons.
 const START_FOOT: i32 = 112;
 const GRID_COLS: usize = 6;
 const GRID_H: i32 = 82;
@@ -235,9 +235,7 @@ pub(super) unsafe fn start_preferences_changed() {
     if is_open(Kind::Start) && !crate::mac() { clear_tile_glide(); OVER.set(None); clamp_start_scroll(size(Kind::Start).0); invalidate(); }
 }
 
-pub(crate) fn clear_windows_recent() { start::clear_windows_recent(); }
-
-/// Update Start without clearing its session history when switching between enabled layouts.
+/// The layout of Recent, shown at once in an open Start.
 pub(crate) fn set_windows_recent_layout(layout: crate::StartRecentLayout) {
     crate::set_opt(crate::Opt::StartRecent, layout as u32);
     if is_open(Kind::Start) && !crate::start_mac() {

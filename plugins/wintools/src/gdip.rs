@@ -1,18 +1,18 @@
-//! Anti-aliased shapes through GDI+ for the hand-painted Player: plain GDI rounds and glyphs look jagged at small sizes.
-use super::paint::inset;
-use super::state::r;
+//! Anti-aliased shapes through GDI+ for everything painted by hand: plain GDI rounds and glyphs look jagged at small sizes.
 use crate::{draw, gui::*};
 use windows_sys::Win32::Graphics::Gdi::HDC;
 use winrust_common::style;
 use std::ptr::null_mut;
 use windows_sys::Win32::Graphics::GdiPlus::*;
 
-pub fn start() {
-    unsafe {
+/// GDI+ for the whole life of the program, started by the first shape.
+fn start() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| unsafe {
         let (mut token, mut input): (usize, GdiplusStartupInput) = (0, std::mem::zeroed());
         input.GdiplusVersion = 1;
         GdiplusStartup(&mut token, &input, null_mut());
-    }
+    });
 }
 
 fn argb(c: u32) -> u32 {
@@ -20,6 +20,7 @@ fn argb(c: u32) -> u32 {
 }
 
 fn paint(dc: HDC, f: impl FnOnce(*mut GpGraphics)) -> bool {
+    start();
     unsafe {
         let mut gr: *mut GpGraphics = null_mut();
         if GdipCreateFromHDC(dc, &mut gr) != 0 || gr.is_null() {
@@ -63,11 +64,16 @@ unsafe fn fill_path(gr: *mut GpGraphics, path: *mut GpPath, colour: u32) {
 
 /// Filled rounded rectangle; `d` is the corner diameter. Square styles get sharp corners.
 pub fn round_fill(dc: HDC, rc: RECT, colour: u32, d: i32) {
+    rounded(dc, rc, colour, if style::style().square() { 0 } else { d });
+}
+
+/// The same in every style: a dot stays a dot in the square ones.
+pub fn rounded(dc: HDC, rc: RECT, colour: u32, d: i32) {
     let (w, h) = ((rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32);
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    let d = if style::style().square() { 0.0 } else { d.min(rc.right - rc.left).min(rc.bottom - rc.top).max(0) as f32 };
+    let d = d.min(rc.right - rc.left).min(rc.bottom - rc.top).max(0) as f32;
     let ok = paint(dc, |gr| unsafe {
         let path = rr_path(rc.left as f32, rc.top as f32, w, h, d);
         fill_path(gr, path, colour);
@@ -83,7 +89,7 @@ pub fn panel(dc: HDC, rc: RECT, fill: u32, border: Option<u32>, d: i32) {
     match border {
         Some(b) => {
             round_fill(dc, rc, b, d);
-            round_fill(dc, inset(rc, 1, 1), fill, (d - 2).max(0));
+            round_fill(dc, RECT { left: rc.left + 1, top: rc.top + 1, right: rc.right - 1, bottom: rc.bottom - 1 }, fill, (d - 2).max(0));
         }
         None => round_fill(dc, rc, fill, d),
     }
@@ -103,7 +109,7 @@ pub fn circle(dc: HDC, cx: f32, cy: f32, diam: f32, colour: u32) {
     if !ok {
         let h = (diam / 2.0).round() as i32;
         let (x, y) = (cx.round() as i32, cy.round() as i32);
-        draw::fill(dc, &r(x - h, y - h, x + h, y + h), colour);
+        draw::fill(dc, &RECT { left: x - h, top: y - h, right: x + h, bottom: y + h }, colour);
     }
 }
 

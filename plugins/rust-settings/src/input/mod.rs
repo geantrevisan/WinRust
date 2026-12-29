@@ -42,8 +42,8 @@ pub(super) fn click(x: i32, y: i32, cw: i32, ch: i32) -> Option<Act> {
         if a.page == SECURITY_PAGE && security::is_home() {
             return security::card_at(cw, a.dpi, a.scroll, x, y).map(Act::SecCard);
         }
-        if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
-            return topbar_opts::card_at(cw, a.dpi, a.scroll, x, y).map(Act::TopbarCard);
+        if topbar_opts::is_home(a.page) {
+            return topbar_opts::card_at(a.page, cw, a.dpi, a.scroll, x, y).map(Act::TopbarCard);
         }
         let rows = &a.pages.get(a.page)?.rows;
         let idx = row_at_scrolled(a, cw, x, y)?;
@@ -161,6 +161,7 @@ pub(super) unsafe fn display_or_mute(_hwnd: HWND, op: Op) {
         Op::FwDomain | Op::FwPrivate | Op::FwPublic | Op::SmartScreen | Op::Pua | Op::EdgeSmartScreen | Op::EdgePua | Op::Cfa | Op::MemoryIntegrity => security::toggle(op),
         Op::HotName => unsafe { open_prompt(_hwnd, Prompt::HotName) },
         Op::HotPass => unsafe { open_prompt(_hwnd, Prompt::HotPass) },
+        Op::HotShow => toggle_hot_shown(),
         Op::Proxy => unsafe { open_prompt(_hwnd, Prompt::Proxy(false)) },
         Op::Pac => unsafe { open_prompt(_hwnd, Prompt::Proxy(true)) },
         Op::DnsCustom => unsafe { open_prompt(_hwnd, Prompt::Dns(net::dns::custom_prefill())) },

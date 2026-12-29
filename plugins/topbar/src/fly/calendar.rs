@@ -225,6 +225,9 @@ pub(super) fn calendar_page() -> std::rc::Rc<CalendarPage> {
     PAGE.with_borrow(std::rc::Rc::clone)
 }
 
+/// Everything of the open calendar one can click.
+pub(super) fn hits() -> Vec<(RECT, Act)> { HITS.with_borrow(Clone::clone) }
+
 pub(super) fn reset_notes() {
     FIRST.set(0);
     WHEEL.set((0, 0));

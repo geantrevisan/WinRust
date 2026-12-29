@@ -1,8 +1,7 @@
-use super::gdip as g;
 use super::icons::{folder_icon, paint_bar, play_pause_icon, prev_next_icon, speaker_icon, trash_icon};
 use super::playlist::clock;
 use super::state::*;
-use crate::{draw, gui::*, theme};
+use crate::{draw, gdip as g, gui::*, theme};
 use windows_sys::Win32::Graphics::Gdi::*;
 use winrust_common::{
     style::{self, card, mix, pal},

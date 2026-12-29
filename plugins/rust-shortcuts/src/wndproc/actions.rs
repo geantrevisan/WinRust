@@ -1,9 +1,9 @@
 use crate::rows::*;
 use crate::state::*;
-use crate::{APP, wide};
-use std::{mem::zeroed, ptr::null};
+use crate::{APP, wide, window};
+use std::ptr::null;
 use windows_sys::Win32::{
-    Foundation::{HWND, POINT, RECT},
+    Foundation::{HWND, POINT},
     Graphics::Gdi::{ClientToScreen, InvalidateRect},
     UI::{Input::KeyboardAndMouse::VK_ESCAPE, WindowsAndMessaging::*},
 };
@@ -109,7 +109,7 @@ pub(super) unsafe fn show_row_menu(hwnd: HWND, act: Action, x: i32, y: i32) {
     AppendMenuW(m, MF_STRING, 1, wide(t!("Изменить клавишу", "Change shortcut", ar: "تغيير الاختصار", ja: "ショートカットを変更", pt: "Alterar atalho", zh: "修改快捷键", es: "Cambiar atajo", tw: "變更快速鍵", uk: "Змінити сполучення клавіш", fr: "Modifier le raccourci", de: "Tastenkürzel ändern", tr: "Kısayolu değiştir", pl: "Zmień skrót")).as_ptr());
     AppendMenuW(m, on(!now.is_none()), 2, wide(t!("Отключить", "Disable", ar: "تعطيل", ja: "無効にする", pt: "Desativar", zh: "禁用快捷键", es: "Desactivar", tw: "停用", uk: "Вимкнути", fr: "Désactiver", de: "Deaktivieren", tr: "Devre dışı bırak", pl: "Wyłącz")).as_ptr());
     AppendMenuW(m, on(now != act.default()), 3, wide(t!("Сбросить по умолчанию", "Reset to default", ar: "إعادة التعيين إلى الافتراضي", ja: "既定に戻す", pt: "Restaurar padrão", zh: "恢复默认", es: "Restablecer predeterminado", tw: "重設為預設值", uk: "Скинути до типових", fr: "Rétablir le raccourci par défaut", de: "Auf Standard zurücksetzen", tr: "Varsayılana sıfırla", pl: "Przywróć domyślny")).as_ptr());
-    let mut pt = POINT { x, y };
+    let mut pt = POINT { x, y: y + window::row(hwnd) };
     ClientToScreen(hwnd, &mut pt);
     winrust_common::style::menus();
     let cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, null());
@@ -150,8 +150,7 @@ pub(super) unsafe fn record_key(hwnd: HWND, act: Action, vk: u32) {
 }
 
 pub(super) unsafe fn scroll_list(hwnd: HWND, position: impl FnOnce(i32, i32) -> i32) {
-    let mut rc: RECT = zeroed();
-    GetClientRect(hwnd, &mut rc);
+    let rc = window::page(hwnd);
     APP.with_borrow_mut(|a| {
         let (page, limit) = scroll_bounds(&visible_items(a), (rc.bottom as f64 * 96.0 / a.dpi as f64).round() as i32);
         a.scroll = position(a.scroll, page).clamp(0, limit);
@@ -161,8 +160,7 @@ pub(super) unsafe fn scroll_list(hwnd: HWND, position: impl FnOnce(i32, i32) -> 
 
 /// Moves the picked row by what `by` makes of the list's height, see `pick_row`.
 pub(super) unsafe fn pick_list(hwnd: HWND, by: impl FnOnce(i32) -> i32) {
-    let mut rc: RECT = zeroed();
-    GetClientRect(hwnd, &mut rc);
+    let rc = window::page(hwnd);
     APP.with_borrow_mut(|a| {
         let (page, _) = scroll_bounds(&visible_items(a), (rc.bottom as f64 * 96.0 / a.dpi as f64).round() as i32);
         pick_row(a, by(page), page);

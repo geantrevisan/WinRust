@@ -9,6 +9,8 @@ mod state;
 
 use layout::{Layout, layout};
 pub(super) use paint::{connected_text, paint, subtitle, title};
+mod told;
+pub(super) use told::told;
 use state::{DISP, SNAP};
 pub(super) use state::{Badge, badge, read_display, refresh, set_volume, take};
 

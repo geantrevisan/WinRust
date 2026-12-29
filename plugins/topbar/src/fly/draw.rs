@@ -216,7 +216,7 @@ pub(super) unsafe fn menu_heads(dc: HDC, f_small: HFONT, line: u32) {
 /// A slider: a thick rounded track filled in the accent up to `frac`, and a white knob with a soft shadow.
 /// What the nine tiles show now: the Wi-Fi signal (-1: not connected), which are switched on, and of each its icon,
 /// name and state line.
-unsafe fn tile_faces() -> (i32, [bool; TILES as usize], [(&'static str, String, String); TILES as usize]) {
+pub(super) unsafe fn tile_faces() -> (i32, [bool; TILES as usize], [(&'static str, String, String); TILES as usize]) {
     let (q, won) = (WIFI.get(), wifi_on());
     let ssid = NETS.with_borrow(|n| n.iter().find(|n| n.connected).map(|n| n.ssid.clone()));
     let wsub = match (q >= 0, ssid) {

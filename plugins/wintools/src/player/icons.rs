@@ -1,4 +1,4 @@
-use super::gdip as g;
+use crate::gdip as g;
 use super::state::*;
 use crate::gui::*;
 use super::paint::label;

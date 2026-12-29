@@ -35,7 +35,34 @@ pub(super) fn said<'a>(e: &'a Evt, publishers: &mut Publishers) -> &'a str {
 /// What the lower box shows: the text and the raw XML; only the XML when there is no text.
 pub(super) fn message(e: &Evt) -> String {
     match said(e, &mut Publishers::default()) {
-        "" => e.xml.clone(),
-        text => format!("{text}\n\n{}", e.xml),
+        "" => lines(&e.xml),
+        text => format!("{text}\n\n{}", lines(&e.xml)),
     }
+}
+
+/// The XML, which comes in one line, with an element per line, two spaces deeper inside another.
+fn lines(xml: &str) -> String {
+    let (mut out, mut depth) = (String::with_capacity(xml.len() * 2), 0usize);
+    for (i, part) in xml.split("><").enumerate() {
+        let closes = part.trim_start_matches('<').starts_with('/');
+        depth = depth.saturating_sub(closes as usize);
+        if i > 0 {
+            out += &format!(">\n{}<", "  ".repeat(depth));
+        }
+        out += part;
+        // <a/> and <a>text</a> hold nothing more
+        if !closes && !part.trim_end_matches('>').ends_with('/') && !part.contains("</") {
+            depth += 1;
+        }
+    }
+    out
+}
+
+#[test]
+fn an_element_per_line_and_nothing_lost() {
+    let xml = "<Event><System><Provider Name='a>b'/><Level>4</Level></System><EventData><Data Name='x'></Data></EventData></Event>";
+    let shown = lines(xml);
+    assert_eq!(shown, "<Event>\n  <System>\n    <Provider Name='a>b'/>\n    <Level>4</Level>\n  </System>\n  <EventData>\n    <Data Name='x'>\n    </Data>\n  </EventData>\n</Event>");
+    assert_eq!(shown.split('\n').map(str::trim_start).collect::<String>(), xml);
+    assert_eq!((lines(""), lines("text")), (String::new(), "text".into()));
 }

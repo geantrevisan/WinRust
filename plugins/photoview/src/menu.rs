@@ -1,5 +1,5 @@
 //! The right-click menu, and what is done with the file shown: copy, show in its folder, set as background, Recycle Bin.
-use crate::{APP, decode::Img, full, load, slides, wide, wndproc::{KeyAction, run}};
+use crate::{APP, decode::Img, frame, full, load, slides, wide, wndproc::{KeyAction, run}};
 use std::{os::windows::ffi::OsStrExt, path::{Path, PathBuf}, ptr::null};
 use windows_sys::Win32::{
     Foundation::*,
@@ -73,9 +73,8 @@ pub(crate) fn open(hwnd: HWND, lp: LPARAM) {
     }
     let mut pt = POINT { x: (lp & 0xFFFF) as i16 as i32, y: (lp >> 16) as i16 as i32 };
     if lp as i32 == -1 {
-        let mut rc: RECT = unsafe { std::mem::zeroed() };
-        unsafe { GetClientRect(hwnd, &mut rc) };
-        pt = POINT { x: rc.right / 2, y: rc.bottom / 2 };
+        let rc = frame::area(hwnd);
+        pt = POINT { x: rc.right / 2, y: frame::row() + rc.bottom / 2 };
         unsafe { ClientToScreen(hwnd, &mut pt) };
     }
     let picture = APP.with_borrow(|a| a.img.is_some());

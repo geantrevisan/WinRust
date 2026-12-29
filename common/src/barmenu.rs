@@ -40,7 +40,8 @@ pub const CATALOG: [Item; 16] = [
 ];
 
 /// Not on the menu until the user adds them in "Bar menu" (the window arrangers take their "Undo" row with them).
-pub const OFF: [Item; 7] = [Cascade, Stacked, SideBySide, ShowDesktop, Lock, Opacity, CloseBar];
+/// `Purge` cannot be undone, so it is never one slip of the mouse away from the everyday rows.
+pub const OFF: [Item; 8] = [Cascade, Stacked, SideBySide, ShowDesktop, Lock, Opacity, Purge, CloseBar];
 
 /// Stable key stored in `topbar-barmenu.txt`.
 pub fn key(i: Item) -> &'static str {
@@ -95,7 +96,7 @@ pub fn default_order() -> Vec<Entry> {
     let mut v = Vec::new();
     for i in CATALOG {
         if OFF.contains(&i) { continue; }
-        if matches!(i, BarSettings | Purge) { v.push(Entry::Divider); }
+        if matches!(i, BarSettings) { v.push(Entry::Divider); }
         v.push(Entry::Item(i));
     }
     v

@@ -1,14 +1,17 @@
 use super::{ctl, px, send, w};
+use crate::theme::{Frame, Sign, frame};
 use std::{cell::Cell, ptr::null_mut};
 use windows_sys::Win32::{
     Foundation::*,
-    Graphics::Gdi::ClientToScreen,
+    Graphics::Gdi::{ClientToScreen, InvalidateRect},
+    Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY,
     UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
 
 // ---- list view (report mode) ----
 pub fn list(parent: HWND, id: usize, cols: &[(&str, i32)]) -> HWND {
-    let h = ctl(parent, "SysListView32", "", WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, WS_EX_CLIENTEDGE, id);
+    let h = ctl(parent, "SysListView32", "", WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS, 0, id);
+    frame(h, Frame::Rows);
     send(h, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, (LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER) as isize);
     for (i, (name, width)) in cols.iter().enumerate() {
         let mut t = w(name);
@@ -22,11 +25,20 @@ pub fn list(parent: HWND, id: usize, cols: &[(&str, i32)]) -> HWND {
 }
 
 pub fn row(h: HWND, cells: &[&str]) {
+    row_with(h, Sign::None, cells);
+}
+
+/// A row with a coloured sign in front of its first cell.
+pub fn row_with(h: HWND, sign: Sign, cells: &[&str]) {
     let at = send(h, LVM_GETITEMCOUNT, 0, 0) as i32;
+    if at == 0 {
+        unsafe { InvalidateRect(h, std::ptr::null(), 0) }; // the hint of an empty list goes
+    }
     for (col, cell) in cells.iter().enumerate() {
         let mut t = w(cell);
         let mut it: LVITEMW = unsafe { std::mem::zeroed() };
-        it.mask = LVIF_TEXT;
+        it.mask = LVIF_TEXT | if col == 0 { LVIF_IMAGE } else { 0 };
+        it.iImage = sign as i32;
         it.iItem = at;
         it.iSubItem = col as i32;
         it.pszText = t.as_mut_ptr();
@@ -94,9 +106,45 @@ pub fn notification(lp: LPARAM) -> (usize, u32) {
     (n.idFrom, n.code)
 }
 
+/// A drop-down list; theme paints its rows and the closed box.
+pub fn combo(parent: HWND, id: usize) -> HWND {
+    let h = ctl(parent, "COMBOBOX", "", WS_TABSTOP | WS_VSCROLL | (CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS) as u32, 0, id);
+    send(h, CB_SETMINVISIBLE, 14, 0);
+    h
+}
+
 // ---- tree view ----
 pub fn tree(parent: HWND, id: usize) -> HWND {
-    ctl(parent, "SysTreeView32", "", WS_TABSTOP | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS, WS_EX_CLIENTEDGE, id)
+    frame(ctl(parent, "SysTreeView32", "", WS_TABSTOP | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS, 0, id), Frame::Rows)
+}
+
+/// The images of a tree; new rows take number `closed`, and `open` while they are open.
+pub fn tree_images(h: HWND, images: HIMAGELIST, closed: i32, open: i32) {
+    send(h, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, images);
+    IMAGE.set((closed, open));
+}
+
+/// The rows of the tree get the folders of Windows.
+pub fn folders(h: HWND) {
+    let find = |more| unsafe {
+        let mut i: SHFILEINFOW = std::mem::zeroed();
+        let flags = SHGFI_SYSICONINDEX | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES | more;
+        let list = SHGetFileInfoW(w("folder").as_ptr(), FILE_ATTRIBUTE_DIRECTORY, &mut i, size_of::<SHFILEINFOW>() as u32, flags);
+        (list as HIMAGELIST, i.iIcon)
+    };
+    let (list, closed) = find(0);
+    if list != 0 {
+        tree_images(h, list, closed, find(SHGFI_OPENICON).1);
+    }
+}
+
+/// Another image for one row; `faint`: something that is not there now.
+pub fn node_look(h: HWND, item: HTREEITEM, image: i32, faint: bool) {
+    let mut it: TVITEMW = unsafe { std::mem::zeroed() };
+    it.mask = TVIF_IMAGE | TVIF_SELECTEDIMAGE | TVIF_STATE;
+    (it.hItem, it.iImage, it.iSelectedImage) = (item, image, image);
+    (it.stateMask, it.state) = (TVIS_CUT, if faint { TVIS_CUT } else { 0 });
+    send(h, TVM_SETITEMW, 0, &it as *const _ as isize);
 }
 
 /// `children` is a known flag or I_CHILDRENCALLBACK for a lazy tree. `parent` 0 = top level.
@@ -110,7 +158,8 @@ pub fn node_after(h: HWND, parent: HTREEITEM, after: HTREEITEM, label: &str, par
     ins.hParent = if parent == 0 { TVI_ROOT } else { parent };
     ins.hInsertAfter = after;
     let item = unsafe { &mut ins.Anonymous.item };
-    item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_CHILDREN;
+    item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_CHILDREN | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+    (item.iImage, item.iSelectedImage) = IMAGE.get();
     item.pszText = t.as_mut_ptr();
     item.lParam = param;
     item.cChildren = children;
@@ -132,6 +181,7 @@ pub fn expand(h: HWND, item: HTREEITEM) {
     send(h, TVM_EXPAND, TVE_EXPAND as usize, item);
 }
 
+thread_local!(static IMAGE: Cell<(i32, i32)> = const { Cell::new((0, 0)) }); // of new rows of the tree: closed, open
 thread_local!(static FOCUS: Cell<isize> = const { Cell::new(0) }); // the control that had the keyboard when the window lost it
 
 /// For a window of controls: the keyboard goes back to the control that had it, not to the frame, and Tab moves on.

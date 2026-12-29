@@ -1,6 +1,6 @@
 //! Row builders for network, display, sound, power, and Bluetooth pages.
 
-use super::pages::{drive_name, topbar_installed};
+use super::pages::{drive_row, topbar_installed};
 use super::*;
 
 /// Lit bars (1..=4) for a WLAN signal quality (0..=100).
@@ -160,6 +160,7 @@ pub(crate) fn network_rows() -> Vec<Row> {
     if hs.on.is_some() {
         rows.push(Row::Cycle(t!("Имя сети", "Network name", ar: "اسم الشبكة", ja: "ネットワーク名", pt: "Nome da rede", zh: "网络名称", es: "Nombre de red", de: "Netzwerkname", fr: "Nom du réseau", tr: "Ağ adı", tw: "網路名稱", uk: "Назва мережі", pl: "Nazwa sieci").into(), hot_name, Op::HotName));
         rows.push(Row::Cycle(t!("Пароль сети", "Network password", ar: "كلمة مرور الشبكة", ja: "ネットワーク パスワード", pt: "Senha da rede", zh: "网络密码", es: "Contraseña de red", de: "Netzwerkkennwort", fr: "Mot de passe du réseau", tr: "Ağ parolası", tw: "網路密碼", uk: "Пароль мережі", pl: "Hasło sieci").into(), hot_pass, Op::HotPass));
+        rows.push(Row::Switch(t!("Показать пароль", "Show the password", ar: "إظهار كلمة المرور", ja: "パスワードを表示", pt: "Mostrar a senha", zh: "显示密码", es: "Mostrar la contraseña", de: "Kennwort anzeigen", fr: "Afficher le mot de passe", tr: "Parolayı göster", tw: "顯示密碼", uk: "Показати пароль", pl: "Pokaż hasło").into(), hot_shown, Op::HotShow));
     }
     if !hs.note.is_empty() {
         rows.push(Row::Info(t!("Последняя ошибка", "Last error", ar: "آخر خطأ", ja: "最後のエラー", pt: "Último erro", zh: "上次错误", es: "Último error", de: "Letzter Fehler", fr: "Dernière erreur", tr: "Son hata", tw: "上次錯誤", uk: "Остання помилка", pl: "Ostatni błąd").into(), hs.note));
@@ -260,7 +261,7 @@ pub(crate) fn sound_rows() -> Vec<Row> {
 fn push_advanced_sound_rows(rows: &mut Vec<Row>) {
     rows.extend([
         Row::Header(t!("Дополнительно", "Advanced", ar: "متقدم", ja: "詳細設定", pt: "Avançado", zh: "高级", cs: "Pokročilé", es: "Avanzado", de: "Erweitert", fr: "Avancé", tr: "Gelişmiş", tw: "進階", ko: "고급", uk: "Додатково", pl: "Zaawansowane").into()),
-        hinted(Row::Item(t!("Дополнительные параметры звука…", "More sound settings…", ar: "المزيد من إعدادات الصوت…", ja: "サウンドの詳細設定…", pt: "Mais configurações de som…", zh: "更多声音设置…", cs: "Další nastavení zvuku…", es: "Más opciones de configuración de sonido…", de: "Weitere Soundeinstellungen …", fr: "Autres paramètres audio…", tr: "Diğer ses ayarları…", tw: "更多音效設定…", ko: "기타 소리 설정…", uk: "Додаткові параметри звуку…", pl: "Więcej ustawień dźwięku…").into(), "mmsys.cpl".into(), Cmd::ControlApplet("mmsys.cpl")), t!("Классическая панель «Звук»: свойства устройств, форматы и улучшения", "Classic Sound panel: device properties, formats and enhancements", ar: "لوحة الصوت الكلاسيكية: خصائص الأجهزة والتنسيقات والتحسينات", ja: "従来のサウンド設定: デバイスのプロパティ、形式、拡張機能", pt: "Painel clássico de Som: propriedades, formatos e aprimoramentos", zh: "经典声音面板：设备属性、采样格式和音效增强", cs: "Klasický panel Zvuk: vlastnosti zařízení, formáty a vylepšení", es: "Panel clásico de Sonido: propiedades, formatos y mejoras", de: "Klassisches Sound-Fenster: Geräteeigenschaften, Formate und Verbesserungen", fr: "Panneau Son classique : propriétés des périphériques, formats et améliorations", tr: "Klasik Ses paneli: aygıt özellikleri, biçimler ve geliştirmeler", tw: "傳統音效控制台：裝置內容、格式與音訊增強", ko: "기존 소리 제어판: 장치 속성, 형식 및 오디오 향상 기능", uk: "Класична панель «Звук»: властивості пристроїв, формати й покращення", pl: "Klasyczny panel Dźwięk: właściwości urządzeń, formaty i ulepszenia")),
+        hinted(Row::Item(t!("Дополнительные параметры звука…", "More sound settings…", ar: "المزيد من إعدادات الصوت…", ja: "サウンドの詳細設定…", pt: "Mais configurações de som…", zh: "更多声音设置…", cs: "Další nastavení zvuku…", es: "Más opciones de configuración de sonido…", de: "Weitere Soundeinstellungen …", fr: "Autres paramètres audio…", tr: "Diğer ses ayarları…", tw: "更多音效設定…", ko: "기타 소리 설정…", uk: "Додаткові параметри звуку…", pl: "Więcej ustawień dźwięku…").into(), t!("Панель управления", "Control Panel", ja: "コントロール パネル", pt: "Painel de Controle", zh: "控制面板", es: "Panel de control", de: "Systemsteuerung", fr: "Panneau de configuration", tr: "Denetim Masası", tw: "控制台", ko: "제어판", uk: "Панель керування", pl: "Panel sterowania").into(), Cmd::ControlApplet("mmsys.cpl")), t!("Классическая панель «Звук»: свойства устройств, форматы и улучшения", "Classic Sound panel: device properties, formats and enhancements", ar: "لوحة الصوت الكلاسيكية: خصائص الأجهزة والتنسيقات والتحسينات", ja: "従来のサウンド設定: デバイスのプロパティ、形式、拡張機能", pt: "Painel clássico de Som: propriedades, formatos e aprimoramentos", zh: "经典声音面板：设备属性、采样格式和音效增强", cs: "Klasický panel Zvuk: vlastnosti zařízení, formáty a vylepšení", es: "Panel clásico de Sonido: propiedades, formatos y mejoras", de: "Klassisches Sound-Fenster: Geräteeigenschaften, Formate und Verbesserungen", fr: "Panneau Son classique : propriétés des périphériques, formats et améliorations", tr: "Klasik Ses paneli: aygıt özellikleri, biçimler ve geliştirmeler", tw: "傳統音效控制台：裝置內容、格式與音訊增強", ko: "기존 소리 제어판: 장치 속성, 형식 및 오디오 향상 기능", uk: "Класична панель «Звук»: властивості пристроїв, формати й покращення", pl: "Klasyczny panel Dźwięk: właściwości urządzeń, formaty i ulepszenia")),
         hinted(Row::Item(t!("Параметры звука Windows…", "Windows sound settings…", ar: "إعدادات الصوت في Windows…", ja: "Windows のサウンド設定…", pt: "Configurações de som do Windows…", zh: "Windows 声音设置…", cs: "Nastavení zvuku Windows…", es: "Configuración de sonido de Windows…", de: "Windows-Soundeinstellungen …", fr: "Paramètres audio de Windows…", tr: "Windows ses ayarları…", tw: "Windows 音效設定…", ko: "Windows 소리 설정…", uk: "Параметри звуку Windows…", pl: "Ustawienia dźwięku Windows…").into(), String::new(), Cmd::NativeSettings(winrust_common::settings::native_uri("sound"))), t!("Системная страница звука: пространственный звук, диагностика и микшер", "System Sound page: spatial sound, troubleshooting and mixer", ar: "صفحة صوت النظام: الصوت المكاني واستكشاف الأخطاء والمازج", ja: "システム サウンド画面: 立体音響、トラブルシューティング、ミキサー", pt: "Página de Som do sistema: áudio espacial, solução de problemas e mixer", zh: "系统声音页面：空间音效、疑难解答和音量合成器", cs: "Systémová stránka Zvuk: prostorový zvuk, řešení potíží a směšovač", es: "Página de Sonido del sistema: audio espacial, diagnóstico y mezclador", de: "Systemseite Sound: Raumklang, Problembehandlung und Mixer", fr: "Page Son système : son spatial, dépannage et mélangeur", tr: "Sistem Ses sayfası: uzamsal ses, sorun giderme ve karıştırıcı", tw: "系統音效頁面：空間音效、疑難排解與音量混音程式", ko: "시스템 소리 페이지: 공간 음향, 문제 해결 및 볼륨 믹서", uk: "Системна сторінка звуку: просторовий звук, діагностика та мікшер", pl: "Systemowa strona Dźwięk: dźwięk przestrzenny, diagnostyka i mikser")),
     ]);
 }
@@ -289,16 +290,7 @@ pub(crate) fn power_rows() -> Vec<Row> {
         ],
         power::drives()
             .into_iter()
-            .map(|(l, free, total)| {
-                // "Drive C: · Samsung SSD 990 PRO 2TB · SSD": the disk's model and type when Windows reports them
-                let drive = drive_name(l);
-                let label = match disk::text(l, total) {
-                    Some(d) => format!("{drive} · {d}"),
-                    None => drive,
-                };
-                let used = total.saturating_sub(free) as f32 / total.max(1) as f32;
-                Row::Meter(label, tf!("{} свободно из {}", "{} free of {}", ar: "{} حرة من {}", ja: "{} 空き / {}", pt: "{} livres de {}", zh: "{} 可用，共 {}", es: "{} libres de {}", de: "{} frei von {}", fr: "{} libres sur {}", tr: "{} boş / {} toplam", tw: "可用 {}，共 {}", uk: "{} вільно з {}", pl: "{} wolne z {}", power::size(free), power::size(total)), used)
-            })
+            .map(|(l, free, total)| drive_row(l, free, total))
             .collect(),
         vec![
             head(t!("Очистка диска", "Disk cleanup", ar: "تنظيف القرص", ja: "ディスク クリーンアップ", pt: "Limpeza de disco", zh: "磁盘清理", es: "Limpieza de disco", de: "Datenträgerbereinigung", fr: "Nettoyage de disque", tr: "Disk temizleme", tw: "磁碟清理", uk: "Очищення диска", pl: "Oczyszczanie dysku")),
@@ -402,7 +394,7 @@ mod tests {
         push_advanced_sound_rows(&mut rows);
         assert_eq!(rows.len(), 3);
         assert!(matches!(rows[0], Row::Header(_)));
-        assert!(matches!(rows[1], Row::Hint(ref inner, ref h) if !h.is_empty() && matches!(inner.as_ref(), Row::Item(_, val, Cmd::ControlApplet("mmsys.cpl")) if val == "mmsys.cpl")));
+        assert!(matches!(rows[1], Row::Hint(ref inner, ref h) if !h.is_empty() && matches!(inner.as_ref(), Row::Item(_, val, Cmd::ControlApplet("mmsys.cpl")) if !val.contains(".cpl"))));
         assert!(matches!(rows[2], Row::Hint(ref inner, ref h) if !h.is_empty() && matches!(inner.as_ref(), Row::Item(_, _, Cmd::NativeSettings("ms-settings:sound")))));
     }
 

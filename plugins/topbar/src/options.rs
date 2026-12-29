@@ -54,38 +54,43 @@ pub(crate) fn opt(o: Opt) -> u32 {
     opt_vals()[o as usize].load(Relaxed)
 }
 
-/// Windows-style Start's Recent layout. The original toggle saved 1.
+/// Windows-style Start's Recent layout. The original toggle saved 1; nothing saved is the row of icons, except in the
+/// looks that keep their old Start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub(crate) enum StartRecentLayout {
-    Off = 0,
     Vertical = 1,
     Horizontal = 2,
+    Off = 3,
 }
 
 impl StartRecentLayout {
-    fn from_opt(value: u32) -> Self {
+    fn from_opt(value: u32, classic: bool) -> Self {
         match value {
             1 => Self::Vertical,
             2 => Self::Horizontal,
+            0 if !classic => Self::Horizontal,
             _ => Self::Off,
         }
     }
 }
 
 pub(crate) fn start_recent_layout() -> StartRecentLayout {
-    StartRecentLayout::from_opt(opt(Opt::StartRecent))
+    StartRecentLayout::from_opt(opt(Opt::StartRecent), start_classic())
 }
 
 #[cfg(test)]
 #[test]
-fn start_recent_layout_preserves_the_legacy_flag() {
+fn start_recent_layout_is_on_by_default_and_keeps_what_was_chosen() {
     use StartRecentLayout::*;
-    assert_eq!(StartRecentLayout::from_opt(0), Off);
-    assert_eq!(StartRecentLayout::from_opt(1), Vertical);
-    assert_eq!(StartRecentLayout::from_opt(2), Horizontal);
-    assert_eq!(StartRecentLayout::from_opt(3), Off);
-    assert_eq!([Off as u32, Vertical as u32, Horizontal as u32], [0, 1, 2]);
+    for classic in [false, true] {
+        for layout in [Vertical, Horizontal, Off] {
+            assert_eq!(StartRecentLayout::from_opt(layout as u32, classic), layout, "a choice survives a restart");
+        }
+    }
+    assert_eq!([Vertical as u32, Horizontal as u32], [1, 2], "the numbers saved before");
+    assert_eq!(StartRecentLayout::from_opt(0, false), Horizontal);
+    assert_eq!(StartRecentLayout::from_opt(0, true), Off, "Windows 7 and 98 keep their Start");
 }
 
 /// The air on each side of an app icon, in logical px, by the Spacing option: normal, tight, tighter, wide, very wide.
@@ -162,10 +167,6 @@ pub(crate) fn set_opt(o: Opt, v: u32) {
     sync_glass_opt(o, v);
     if matches!(o, Opt::NoDeviceBattery) { devbat::on_opt_change(v != 0); }
     if matches!(o, Opt::StartProgram) { start_program::forget(); }
-    // The global reset uses the same setting path as the explicit Off choice.
-    if matches!(o, Opt::StartRecent) && StartRecentLayout::from_opt(v) == StartRecentLayout::Off {
-        crate::fly::clear_windows_recent();
-    }
     // Clear legacy Dynamic Island files once the user saves the new rest setting so 0 is not overridden on next start.
     if matches!(o, Opt::IslandRest) {
         for legacy in [Opt::IslandSlim, Opt::IslandKeepOpen] {

@@ -61,6 +61,7 @@ fn power_rows() -> Vec<Row> {
 
 fn symbol_rows() -> Vec<Row> {
     let mut v = vec![
+        super::monitor_ui::icons_row(),
         sw::<59>(t!("Часы", "Clock", pt: "Relógio", es: "Reloj", zh: "时钟", tw: "時鐘")),
         sw::<21>(t!("Сенсорная клавиатура", "Touch keyboard", ar: "لوحة مفاتيح اللمس", ja: "タッチ キーボード", pt: "Teclado virtual", zh: "触摸键盘", es: "Teclado táctil", tw: "觸控式鍵盤", uk: "Сенсорна клавіатура", fr: "Clavier tactile", de: "Touchtastatur", tr: "Dokunmatik klavye", pl: "Klawiatura dotykowa")),
         sw::<22>(t!("Раскладка клавиатуры (РУС, ENG…)", "Keyboard layout label (ENG, DEU…)", ar: "تسمية تخطيط لوحة المفاتيح (ENG، DEU…)", ja: "キーボード レイアウトの表示 (ENG、DEU…)", pt: "Indicador do layout do teclado (POR, ENG…)", zh: "键盘布局标识（中、ENG…）", es: "Indicador de distribución del teclado (ESP, ENG…)", tw: "鍵盤配置標示 (中、ENG…)", uk: "Розкладка клавіатури (УКР, ENG…)", fr: "Indicateur de disposition du clavier (FRA, ENG…)", de: "Tastaturlayout-Anzeige (DEU, ENG…)", tr: "Klavye düzeni göstergesi (TUR, ENG…)", pl: "Etykieta układu klawiatury (POL, ENG…)")),

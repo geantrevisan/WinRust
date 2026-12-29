@@ -96,6 +96,7 @@ mod discord; // Discord's unread count from its window title
 mod geometry;
 mod options;
 mod popups;
+mod reader; // what a screen reader is told about the bar
 mod outside_click;
 mod switcher;
 mod switcher_hover; // when an Alt+Tab hover may take the selection

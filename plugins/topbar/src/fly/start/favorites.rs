@@ -16,6 +16,17 @@ pub(super) fn fav_show() -> bool {
     crate::mac() && i18n::style::glass_cfg().favorites && !favorites().is_empty()
 }
 
+/// Nothing is pinned and nothing was opened yet: a line in the place of the tiles says how to pin.
+pub(in crate::fly) fn fav_hint() -> bool {
+    QUERY.with_borrow(|q| q.is_empty()) && fav_hint_kept()
+}
+pub(super) fn fav_hint_kept() -> bool { crate::start_mac() && i18n::style::glass_cfg().favorites && favorites().is_empty() }
+
+/// How to pin, for a Start without pins.
+pub(in crate::fly) fn pin_how() -> &'static str {
+    t!("Правый щелчок по приложению → «Добавить в Пуск», и оно появится здесь", "Right-click an app → Add to Start to pin it here", ar: "انقر بزر الفأرة الأيمن على تطبيق ← الإضافة إلى ابدأ لتثبيته هنا", ja: "アプリを右クリック →「スタートに追加」でここにピン留めできます", pt: "Botão direito em um app → Adicionar ao Iniciar para fixá-lo aqui", zh: "右键点击应用 → “添加到开始菜单”，即可固定在这里", es: "Clic derecho en una aplicación → Agregar a Inicio para anclarla aquí", de: "Rechtsklick auf eine App → „Zum Startmenü hinzufügen“ heftet sie hier an", fr: "Clic droit sur une application → Ajouter à Démarrer pour l’épingler ici", tr: "Buraya sabitlemek için uygulamaya sağ tıklayın → Başlat'a ekle", tw: "在應用程式上按一下右鍵 →「新增至開始功能表」，即可釘選在這裡", uk: "Клацніть програму правою кнопкою → «Додати до Пуску», і вона з’явиться тут", pl: "Kliknij aplikację prawym przyciskiem → Dodaj do menu Start, aby ją tu przypiąć")
+}
+
 /// Whether favourites lead: the query is empty and no list row was explicitly chosen.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn favorites_lead(query_empty: bool, favorites_visible: bool, chosen: bool) -> bool {

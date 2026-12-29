@@ -102,6 +102,7 @@ pub(crate) unsafe fn clear_below_rows(list: HWND, dc: HDC, cr: RECT, count: isiz
 /// The name a details row shows for `name`: of a search hit, which is an absolute path, only the file name.
 pub(crate) fn row_title(name: &str, drives: bool) -> String {
     if drives { return drive_text(name, 0); }
+    if ST.with(|c| c.try_borrow().is_ok_and(|st| crate::page(&st.dir) == crate::Page::Home)) { return crate::shown_name(name, false); }
     let p = Path::new(name);
     let file = if p.is_absolute() { p.file_name().map(|n| n.to_string_lossy()) } else { None };
     crate::shown_name(file.as_deref().unwrap_or(name), false)
@@ -225,7 +226,7 @@ pub unsafe fn list_draw(lp: LPARAM) -> LRESULT {
             let row_r = rc(0, r.top, cr.right, r.bottom);
             fill_rect_solid(dc, &row_r, if skin::tall() { base } else { row_bg });
             if hdr {
-                // a group heading: a chevron (folded / unfolded) and its name in the accent colour, never highlighted
+                // a group heading: a chevron (folded / unfolded) and its name, never highlighted
                 let folded = ST.with_borrow(|st| st.collapsed.contains(&name[1..]));
                 draw_group_heading(dc, rc(r.left, r.top, right, r.bottom), &name[1..], folded, ROWHOT.get() == i as isize);
                 return CDRF_SKIPDEFAULT as isize;

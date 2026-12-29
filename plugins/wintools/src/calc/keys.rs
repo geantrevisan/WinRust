@@ -32,6 +32,11 @@ pub(super) fn memory_step(stored: Num, v: Num, add: bool) -> Num {
     if next.v.is_finite() { next } else { stored }
 }
 
+/// What a key that is not a command puts at the caret.
+pub(super) fn typed(key: &str) -> String {
+    if FUNCS.contains(&key) || key == "exp" { format!("{key}(") } else { key.to_string() }
+}
+
 pub(super) fn press(h: HWND, key: &str) {
     let f = item(FIELD);
     let s = text(f);
@@ -53,7 +58,6 @@ pub(super) fn press(h: HWND, key: &str) {
                 store(memory_step(STORED.get(), v, key == "M+"));
             }
         }
-        k if FUNCS.contains(&k) || k == "exp" => insert(f, &format!("{k}(")),
         "A" | "B" | "C " | "D" | "E" | "F" => {
             // the digits before the caret may turn into a 0x literal
             let (from, to) = selection(f);
@@ -62,7 +66,7 @@ pub(super) fn press(h: HWND, key: &str) {
             send(f, EM_SETSEL, 0, to as isize);
             insert(f, &head);
         }
-        k => insert(f, k),
+        k => insert(f, &typed(k)),
     }
 }
 

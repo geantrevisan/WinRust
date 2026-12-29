@@ -34,6 +34,7 @@ unsafe fn overflow(h: HWND, l: &Layout) -> i32 {
 // ---------- chrome window ----------
 
 pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(r) = told::chrome(h, m, wp, lp) { return r; }
     let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
     let layout_now = || {
         let mut r: RECT = std::mem::zeroed();

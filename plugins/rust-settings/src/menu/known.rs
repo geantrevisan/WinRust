@@ -17,7 +17,8 @@
 
 /// 查找 CLSID 对应的功能说明（简体/繁体中文用中文，其余语言用英文）。
 pub(super) fn describe(clsid: &str) -> Option<&'static str> {
-    let (_, zh, en) = KNOWN.iter().find(|(id, ..)| id.eq_ignore_ascii_case(clsid))?;
+    let (id, zh, en) = KNOWN.iter().find(|(id, ..)| id.eq_ignore_ascii_case(clsid))?;
+    if lang!() == winrust_common::Lang::Pt && let Some(pt) = super::known_pt::describe(id) { return Some(pt); }
     Some(if matches!(lang!(), winrust_common::Lang::Zh | winrust_common::Lang::ZhTw) { zh } else { en })
 }
 
@@ -50,6 +51,7 @@ pub(super) const KNOWN: &[(&str, &str, &str)] = &[
     ("{59099400-57FF-11CE-BD94-0020AF85B590}", "复制磁盘（软盘复制，旧功能）", "Copy disk (floppy copy, legacy)"),
     ("{85BBD920-42A0-1069-A2E4-08002B30309D}", "公文包菜单（BriefcaseMenu，旧功能）", "Briefcase menu (legacy)"),
     ("{6B9228DA-9C15-419E-856C-19E768A13BDC}", "Windows 桌面小工具（旧功能）", "Windows desktop gadgets (legacy)"),
+    ("{474C98EE-CF3D-41F5-80E3-4AAB0AB04301}", "脱机文件：始终脱机可用", "Offline Files: always available offline"),
 
     // ── 显卡与驱动 ──────────────────────────────────────────────────────
     ("{A929C4CE-FD36-4270-B4F5-34ECAC5BD63C}", "NVIDIA：用图形处理器运行", "NVIDIA: Run with graphics processor"),

@@ -1,5 +1,5 @@
 use super::{client, ctl, from_w, place, px, send, text, w, window};
-use crate::theme;
+use crate::theme::{self, Frame};
 use std::cell::Cell;
 use std::ptr::null_mut;
 use windows_sys::Win32::{
@@ -108,10 +108,11 @@ pub fn prompt_lines(owner: HWND, title: &str, initial: &str) -> Option<String> {
 fn prompt_edit(parent: HWND, initial: &str, lines: bool) -> Option<HWND> {
     // not id 1: that is IDOK, and the edit's focus notice would press it
     let many = if lines { WS_VSCROLL | WS_HSCROLL | (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32 } else { 0 };
-    let edit = ctl(parent, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32 | many, WS_EX_CLIENTEDGE, 100);
+    let edit = ctl(parent, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32 | many, 0, 100);
     if edit.is_null() {
         return None;
     }
+    theme::frame(edit, if lines { Frame::Text } else { Frame::Field });
     send(edit, EM_SETLIMITTEXT, 0, 0); // 0 = as much as the control can hold
     if lines {
         send(edit, EM_SETEXTENDEDSTYLE, ES_EX_CONVERT_EOL_ON_PASTE as usize, ES_EX_CONVERT_EOL_ON_PASTE as isize);
@@ -126,16 +127,16 @@ fn prompt_edit(parent: HWND, initial: &str, lines: bool) -> Option<HWND> {
 }
 
 fn ask(owner: HWND, title: &str, initial: &str, lines: bool) -> Option<String> {
-    let (width, height) = if lines { (520, 360) } else { (420, 140) };
+    let (width, height) = if lines { (520, 360) } else { (420, 148) };
     let h = window("wintools-prompt", title, width, height, prompt_proc, WS_POPUP | WS_CAPTION | WS_SYSMENU, WS_EX_DLGMODALFRAME);
     let Some(edit) = prompt_edit(h, initial, lines) else {
         unsafe { DestroyWindow(h) };
         return None;
     };
     let ok = ctl(h, "BUTTON", "OK", WS_TABSTOP | BS_DEFPUSHBUTTON as u32, 0, IDOK as usize);
-    let no = ctl(h, "BUTTON", winrust_common::t!("Отмена", "Cancel", ar: "إلغاء الأمر", zh: "取消", tw: "取消", uk: "Скасувати", es: "Cancelar", fr: "Annuler", de: "Abbrechen", tr: "İptal", pl: "Anuluj"), WS_TABSTOP, 0, IDCANCEL as usize);
+    let no = ctl(h, "BUTTON", winrust_common::t!("Отмена", "Cancel", ar: "إلغاء الأمر", pt: "Cancelar", zh: "取消", tw: "取消", uk: "Скасувати", es: "Cancelar", fr: "Annuler", de: "Abbrechen", tr: "İptal", pl: "Anuluj"), WS_TABSTOP, 0, IDCANCEL as usize);
     let (cx, cy) = client(h);
-    place(edit, px(12), px(16), cx - px(24), if lines { cy - px(68) } else { px(24) });
+    place(edit, px(12), px(16), cx - px(24), if lines { cy - px(68) } else { theme::field_height() });
     place(ok, cx - px(196), cy - px(40), px(90), px(28));
     place(no, cx - px(100), cy - px(40), px(90), px(28));
     theme::attach(h);

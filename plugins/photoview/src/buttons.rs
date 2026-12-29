@@ -1,6 +1,6 @@
 //! The on-screen buttons (#1743): previous, rotate, print, next. They come up over the bottom of the picture when the mouse
 //! moves and go again once it rests elsewhere, in full screen with the pointer. Each does what its key does.
-use crate::{APP, full, wide, wndproc::{KeyAction, run}};
+use crate::{APP, frame, full, wide, wndproc::{KeyAction, run}};
 use std::{cell::Cell, ptr::{null, null_mut}};
 use windows_sys::Win32::{
     Foundation::*,
@@ -51,8 +51,7 @@ fn enabled(idx: usize, count: usize, picture: bool) -> [bool; COUNT] {
 
 /// The button at a client point; none in an empty window, which shows no buttons.
 fn at(hwnd: HWND, p: (i32, i32)) -> Option<usize> {
-    let mut rc: RECT = unsafe { std::mem::zeroed() };
-    unsafe { GetClientRect(hwnd, &mut rc) };
+    let rc = frame::area(hwnd);
     let dpi = APP.with_borrow(|a| (!a.files.is_empty()).then_some(a.dpi))?;
     hit(&layout(rc.right, rc.bottom, dpi)?, p)
 }

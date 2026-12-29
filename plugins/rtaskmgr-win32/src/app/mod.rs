@@ -10,6 +10,7 @@ use std::{
 use winapi::um::winuser::*;
 
 mod actions;
+pub mod caption;
 mod clicks;
 mod columns;
 mod fault_page;
@@ -28,6 +29,7 @@ mod navigate;
 mod row_actions;
 mod search_edit;
 mod side;
+pub mod told;
 
 pub use columns::HeadDrag;
 pub use mouse::state_dot;

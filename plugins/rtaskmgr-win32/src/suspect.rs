@@ -257,6 +257,12 @@ fn verdict_with_signer(rc: u32, signer: Option<&str>) -> Sig {
     }
 }
 
+/// The pause after a check: twice as long as the check, but never so long that the last program waits for minutes.
+/// (The answers are not kept in a file on purpose: any program of the user could write "trusted" there.)
+fn rest_after(took: std::time::Duration) -> std::time::Duration {
+    (took * 2).min(std::time::Duration::from_millis(400))
+}
+
 /// Кэш проверок подписи: проверка идёт в фоновом потоке, чтобы не тормозить интерфейс.
 pub struct SigCache {
     map: Arc<Mutex<HashMap<String, Sig>>>,
@@ -269,11 +275,20 @@ impl SigCache {
         let (tx, rx) = mpsc::channel::<String>();
         let m = map.clone();
         std::thread::spawn(move || {
+            // A check reads the whole file, and at the start every running program waits for one: in the background mode of
+            // Windows the disk serves everybody else first, and the pauses keep our own reading from topping the Disk column.
+            unsafe {
+                use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
+                SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+            }
             for p in rx {
+                let begun = std::time::Instant::now();
                 let s = verify(&p);
+                let took = begun.elapsed();
                 if let Ok(mut g) = m.lock() {
                     g.insert(p, s);
                 }
+                std::thread::sleep(rest_after(took));
             }
         });
         Self { map, tx }
@@ -303,6 +318,13 @@ mod tests {
     }
     fn verdict(rc: u32) -> Sig {
         verdict_with_signer(rc, None)
+    }
+
+    #[test]
+    fn the_pause_between_checks_follows_the_size_of_the_file() {
+        use std::time::Duration as D;
+        assert_eq!(rest_after(D::from_millis(5)), D::from_millis(10));
+        assert_eq!(rest_after(D::from_secs(9)), D::from_millis(400));
     }
 
     #[test]

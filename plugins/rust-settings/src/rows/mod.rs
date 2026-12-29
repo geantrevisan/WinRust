@@ -20,7 +20,7 @@ pub(super) use layout::{max_scroll, reveal_open_menu, row_at, row_height, row_to
 pub(super) use devices::{
     bars, bt_rows, display_rows, hinted, network_rows, power_rows, sound_rows, toggle_row, wifi_offline,
 };
-pub(super) use pages::{drive_used_text, page_visible, page_visible_with, pages, pages_for, pc_line, topbar_installed};
+pub(super) use pages::{drive_free_text, page_visible, page_visible_with, pages, pages_for, pc_line, topbar_installed};
 #[cfg(test)]
 pub(super) use system::{apps_rows, fallback_unmatched_auto_query};
 pub(super) use system::{dynamic, filter_apps, menu_rows, normalize_app_query, shortcuts_rows, wu_rows, wu_status};
@@ -43,7 +43,7 @@ pub(super) use winrust_updates::{
 mod tests {
     use super::*;
     use super::devices::display_rows_for;
-    use super::pages::{core_records, cpu_text, drive_used, topbar_installed};
+    use super::pages::{core_records, cpu_text, topbar_installed};
 
     /// A page that asks for its rows under another page's number stays empty when it is opened.
     #[test]
@@ -102,8 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn drive_used_reports_the_used_share() {
-        assert_eq!(drive_used(200 << 30, 500 << 30), "300.0 GB из 500.0 GB занято");
-        assert_eq!(drive_used(600 << 30, 500 << 30), "0 KB из 500.0 GB занято");
+    fn a_drive_says_the_same_wherever_it_stands() {
+        assert_eq!(super::drive_free_text("200.0 GB", "500.0 GB"), "200.0 GB свободно из 500.0 GB");
     }
 }

@@ -45,6 +45,7 @@ pub(crate) unsafe extern "system" fn list_sub(h: HWND, m: u32, wp: WPARAM, lp: L
     if matches!(m, WM_SIZE | WM_VSCROLL | LVM_SCROLL | LVM_SETGROUPINFO | LVM_SETGROUPMETRICS | LVM_INSERTGROUP | LVM_REMOVEGROUP | LVM_REMOVEALLGROUPS | LVM_DELETEALLITEMS | LVM_SETVIEW) {
         invalidate_heading_cache();
     }
+    icon_tiles::watch_focus(h, m, wp);
     if m == WM_SIZE && viewmode::compact_icon() {
         let result = DefSubclassProc(h, m, wp, lp);
         crate::listing::small_columns(h);

@@ -93,6 +93,7 @@ pub(crate) fn open_window() -> Option<HWND> {
 }
 
 unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(r) = told::message(hw, msg, wp, lp) { return r; }
     if msg == WM_TIMER && wp == 3 {
         anim_step(hw); // also for the fading-out ghost window
         return 0;
@@ -288,7 +289,9 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             return wnd_mouse::on_mouse(hw, msg, wp, lp, k, x, y);
         }
         WM_KEYDOWN | WM_CHAR => {
-            return wnd_key::on_key(hw, msg, wp, lp, k);
+            let r = wnd_key::on_key(hw, msg, wp, lp, k);
+            told::follow(hw);
+            return r;
         }
         _ => return DefWindowProcW(hw, msg, wp, lp),
     }

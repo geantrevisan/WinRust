@@ -12,13 +12,15 @@ documented Win32 or WinRT calls only: no `reg.exe`, no shell, no strings run as 
 | `main.rs`, `types.rs`, `state.rs`, `wndproc.rs`, `events.rs` | entry point and CLI helpers; shared UI/command types; `App` state and constants; main window procedure and its longer arms |
 | `rows/` (`mod`, `app_meta`, `devices`, `system`, `pages`, `winrust_updates`, `winrust_apply`, `winrust_channel`, `winrust_channel_io`) | row builders for every page and WinRust updater/developer-channel status, dialogs, and apply rows |
 | `overview/` (`mod`, `layout`, `state`, `paint`) | the first view: cards with the most used controls, on live data read in a thread |
-| `sidebar.rs`, `chrome.rs` | the sidebar with its search and badges; the window's own caption buttons and scroll thumb |
+| `sidebar.rs`, `chrome.rs` | the sidebar with its search and badges; the window's own caption buttons (`common::style::caption`; the macOS ones stand above the sidebar, which moves down by `chrome::lowered`) and scroll thumb |
 | `glass/` (`mod`, `back`), `fx.rs`, `frame.rs` | cards, sliders and switches, the backdrop behind them; animations and their pacing |
 | `draw/` (`mod`, `paint`, `ink`, `rows`, `tile` (the coloured square of a page, one shape at every size), `values`, `popups`, `cache`, `video`) | colours (`theme`) and shapes, one frame, its texts, page rows, their cached values, bottom bar and open list, GDI caches |
 | `bright.rs` | brightness of the selected display (its own panel, or DDC/CI for a monitor on a cable) |
 | `handlers.rs`, `input/` (`mod`, `nav`, `commands`) | window-procedure helpers; clicks, navigation, and command dispatch |
 | `labels/` (`mod`, `picker`), `pick_keys.rs`, `prompts.rs`, `fields.rs` | formatted values, `ms-settings:` routing, and dropdown picker; its keys; text prompt and Wi-Fi dialogs; the text fields' key handling |
 | `find.rs` | what the sidebar's search finds: rows by the labels the pages have in memory; opens a result's page with the row in view and marked |
+| `look/cards.rs`, `topbar_opts/monitor_ui.rs`, `menu/known_pt.rs` | the cards of the Personalisation page; what a click on a running app does and the icon theme; plain Portuguese names of the known context menu entries |
+| `reader.rs`, `sidebar/told.rs`, `overview/told.rs` | what a screen reader is told (`common::a11y`): the side list, cards and rows with their values; picture rows are left out |
 | `sys.rs`, `look.rs`, `default_apps.rs` | registry reads/writes; WinRust style/appearance choices; default apps status |
 | `startmenu_rows.rs` | Start menu switches (list/grid, first-letter grouping) on Personalization |
 | `display/` (`mod`, `config`, `refresh`, `arrange`, `dpi`) | resolution, refresh rate (with DisplayConfig VRR reconciliation), orientation, DisplayConfig topology/DPI/HDR, monitor arrangement, and runtime display-scale changes (`WM_DPICHANGED`) |

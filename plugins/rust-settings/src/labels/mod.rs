@@ -2,6 +2,7 @@
 //! (split out of main.rs; shares its items through `super::*`).
 
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 
 mod picker;
@@ -177,8 +178,30 @@ pub(super) fn hot_name() -> String {
     hotspot::state().ssid
 }
 
+/// The hotspot's password stays behind dots until the row below it is switched on.
 pub(super) fn hot_pass() -> String {
-    hotspot::state().pass
+    let pass = hotspot::state().pass;
+    if HOT_SHOWN.load(Relaxed) { pass } else { hidden_pass(&pass) }
+}
+
+/// Always the same number of dots: the length is nobody's business either.
+fn hidden_pass(pass: &str) -> String {
+    if pass.is_empty() { String::new() } else { "\u{2022}".repeat(8) }
+}
+
+static HOT_SHOWN: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn hot_shown() -> Option<bool> {
+    Some(HOT_SHOWN.load(Relaxed))
+}
+
+pub(super) fn toggle_hot_shown() {
+    HOT_SHOWN.fetch_xor(true, Relaxed);
+}
+
+/// Back to dots: leaving the page or closing the window must not leave the password open for the next look.
+pub(super) fn hide_hot_pass() {
+    HOT_SHOWN.store(false, Relaxed);
 }
 
 pub(super) fn screen_text() -> String {
@@ -200,4 +223,16 @@ pub(super) fn sound_muted() -> Option<bool> {
 
 pub(super) fn mic_muted() -> Option<bool> {
     audio::muted(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hidden_password_says_nothing_about_itself() {
+        assert_eq!(hidden_pass("12345678"), hidden_pass("a much longer password than that"));
+        assert!(!hidden_pass("secret-1").contains('s'));
+        assert_eq!(hidden_pass(""), "");
+    }
 }

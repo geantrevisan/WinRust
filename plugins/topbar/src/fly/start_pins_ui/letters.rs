@@ -192,7 +192,7 @@ pub(in crate::fly) fn start_content_rects(w: i32, layout: &StartLayout) -> Vec<(
                     nodes_v.push((rc, Act::LetterHeader(node_idx)));
                 }
             }
-            StartNode::SectionHeader { .. } => {}
+            StartNode::SectionHeader { .. } | StartNode::Hint { .. } => {}
         }
     }
     nodes_v

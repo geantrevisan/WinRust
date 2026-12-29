@@ -144,8 +144,8 @@ mod fly_tests {
         }
         assert_eq!(rows_in(640, 128), ROWS); // the usual panel: ten rows under the store banner
         assert_eq!(rows_in(640, 66), ROWS, "no banner: still ten, the panel keeps its size");
-        assert_eq!(rows_in(480, 128), 6); // 1600x1200 at 200 %: a shorter panel, the search field stays on screen
-        assert_eq!(rows_in(128 + 112 + 3 * 40, 128), 3);
+        assert_eq!(rows_in(480, 128), 7); // 1600x1200 at 200 %: a shorter panel, the search field stays on screen
+        assert_eq!(rows_in(128 + 64 + 3 * 40, 128), 3);
         assert_eq!(rows_in(100, 128), 0, "nonsense in, nothing out");
     }
 

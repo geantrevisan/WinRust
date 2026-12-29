@@ -142,6 +142,11 @@ pub(super) fn grid_cols(area_logical: i32) -> usize {
     }
 }
 
+/// The title of a card and what it says.
+pub(crate) fn card_text(i: usize) -> Option<(String, String)> {
+    shown_cards().get(i).map(|c| (c.title.clone(), c.sub.clone()))
+}
+
 pub(crate) fn card_count() -> usize {
     shown_cards().len()
 }

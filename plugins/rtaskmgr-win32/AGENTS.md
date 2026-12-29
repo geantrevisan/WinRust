@@ -12,6 +12,8 @@ Task Manager opens this one. Test with `scripts\check.ps1 -p rtaskmgr-win32`. Us
 | `draw/` (`mod`, `table`, `overlays`, `perf_view`, `perf_layout`, `perf_items`, `perf_names`), `ui/` (`mod`, `canvas`) | painting each page (GDI); theme, fonts, and drawing primitives |
 | `perf/` (`mod`, `disk`, `gpu`, `sysinfo`), `gpu.rs`, `hw/` (`mod`, `mem`, `disk`, `gpu`), `net.rs` | PDH counters and static system info; GPUs through DXGI/D3DKMT; SMBIOS, disk, NVML; per-process network through an ETW session |
 | `app/side`, `draw/nav`, `ui/smooth` | the side navigation and smooth movement |
+| `app/caption` | the title row with the window's own buttons (`common::style::caption`); the layout begins below it |
+| `app/told` | what a screen reader is told: pages, buttons, rows, the parts of a page (`common::a11y`) |
 | `app/insight`, `draw/insights` | what is slowing the PC down right now, in plain words |
 | `faults/`, `app/fault_page`, `draw/fault_view` | the page of crashes and hangs: reads the event log and explains the likely cause (pure parts tested with invented samples) |
 | `res.rs` | icons, description and publisher of exes (background thread, cached) |

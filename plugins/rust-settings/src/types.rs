@@ -121,6 +121,7 @@ pub(crate) enum Op {
     Hot,    // mobile hotspot on/off
     HotName, // asks for the hotspot's network name
     HotPass, // asks for the hotspot's password
+    HotShow, // shows the hotspot's password instead of dots
     UiLang, // the language of every WinRust program
     MiniButton,
     Look(u8), Aurora, Terminal, // WinRust look settings (look.rs), the Aurora backdrop toggle (glass/back.rs), the WinRust look in Windows Terminal

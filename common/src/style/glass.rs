@@ -47,7 +47,7 @@ pub struct GlassCfg {
     pub recent: u8,
     /// The places and tools listed at the right of Start: one bit per entry of `START_LINKS` (0: no such list).
     pub links: u32,
-    /// The mod store's row at the top of Start.
+    /// The mod store's button beside Start's power buttons.
     pub store: bool,
     /// How often the glass looks at what is behind it while a window lies under the dock, seconds (1 to 10);
     /// 0: only when a window comes, goes or moves there. Each new look is blended in (see topbar's fade.rs).

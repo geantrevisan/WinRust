@@ -35,6 +35,15 @@ const JPG_QUALS: [u32; 6] = [60, 75, 85, 90, 95, 100];
 pub(super) const NO_TOASTS_FILE: &str = "topbar-no-toasts.txt";
 pub(super) fn toast_mode_index(v: u32) -> usize { match v { 0 => 0, 2 => 1, _ => 2 } }
 pub(super) fn toast_mode_value(index: usize) -> u32 { match index { 0 => 0, 1 => 2, _ => 1 } }
+/// The Windows 7 and 98 looks keep their Start: no recent apps there unless they were switched on (topbar's `start_classic`).
+fn start_classic() -> bool {
+    use winrust_common::style as st;
+    st::bar_style().is_win7() || st::bar_style() == st::Style::Win98 || read_opt("topbar-start-win7.txt") != 0
+}
+/// Off, icons in a row, a list; as topbar's `StartRecentLayout` reads the number (nothing saved: the row).
+pub(super) fn start_recent_index(raw: u32, classic: bool) -> usize {
+    match raw { 1 => 2, 2 => 1, 0 if !classic => 1, _ => 0 }
+}
 pub(super) fn start_logo_index(raw: u32) -> usize {
     match raw { 1 => 1, 2 => 2, _ => 0 }
 }
@@ -110,7 +119,7 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Выкл", "Off", pt: "Desligado", ar: "إيقاف", zh: "关闭", es: "Desactivado", tw: "關閉", uk: "Вимк", fr: "Désactivé", de: "Aus", tr: "Kapalı", pl: "Wył.").into(),
             t!("Значки в ряд", "Horizontal icons", pt: "Ícones na horizontal", ar: "أيقونات أفقية", zh: "横排图标", es: "Iconos horizontales", tw: "橫排圖示", uk: "Значки в ряд", fr: "Icônes en ligne", de: "Symbole nebeneinander", tr: "Yatay simgeler", pl: "Ikony w rzędzie").into(),
             t!("Список", "Vertical list", pt: "Lista vertical", ar: "قائمة عمودية", zh: "竖排列表", es: "Lista vertical", tw: "直向清單", uk: "Список", fr: "Liste verticale", de: "Senkrechte Liste", tr: "Dikey liste", pl: "Lista pionowa").into(),
-        ], Some(match read_opt("topbar-start-recent.txt") { 2 => 1, 1 => 2, _ => 0 })),
+        ], Some(start_recent_index(read_opt("topbar-start-recent.txt"), start_classic()))),
         15 => (power_orders(), Some(read_opt("topbar-power-order.txt").min(5) as usize)),
         16 => { let d = delay_names(); (vec![d[1].clone(), d[0].clone(), d[2].clone()], Some(read_opt("topbar-preview-delay.txt").min(2) as usize)) }
         17 => (vec![
@@ -155,6 +164,7 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Windows 11", "Windows 11", ja: "Windows 11", pt: "Windows 11", zh: "Windows 11", cs: "Windows 11", es: "Windows 11", de: "Windows 11", fr: "Windows 11", tr: "Windows 11", tw: "Windows 11", ko: "Windows 11", uk: "Windows 11", pl: "Windows 11").into(),
         ], Some(start_logo_index(read_opt("topbar-start-icon.txt")))),
         32 => (winrust_common::bar_presets::notice_places().map(Into::into).to_vec(), Some(read_opt("topbar-notify-side.txt").min(7) as usize)),
+        36 => (vec![t!("Список", "List", ar: "قائمة", ja: "リスト", pt: "Lista", zh: "列表", es: "Lista", de: "Liste", fr: "Liste", tr: "Liste", tw: "清單", uk: "Список", pl: "Lista").into(), t!("Сетка", "Grid", ar: "شبكة", ja: "グリッド", pt: "Grade", zh: "网格", es: "Cuadrícula", de: "Raster", fr: "Grille", tr: "Izgara", tw: "格狀", uk: "Сітка", pl: "Siatka").into()], Some((winrust_common::startmenu::load().layout == winrust_common::startmenu::StartLayout::Grid) as usize)),
         34 => (vec![
             t!("Авто", "Auto", ar: "تلقائي", ja: "自動", pt: "Auto", zh: "自动", cs: "Automaticky", es: "Automático", de: "Auto", fr: "Auto", tr: "Otomatik", tw: "自動", ko: "자동", uk: "Авто", pl: "Auto").into(),
             t!("Всегда", "Always", ar: "دائمًا", ja: "常に", pt: "Sempre", zh: "始终", cs: "Vždy", es: "Siempre", de: "Immer", fr: "Toujours", tr: "Her zaman", tw: "始終", ko: "항상", uk: "Завжди", pl: "Zawsze").into(),
@@ -187,7 +197,13 @@ pub(super) fn choose(id: u8, i: usize) {
         11 => write_opt("topbar-indicator-style.txt", i.min(3) as u32, 0),
         12 => if let Some(&v) = TEXT_PCTS.get(i) { write_opt("topbar-font-percent.txt", if v == 100 { 0 } else { v }, 0); },
         13 => write_opt("topbar-widget-cpu.txt", i.min(2) as u32, 0),
-        14 => write_opt("topbar-start-recent.txt", [0, 2, 1].get(i).copied().unwrap_or(0), 0),
+        14 => write_opt("topbar-start-recent.txt", [3, 2, 1].get(i).copied().unwrap_or(0), 0),
+        36 => {
+            use winrust_common::startmenu::{self, StartLayout};
+            let mut p = startmenu::load();
+            p.layout = if i == 1 { StartLayout::Grid } else { StartLayout::List };
+            if startmenu::save(p) { startmenu::broadcast(); }
+        }
         15 => write_opt("topbar-power-order.txt", i.min(5) as u32, 0),
         16 => write_opt("topbar-preview-delay.txt", [1, 0, 2].get(i).copied().unwrap_or(0), 0),
         17 => write_opt("topbar-group-click.txt", i.min(2) as u32, 0),
@@ -288,4 +304,13 @@ pub(super) fn rows_for(view: super::cards::TopbarView) -> Vec<Row> {
         }
         other => sections_more::rows_for(other),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn start_recent_choice_reads_back_what_it_writes() {
+    for (i, raw) in [3, 2, 1].into_iter().enumerate() {
+        for classic in [false, true] { assert_eq!(start_recent_index(raw, classic), i); }
+    }
+    assert_eq!((start_recent_index(0, false), start_recent_index(0, true)), (1, 0), "nothing saved: a row, none in the old looks");
 }

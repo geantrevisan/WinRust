@@ -2,10 +2,10 @@
 
 use super::*;
 use super::catalog::group_of;
-use super::favorites::{FAV_ROWS, fav_show};
+use super::favorites::{FAV_ROWS, fav_hint_kept, fav_show};
 
 pub(in crate::fly) fn list_y() -> i32 { fav_y() + fav_h() + cap_h() }
-/// Where the favourites row would start: under the store banner, or in its place.
+/// Where the favourites row would start: under the store banner of the looks that have one.
 pub(in crate::fly) fn fav_y() -> i32 { start_top() + if store_on() { 62 } else { 0 } }
 
 pub(super) fn search_visible(hide_empty: bool, empty: bool, composing: bool) -> bool {
@@ -101,13 +101,15 @@ pub(in crate::fly) fn start_kbd_rect(w: i32) -> RECT {
 
 pub(in crate::fly) fn start_top() -> i32 { if show_start_search() { 66 } else { 14 } }
 
+/// The mod store's banner under the search, in the looks that keep their old Start; elsewhere it is in the bottom row.
 pub(in crate::fly) fn store_on() -> bool {
-    crate::store_shown()
+    crate::store_shown() && crate::start_classic()
 }
 /// Height of Start's favourites row in the macOS style (0 when it is off, a search is typed, or nothing qualifies).
-pub(in crate::fly) fn fav_h() -> i32 { if fav_on() { fav_full() } else { 0 } }
+pub(in crate::fly) fn fav_h() -> i32 { if fav_on() || fav_hint() { fav_full() } else { 0 } }
 /// That height with nothing typed, whatever is typed now: Start keeps its size while a search is typed.
-fn fav_full() -> i32 { if fav_show() { FAV_H + FAV_ROW * (fav_rows() - 1) } else { 0 } }
+fn fav_full() -> i32 { if fav_show() { FAV_H + FAV_ROW * (fav_rows() - 1) } else if fav_hint_kept() { FAV_HINT_H } else { 0 } }
+const FAV_HINT_H: i32 = 36;
 
 // The macOS style's Start: narrower, rows a little lower, the list led by the recent apps under a caption, and a
 // column of places and tools at its right while nothing is typed.
@@ -116,7 +118,7 @@ pub(in crate::fly) fn start_w() -> i32 { if crate::start_win7() { win7::WIN7_W }
 /// One row of the list.
 pub(super) fn row_h() -> i32 { if crate::mac() { 36 } else { 40 } }
 /// Start's height below its app list.
-pub(in crate::fly) fn foot() -> i32 { if crate::mac() { 72 } else { START_FOOT } }
+pub(in crate::fly) fn foot() -> i32 { if crate::mac() { 72 } else if crate::start_classic() { START_FOOT } else { 64 } }
 /// The caption over the list ("Recent", "All apps").
 pub(in crate::fly) fn cap_h() -> i32 { if crate::mac() && QUERY.with_borrow(|q| q.is_empty()) { CAP_H } else { 0 } }
 pub(super) const CAP_H: i32 = 26;
@@ -228,10 +230,10 @@ pub(in crate::fly) fn start_h() -> i32 {
     if crate::mac() {
         // as tall as its favourites and eight rows under their caption need (ten links fit beside those); the same
         // while a search is typed
-        let top = 66 + (if store_on() { 62 } else { 0 }) + fav_full();
+        let top = 66 + fav_full();
         return room.min(top + CAP_H + MAC_ROWS * row_h() + foot()).max(top + CAP_H + row_h() * 3 + foot());
     }
-    room.min(640 + fav_h()).max(list_y() + 40 * 3 + START_FOOT)
+    room.min(640 + fav_h()).max(list_y() + 40 * 3 + foot())
 }
 
 /// App rows that fit in Start; in the grid, the tiles that fit.

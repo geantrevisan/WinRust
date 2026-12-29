@@ -25,6 +25,11 @@ pub(in crate::fly) fn visible_pin_count(query_empty: bool) -> usize {
     crate::start_pins::visible_pin_count(crate::opt(crate::Opt::NoStartPins), query_empty, pin_count)
 }
 
+/// Nothing is pinned yet: the Pinned section says how to pin instead of showing pins nobody asked for.
+fn pin_hint(query_empty: bool, hidden: bool, classic: bool, pins: usize) -> bool {
+    query_empty && !hidden && !classic && pins == 0
+}
+
 /// Apps listed under an expanded Start folder shift right by half a Start list icon, so the folder reads as their parent.
 fn folder_indent() -> i32 {
     (START_LIST_ICON_PX / 2).max(1)
@@ -74,7 +79,8 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
     let mut sections: Vec<(String, i32)> = Vec::new();
     let mut y = 0;
 
-    if query_empty && pin_count > 0 {
+    let hint = pin_hint(query_empty, crate::opt(crate::Opt::NoStartPins) != 0, crate::start_classic(), pin_count);
+    if hint || query_empty && pin_count > 0 {
         nodes.push(StartNode::SectionHeader {
             text: t!(
                 "Закреплённые",
@@ -107,6 +113,10 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
         }
         let pin_rows = pin_count.div_ceil(GRID_COLS) as i32;
         y += pin_rows * PIN_H;
+        if hint {
+            nodes.push(StartNode::Hint { top: y, bottom: y + HINT_H });
+            y += HINT_H;
+        }
         y += SECTION_GAP;
     }
 
@@ -303,6 +313,15 @@ mod recent_tiles_tests {
             assert_eq!(cols[0].0, w - cols[GRID_COLS - 1].1);
         }
         const { assert!(RECENT_H < 2 * LIST_H) };
+    }
+
+    #[test]
+    fn the_hint_shows_only_while_nothing_is_pinned() {
+        assert!(pin_hint(true, false, false, 0));
+        assert!(!pin_hint(true, false, false, 1));
+        assert!(!pin_hint(false, false, false, 0), "a search has no Pinned section");
+        assert!(!pin_hint(true, true, false, 0), "the section is switched off");
+        assert!(!pin_hint(true, false, true, 0), "Windows 7 and 98 keep their Start");
     }
 
     #[test]

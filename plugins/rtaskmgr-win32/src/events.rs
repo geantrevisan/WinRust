@@ -16,7 +16,6 @@ fn xy(l: isize) -> (i32, i32) {
     ((l & 0xFFFF) as i16 as i32, ((l >> 16) & 0xFFFF) as i16 as i32)
 }
 
-
 pub(crate) fn run_loop(app: Rc<App>, show: bool) {
     // global hotkey (default Ctrl+Alt+T), changeable in rust-shortcuts
     let hwnd = app.win.handle.hwnd().unwrap();
@@ -45,7 +44,9 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
 
     let minimized = std::cell::Cell::new(false);
     let a = app.clone();
+    told::begin(&app);
     let _raw = nwg::bind_raw_event_handler(&app.win.handle, 0x10000, move |hwnd, msg, w, l| -> Option<isize> {
+        if let Some(r) = told::message(hwnd, msg, w, l).or_else(|| caption::message(hwnd, msg, w, l, a.scale)) { return Some(r); }
         match msg {
             WM_PAINT => {
                 a.paint(hwnd);
@@ -53,11 +54,13 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
             }
             WM_SETTINGCHANGE | WM_THEMECHANGED => {
                 a.refresh_system_theme();
+                caption::refresh(hwnd); // a contrast theme has Windows' title bar
                 None
             }
             m if style_msg != 0 && m == style_msg => {
                 winrust_common::style::reload();
                 a.apply_theme();
+                caption::refresh(hwnd);
                 a.update_tray_meter();
                 None
             }
@@ -68,7 +71,7 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
             WM_ERASEBKGND => Some(1),
             WM_GETMINMAXINFO => unsafe {
                 let mmi = &mut *(l as *mut MINMAXINFO);
-                mmi.ptMinTrackSize = winapi::shared::windef::POINT { x: (860.0 * a.scale) as i32, y: (560.0 * a.scale) as i32 };
+                mmi.ptMinTrackSize = winapi::shared::windef::POINT { x: (860.0 * a.scale) as i32, y: (572.0 * a.scale) as i32 }; // the side bar has all its pages
                 Some(0)
             },
             WM_DISPLAYCHANGE => {
@@ -139,6 +142,7 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
             },
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 a.on_key(hwnd, w as u32, l & (1 << 30) != 0);
+                told::follow(&a, hwnd);
                 None
             }
             WM_GETDLGCODE => Some(LIST_KEYS),
@@ -213,6 +217,7 @@ pub(crate) fn run_loop(app: Rc<App>, show: bool) {
         }
     })
     .unwrap();
+    caption::refresh(hwnd); // the window was made before its messages came here
 
     let a = app.clone();
     let _h = nwg::full_bind_event_handler(&app.win.handle, move |evt, data, handle| {

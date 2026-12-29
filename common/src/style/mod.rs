@@ -11,6 +11,7 @@ mod backdrop;
 pub mod atmos;
 mod bar;
 mod cache;
+pub mod caption;
 mod corners;
 mod dwm;
 mod font_probe;

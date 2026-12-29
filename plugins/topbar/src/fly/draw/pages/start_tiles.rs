@@ -77,7 +77,7 @@ pub(super) unsafe fn draw_store_banner(dc: HDC, w: i32, card: u32, hot: bool, f_
     SelectObject(dc, f_glyph);
     text(dc, "\u{E719}", RECT { left: sr.left + sc(14), right: sr.left + sc(46), ..sr }, pal().accent, DT_CENTER);
     SelectObject(dc, f_txt);
-    text(dc, t!("Магазин модов", "Mod store", ja: "MOD ストア", pt: "Loja de mods", zh: "模组商店", es: "Tienda de mods", de: "Mod-Store", fr: "Boutique de mods", tr: "Mod mağazası", tw: "模組商店", uk: "Магазин модів", pl: "Sklep z modami"), RECT { left: sr.left + sc(56), top: sr.top + sc(6), right: sr.right - sc(40), bottom: sr.top + sc(28) }, pal().text, DT_LEFT);
+    text(dc, store_name(), RECT { left: sr.left + sc(56), top: sr.top + sc(6), right: sr.right - sc(40), bottom: sr.top + sc(28) }, pal().text, DT_LEFT);
     SelectObject(dc, f_small);
     text(dc, t!("Фишки от сообщества, проверенные модератором", "Features from the community, checked by a moderator", ja: "コミュニティ製の機能、モデレーター確認済み", pt: "Recursos da comunidade, verificados por um moderador", zh: "社区制作的功能，经审核员审核", es: "Funciones de la comunidad, revisadas por un moderador", de: "Funktionen aus der Community, von einem Moderator geprüft", fr: "Fonctionnalités proposées par la communauté et vérifiées par un modérateur", tr: "Topluluk özellikleri, moderatör kontrolünden geçmiş", tw: "社群製作的功能，經審核員審查", uk: "Фішки від спільноти, перевірені модератором", pl: "Funkcje od społeczności, sprawdzone przez moderatora"), RECT { left: sr.left + sc(56), top: sr.top + sc(27), right: sr.right - sc(40), bottom: sr.bottom - sc(6) }, pal().dim, DT_LEFT);
     SelectObject(dc, f_txt);
@@ -144,82 +144,4 @@ pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::st
     fill_alpha(dc, RECT { left: ghost.left - sc(2), top: ghost.top + sc(4), right: ghost.right + sc(2), bottom: ghost.bottom + sc(8) }, 0x5500_0000, sc(12));
     surface(dc, ghost, mix(card, pal().accent, 0.14), sc(10));
     draw_pin_tile(dc, ghost, &item, apps, card, f_small, f_txt, px);
-}
-
-pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_small: HFONT, over: Option<Act>) {
-    let n = power_order().len() as i32;
-    for (rc, a) in power_rects(w, h) {
-        let key = rc.top * 4096 + rc.left + 1_000_000;
-        match a {
-            Act::Power(p) => {
-                glow(dc, key, over == Some(a), rc, pal().bg, pal().hover, sc(8));
-                SelectObject(dc, f_glyph);
-                text(dc, power_face(p).0, rc, icon_ink(), DT_CENTER);
-            }
-            // the question after a power button: the red button does it (red even at rest), the other leaves it
-            Act::PowerGo(p) => {
-                let rest = mix(pal().bg, BAD, 0.45);
-                fill(dc, rc, rest, sc(8));
-                glow(dc, key, over == Some(a), rc, rest, BAD, sc(8));
-                SelectObject(dc, f_small);
-                text(dc, crate::power_verb(p), rc, pal().text, DT_CENTER);
-            }
-            Act::PowerNo => {
-                let rest = mix(pal().bg, pal().hover, 0.6);
-                fill(dc, rc, rest, sc(8));
-                glow(dc, key, over == Some(a), rc, rest, pal().hover, sc(8));
-                SelectObject(dc, f_small);
-                text(dc, crate::power_cancel(), rc, pal().text, DT_CENTER);
-            }
-            _ => {}
-        }
-    }
-    SelectObject(dc, f_small);
-    let note = NOTE.with_borrow(|n| n.clone());
-    let hint = power_hint(over, CONFIRM.get(), &note, || std::env::var("USERNAME").unwrap_or_default());
-    let (room, ink) = if asks_power() { (274, pal().text) } else { (16 + 44 * n + 8, pal().dim) }; // what the buttons take
-    let mut label = r(24, h - 52, w - room, h - 12);
-    if !asks_power() && i18n::style::atmos::current().is_some() && i18n::style::atmos::config().scenery {
-        // The illustration uses only spare room in the footer. A long user
-        // name, power hint or translated message has priority over the art.
-        let mut size: SIZE = zeroed();
-        let name = wide(&hint);
-        let x = label.right - sc(90);
-        if GetTextExtentPoint32W(dc, name.as_ptr(), name.len() as i32 - 1, &mut size) != 0
-            && label.left + size.cx + sc(18) <= x {
-            i18n::style::atmos::scene(dc, x, sc(h - 49), sc(90), sc(33));
-            label.right = x - sc(8);
-        }
-    }
-    text(dc, &hint, label, ink, DT_LEFT);
-}
-
-fn power_hint(over: Option<Act>, confirm: i32, note: &str, user: impl FnOnce() -> String) -> String {
-    if let Some(Act::Power(p)) = over {
-        return power_face(p).1.to_string();
-    }
-    match confirm {
-        p @ 0..=6 => crate::power_question(p as u8).to_string(),
-        _ if !note.is_empty() => note.to_string(),
-        _ => user(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn start_power_hint_labels_all_buttons_including_switch_user() {
-        let labels: Vec<String> = (0..=6u8).map(|p| power_hint(Some(Act::Power(p)), -1, "", || panic!("user lookup"))).collect();
-        for (i, a) in labels.iter().enumerate() {
-            assert_eq!(a, power_face(i as u8).1);
-            assert!(labels.iter().skip(i + 1).all(|b| a != b), "duplicate hover hint: {labels:?}");
-        }
-        for p in 0..=6i32 {
-            assert_eq!(power_hint(None, p, "note", || panic!("user lookup")), crate::power_question(p as u8));
-        }
-        assert_eq!(power_hint(None, -1, "note", || panic!("user lookup")), "note");
-        assert_eq!(power_hint(None, -1, "", || "u".into()), "u");
-    }
 }

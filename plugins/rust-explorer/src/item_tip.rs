@@ -9,7 +9,7 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::*,
 };
-use crate::{SIZE_UNKNOWN, ST, date_text, display_label, is_home, size_text, this_pc, type_text, ui::{self, fill, font, pal, rc, sc}, w};
+use crate::{SIZE_UNKNOWN, ST, Page, date_text, display_label, page, size_text, this_pc, type_text, ui::{self, fill, font, pal, rc, sc}, w};
 use winrust_common::{style::ui_face, t};
 
 const MAX_W_DIP: i32 = 380;
@@ -65,12 +65,12 @@ fn content_for_row(row: usize) -> Option<TipContent> {
             }
             return Some(TipContent { title, details: lines.join("\n") });
         }
-        let full_paths = ui::searching() || is_home(&st.dir);
-        let title = display_label(&r.name, false, full_paths);
+        let page = page(&st.dir);
+        let title = display_label(&r.name, false, page);
         let kind = type_text(&r.name, r.dir);
         let size = (r.size != SIZE_UNKNOWN).then(|| size_text(r.size));
         let modified = date_text(r.shown_time());
-        let loc = full_paths.then(|| {
+        let loc = (page != Page::Folder).then(|| {
             Path::new(&r.name).parent().map(|p| p.to_string_lossy().into_owned())
         }).flatten();
         format_item_tip(&title, &kind, size, &modified, loc.as_deref())

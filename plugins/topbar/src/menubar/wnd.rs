@@ -24,6 +24,7 @@ pub(super) unsafe fn create() -> HWND {
 }
 
 unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(r) = told::message(h, msg, wp, lp) { return r; }
     match msg {
         WM_PAINT => {
             let mut ps: PAINTSTRUCT = zeroed();
@@ -145,7 +146,7 @@ unsafe fn hover(h: HWND, part: Option<Part>) {
     }
 }
 
-unsafe fn click(h: HWND, part: Part) {
+pub(super) unsafe fn click(h: HWND, part: Part) {
     // the press has closed this part's own menu, or is about to: it stays closed
     let same = ST.with_borrow(|s| s.open) == Some(part) && part.drops();
     if same && (fly::is_open(fly::Kind::Menu) || fly::menu_just_closed()) {

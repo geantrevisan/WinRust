@@ -25,8 +25,8 @@ fn stops(a: &App, cw: i32) -> Vec<usize> {
         (0..overview::parts(cw, a.dpi, 0).len()).collect()
     } else if a.page == SECURITY_PAGE && security::is_home() {
         (0..security::card_count()).collect()
-    } else if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
-        (0..topbar_opts::card_count()).collect()
+    } else if topbar_opts::is_home(a.page) {
+        (0..topbar_opts::card_count(a.page)).collect()
     } else {
         a.pages.get(a.page).map_or(vec![], |p| p.rows.iter().enumerate().filter(|(_, r)| acts(r)).map(|(i, _)| i).collect())
     }
@@ -49,8 +49,8 @@ fn place(a: &App, cw: i32, i: usize, scroll: i32) -> Option<RECT> {
         overview::parts(cw, a.dpi, scroll).get(i).map(|x| x.1)
     } else if a.page == SECURITY_PAGE && security::is_home() {
         Some(security::card_rect(i, cw, a.dpi, scroll))
-    } else if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
-        Some(topbar_opts::card_rect(i, cw, a.dpi, scroll))
+    } else if topbar_opts::is_home(a.page) {
+        Some(topbar_opts::card_rect(a.page, i, cw, a.dpi, scroll))
     } else {
         let (left, right) = col(cw, a.dpi);
         let rows = &a.pages.get(a.page)?.rows;
@@ -72,6 +72,31 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, cw: i32, scroll: i32) {
     unsafe { glass::with_canvas(mem, |g| glass::outline(g, r, t.accent, 1.0, 2.0, d)) };
 }
 
+/// Puts the frame on item `i`, scrolled into view; where it is then.
+pub(super) fn stand_on(a: &mut App, cw: i32, ch: i32, i: usize) -> Option<RECT> {
+    let r = place(a, cw, i, 0)?;
+    let log = |v: i32| v * 96 / a.dpi.max(1);
+    a.scroll = reveal(a.scroll, log(r.top), log(r.bottom), log(ch)).min(view_max(a, cw, ch));
+    (a.hover, a.keyed) = (Some(i), Some(i));
+    place(a, cw, i, a.scroll * a.dpi / 96)
+}
+
+/// What item `i` slides, if it is a slider.
+pub(super) fn dial(i: usize) -> Option<Dial> {
+    APP.with_borrow(|a| {
+        if a.home {
+            return match overview::parts(1000, a.dpi, 0).get(i)?.0 { // which parts there are does not depend on the width
+                overview::Part::Bright => Some(Dial::Bright),
+                overview::Part::Vol => Some(Dial::Sound(audio::Src::Out)),
+                _ => None,
+            };
+        }
+        let mut row = a.pages.get(a.page)?.rows.get(i)?;
+        while let Row::Hint(inner, _) = row { row = inner }
+        if let Row::Slider(_, d, _) = row { Some(*d) } else { None }
+    })
+}
+
 /// A key of the page; false when it means nothing here.
 pub(super) unsafe fn press(hwnd: HWND, k: VIRTUAL_KEY) -> bool {
     unsafe {
@@ -83,20 +108,13 @@ pub(super) unsafe fn press(hwnd: HWND, k: VIRTUAL_KEY) -> bool {
                 return None;
             }
             let i = if k == VK_TAB { step(&stops(a, rc.right), a.hover, back) } else { stand(a) }?;
-            let r = place(a, rc.right, i, 0)?;
-            let log = |v: i32| v * 96 / a.dpi.max(1);
-            a.scroll = reveal(a.scroll, log(r.top), log(r.bottom), log(rc.bottom)).min(view_max(a, rc.right, rc.bottom));
-            (a.hover, a.keyed) = (Some(i), Some(i));
+            let r = stand_on(a, rc.right, rc.bottom, i)?;
             let part = a.home.then(|| overview::parts(rc.right, a.dpi, a.scroll * a.dpi / 96).get(i).copied()).flatten();
-            let dial = match (part, a.pages.get(a.page).and_then(|p| p.rows.get(i))) {
-                (Some((overview::Part::Bright, _)), _) => Some(Dial::Bright),
-                (Some((overview::Part::Vol, _)), _) => Some(Dial::Sound(audio::Src::Out)),
-                (None, Some(Row::Slider(_, d, ..))) => Some(*d),
-                _ => None,
-            };
-            Some((i, part, dial, place(a, rc.right, i, a.scroll * a.dpi / 96)?))
+            Some((i, part, r))
         });
-        let Some((i, part, dial, r)) = at else { return false };
+        let Some((i, part, r)) = at else { return false };
+        if k == VK_TAB { reader::focused(hwnd, i) }
+        let dial = dial(i);
         let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
         match (k, dial, part) {
             (VK_LEFT | VK_RIGHT, Some(dial), _) => {

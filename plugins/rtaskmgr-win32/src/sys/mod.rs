@@ -105,8 +105,17 @@ pub fn service_ctl(name: &str, start: bool) -> Result<(), u32> {
 }
 
 
-/// Включена ли тёмная тема приложений в Windows.
+/// Whether the "as in the system" theme is dark: the WinRust style says so when one is chosen, else Windows does.
 pub fn system_dark() -> bool {
+    dark_by(winrust_common::style::style(), windows_dark)
+}
+
+fn dark_by(style: winrust_common::style::Style, windows: impl FnOnce() -> bool) -> bool {
+    if style == winrust_common::style::Style::Normal { windows() } else { !style.light() }
+}
+
+/// Включена ли тёмная тема приложений в Windows.
+fn windows_dark() -> bool {
     let (key, val) = (wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), wide("AppsUseLightTheme"));
     let (mut data, mut size) = (1u32, 4u32);
     let rc = unsafe {
@@ -204,6 +213,16 @@ mod tests {
     use super::launch::spawn_past_ifeo;
     use super::process::{first_n_bits, halved};
     use winapi::um::handleapi::CloseHandle;
+
+    #[test]
+    fn the_winrust_style_says_whether_the_window_is_dark() {
+        use winrust_common::style::Style;
+        for windows in [true, false] {
+            assert_eq!(dark_by(Style::Normal, || windows), windows);
+            assert!(dark_by(Style::Win11Dark, || windows));
+            assert!(!dark_by(Style::Win11Light, || windows));
+        }
+    }
 
     #[test]
     fn taskmgr_args_from_ifeo() {

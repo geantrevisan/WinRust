@@ -4,7 +4,7 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
     UI::Shell::DefSubclassProc,
 };
-use winrust_common::style::{self, pal};
+use winrust_common::style::pal;
 
 pub(super) fn draw_menu(d: &DRAWITEMSTRUCT) {
     let p = pal();
@@ -42,94 +42,130 @@ pub(super) fn measure_menu(h: HWND, m: &mut MEASUREITEMSTRUCT) {
     m.itemHeight = if text.is_empty() { px(9) } else { cy + px(8) } as u32;
 }
 
-/// Push buttons are drawn whole; other custom-draw notifications are left to the control.
+/// Push buttons are drawn whole, off screen first; other stages are left to the control.
 pub(super) fn draw_button(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
-    let mut name = [0u16; 16];
-    unsafe { GetClassNameW(c.hdr.hwndFrom, name.as_mut_ptr(), 16) };
-    if !from_w(&name).eq_ignore_ascii_case("button") || c.dwDrawStage != CDDS_PREPAINT {
+    if c.dwDrawStage != CDDS_PREPAINT {
         return None;
     }
-    let p = pal();
     let h = c.hdr.hwndFrom;
-    let kind = unsafe { GetPropW(h, w("wr-kind").as_ptr()) } as usize;
-    let pressed = c.uItemState & CDIS_SELECTED != 0;
-    let level = crate::anim::hover(h, c.uItemState & CDIS_HOT != 0);
-    let active = !unsafe { GetPropW(h, w("wr-active").as_ptr()) }.is_null();
-    let radius = if style::style().square() { 0 } else { px(12) };
+    let state = State {
+        kind: unsafe { GetPropW(h, w("wr-kind").as_ptr()) } as usize,
+        pressed: c.uItemState & CDIS_SELECTED != 0,
+        off: c.uItemState & CDIS_DISABLED != 0,
+        focus: c.uItemState & CDIS_FOCUS != 0,
+        level: crate::anim::hover(h, c.uItemState & CDIS_HOT != 0),
+        active: !unsafe { GetPropW(h, w("wr-active").as_ptr()) }.is_null(),
+    };
+    let caption = face(h).unwrap_or_else(|| text(h));
+    draw::buffered(c.hdc, c.rc, |dc, r| {
+        let old = unsafe { SelectObject(dc, send(h, WM_GETFONT, 0, 0) as HGDIOBJ) };
+        button(dc, r, &caption, &state);
+        unsafe { SelectObject(dc, old) };
+    });
+    Some(CDRF_SKIPDEFAULT as LRESULT)
+}
+
+struct State {
+    kind: usize,
+    pressed: bool,
+    off: bool,
+    focus: bool,
+    level: f32, // 0..1 under the pointer
+    active: bool,
+}
+
+/// The fill of a key of the calculator: digits stand out from operators and functions, and both from the window.
+fn key_back(kind: usize, bg: u32, text: u32, light: bool) -> u32 {
+    match (kind == KIND_DIGIT, light) {
+        (true, true) => 0xFF_FFFF,
+        (false, true) => crate::anim::mix(bg, text, 0.05),
+        (digit, false) => crate::anim::mix(bg, text, if digit { 0.16 } else { 0.07 }),
+    }
+}
+
+fn button(dc: HDC, rc: RECT, caption: &str, s: &State) {
+    let p = pal();
+    let radius = super::corner(12);
     let mix = crate::anim::mix;
-    let caption = text(h);
-    unsafe { SelectObject(c.hdc, send(h, WM_GETFONT, 0, 0) as HFONT) };
+    let ring = if s.focus { Some(p.accent) } else { None };
+    // Windows 98 has one kind of key
+    let kind = if super::classic() && matches!(s.kind, KIND_DIGIT | KIND_KEY) { 0 } else { s.kind };
     match kind {
         KIND_TAB => {
-            let s = strip();
-            fill(c.hdc, &c.rc, s);
+            let back = strip();
+            fill(dc, &rc, back);
             // the active tab runs on into the window below it
-            if active {
-                draw::round(c.hdc, &RECT { bottom: c.rc.bottom + radius, ..c.rc }, radius, p.bg, None);
-            } else if level > 0.0 {
-                draw::round(c.hdc, &RECT { bottom: c.rc.bottom - px(4), ..c.rc }, radius, mix(s, p.bg, level * 0.8), None);
+            if s.active {
+                draw::round(dc, &RECT { bottom: rc.bottom + radius, ..rc }, radius, p.bg, None);
+            } else if s.level > 0.0 {
+                draw::round(dc, &RECT { bottom: rc.bottom - px(4), ..rc }, radius, mix(back, p.bg, s.level * 0.8), None);
             }
-            let ink = if active { p.text } else { mix(p.dim, p.text, level) };
-            let cross = tab_cross(c.rc.right - c.rc.left, active);
-            label(c.hdc, &caption, RECT { left: c.rc.left + px(12), right: c.rc.right - px(if cross { 30 } else { 4 }), ..c.rc }, ink, DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
-            if cross && (active || level > 0.0) {
-                draw::glyph(c.hdc, "\u{E8BB}", RECT { left: c.rc.right - px(30), right: c.rc.right - px(8), ..c.rc }, p.dim, 7);
+            let ink = if s.active { p.text } else { mix(p.dim, p.text, s.level) };
+            let cross = tab_cross(rc.right - rc.left, s.active);
+            label(dc, caption, RECT { left: rc.left + px(12), right: rc.right - px(if cross { 30 } else { 4 }), ..rc }, ink, DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+            if cross && (s.active || s.level > 0.0) {
+                draw::glyph(dc, "\u{E8BB}", RECT { left: rc.right - px(30), right: rc.right - px(8), ..rc }, p.dim, 7);
             }
         }
         KIND_FLAT | KIND_FLAT_STRIP => {
             let base = if kind == KIND_FLAT_STRIP { strip() } else { p.bg };
-            fill(c.hdc, &c.rc, base);
-            let t = if pressed { 1.0 } else { level };
-            if t > 0.0 {
-                draw::round(c.hdc, &c.rc, radius, mix(base, p.hover, t), None);
+            fill(dc, &rc, base);
+            let t = if s.pressed { 1.0 } else { s.level };
+            if t > 0.0 || s.focus {
+                draw::round(dc, &rc, radius, mix(base, p.hover, t), ring);
             }
-            let ink = if c.uItemState & CDIS_DISABLED != 0 { mix(p.bg, p.text, 0.35) } else { p.text };
-            label(c.hdc, &caption, c.rc, ink, DT_CENTER | DT_NOPREFIX);
+            let ink = if s.off { mix(p.bg, p.text, 0.35) } else { p.text };
+            label(dc, caption, rc, ink, DT_CENTER | DT_NOPREFIX);
         }
         KIND_ACCENT => {
-            fill(c.hdc, &c.rc, p.bg);
+            fill(dc, &rc, p.bg);
             let ink = draw::on(p.accent);
-            draw::round(c.hdc, &c.rc, radius, mix(p.accent, ink, if pressed { 0.25 } else { level * 0.14 }), None);
-            label(c.hdc, &caption, c.rc, ink, DT_CENTER | DT_NOPREFIX);
+            draw::round(dc, &rc, radius, mix(p.accent, ink, if s.pressed { 0.25 } else { s.level * 0.14 }), s.focus.then_some(p.text));
+            label(dc, caption, rc, ink, DT_CENTER | DT_NOPREFIX);
+        }
+        KIND_DIGIT | KIND_KEY => {
+            let light = winrust_common::style::style().light();
+            let back = key_back(kind, p.bg, p.text, light);
+            fill(dc, &rc, p.bg);
+            let back = mix(back, p.text, if s.pressed { 0.16 } else { s.level * 0.08 });
+            draw::round(dc, &rc, radius, back, ring.or(light.then_some(p.line)));
+            label(dc, caption, rc, p.text, DT_CENTER | DT_NOPREFIX);
         }
         _ => {
-            let border = if c.uItemState & CDIS_FOCUS != 0 { p.accent } else { p.line };
-            let back = if pressed { p.active } else { mix(p.bg, p.active, level) };
-            let border = if level > 0.0 { mix(border, p.accent, level * 0.6) } else { border };
-            fill(c.hdc, &c.rc, p.bg);
-            draw::round(c.hdc, &c.rc, radius, back, Some(border));
-            label(c.hdc, &caption, c.rc, p.text, DT_CENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
-            if active {
-                fill(c.hdc, &RECT { left: c.rc.left + px(8), right: c.rc.right - px(8), top: c.rc.bottom - px(3), bottom: c.rc.bottom - px(1) }, p.accent);
+            let border = if s.focus { p.accent } else { p.line };
+            let back = if s.pressed { p.active } else { mix(p.bg, p.active, s.level) };
+            let border = if s.level > 0.0 { mix(border, p.accent, s.level * 0.6) } else { border };
+            fill(dc, &rc, p.bg);
+            draw::round(dc, &rc, radius, back, Some(border));
+            label(dc, caption, rc, p.text, DT_CENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+            if s.active {
+                fill(dc, &RECT { left: rc.left + px(8), right: rc.right - px(8), top: rc.bottom - px(3), bottom: rc.bottom - px(1) }, p.accent);
             }
         }
     }
-    Some(CDRF_SKIPDEFAULT as LRESULT)
 }
 
-/// DarkMode_Explorer has no edge for an edit box or a list box and Windows draws a thick white one: this puts the grey line of the other boxes there.
-pub(super) unsafe extern "system" fn edge_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
-    let done = unsafe { DefSubclassProc(h, msg, wp, lp) };
-    if msg == WM_NCPAINT && !style::style().light() && unsafe { GetWindowLongW(h, GWL_EXSTYLE) } as u32 & WS_EX_CLIENTEDGE != 0 {
-        unsafe {
-            let mut r: RECT = std::mem::zeroed();
-            GetWindowRect(h, &mut r);
-            OffsetRect(&mut r, -r.left, -r.top);
-            let dc = GetWindowDC(h);
-            for colour in [0x9B9B9B, pal().bg] {
-                let b = CreateSolidBrush(colour);
-                FrameRect(dc, &r, b);
-                DeleteObject(b);
-                InflateRect(&mut r, -1, -1);
-            }
-            ReleaseDC(h, dc);
+/// Windows draws a white line under a menu bar, whatever the colours are.
+pub(super) fn cover_menu_line(h: HWND) {
+    unsafe {
+        if GetMenu(h).is_null() || super::classic() {
+            return;
         }
+        let (mut r, mut at): (RECT, RECT) = std::mem::zeroed();
+        GetWindowRect(h, &mut r);
+        GetClientRect(h, &mut at);
+        MapWindowPoints(h, std::ptr::null_mut(), (&mut at as *mut RECT).cast(), 2);
+        let dc = GetWindowDC(h);
+        fill(dc, &RECT { left: at.left - r.left, right: at.right - r.left, top: at.top - r.top - 1, bottom: at.top - r.top }, pal().bg);
+        ReleaseDC(h, dc);
     }
-    done
 }
 
 /// On the list view: its header reports custom draw to the list, not to the main window.
 pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
+    if msg == WM_SIZE {
+        super::rows::stretch(h);
+    }
     if msg == WM_NOTIFY && unsafe { (*(lp as *const NMHDR)).code } == NM_CUSTOMDRAW {
         let c = unsafe { &*(lp as *const NMCUSTOMDRAW) };
         match c.dwDrawStage {
@@ -146,7 +182,7 @@ pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, 
                     r.left = r.left.max(item.right);
                 }
                 if r.left < r.right {
-                    fill(c.hdc, &r, pal().bg);
+                    fill(c.hdc, &r, super::surface(h));
                 }
             }
             CDDS_ITEMPREPAINT => {
@@ -157,11 +193,13 @@ pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, 
                 it.pszText = b.as_mut_ptr();
                 it.cchTextMax = 128;
                 send(c.hdr.hwndFrom, HDM_GETITEMW, c.dwItemSpec, &mut it as *mut _ as isize);
-                fill(c.hdc, &c.rc, p.bg);
-                fill(c.hdc, &RECT { left: c.rc.right - 1, ..c.rc }, p.line);
+                fill(c.hdc, &c.rc, super::surface(h));
+                // the short line the mouse takes a column's width by
+                let inset = if super::classic() { 0 } else { px(7) };
+                fill(c.hdc, &RECT { left: c.rc.right - 1, top: c.rc.top + inset, right: c.rc.right, bottom: c.rc.bottom - inset }, p.line);
                 fill(c.hdc, &RECT { top: c.rc.bottom - 1, ..c.rc }, p.line);
                 let arrow = if it.fmt & HDF_SORTUP != 0 { "  ↑" } else if it.fmt & HDF_SORTDOWN != 0 { "  ↓" } else { "" };
-                label(c.hdc, &(from_w(&b) + arrow), RECT { left: c.rc.left + px(6), ..c.rc }, p.dim, DT_LEFT | DT_END_ELLIPSIS);
+                label(c.hdc, &(from_w(&b) + arrow), RECT { left: c.rc.left + px(8), ..c.rc }, p.dim, DT_LEFT | DT_END_ELLIPSIS);
                 return CDRF_SKIPDEFAULT as LRESULT;
             }
             _ => {}
@@ -170,3 +208,10 @@ pub(super) unsafe extern "system" fn header_proc(h: HWND, msg: u32, wp: WPARAM, 
     unsafe { DefSubclassProc(h, msg, wp, lp) }
 }
 
+#[test]
+fn the_keys_of_the_calculator_have_three_tones() {
+    for (bg, text, light) in [(0x20_2020, 0xFF_FFFF, false), (0xF3_F3F3, 0x1A_1A1A, true)] {
+        let (digit, key) = (key_back(KIND_DIGIT, bg, text, light), key_back(KIND_KEY, bg, text, light));
+        assert!(digit != key && key != bg && digit != bg, "{digit:x} {key:x}");
+    }
+}

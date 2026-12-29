@@ -8,7 +8,8 @@ use actions::{
 use crate::APP;
 use crate::paint::{destroy_fonts, frame, paint, refresh_fonts};
 use crate::state::*;
-use std::{mem::zeroed, ptr::null};
+use crate::window;
+use std::ptr::null;
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     Graphics::Gdi::InvalidateRect,
@@ -20,10 +21,14 @@ use winrust_common::shortcuts::{self as sc, TOOLS};
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
 pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(r) = window::message(hwnd, msg, wp, lp) {
+        return r;
+    }
+    let lp = window::inside(hwnd, msg, lp);
     if msg == winrust_common::style::msg() {
         winrust_common::style::reload();
         frame(hwnd);
-        InvalidateRect(hwnd, null(), 0);
+        window::refresh(hwnd);
         return 0;
     }
     if msg == sc::msg() {
@@ -40,6 +45,10 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             0
         }
         WM_ERASEBKGND => 1,
+        WM_THEMECHANGED => {
+            window::refresh(hwnd); // a contrast theme has Windows' title bar
+            0
+        }
         WM_GETMINMAXINFO => {
             if lp != 0 {
                 let dpi = APP.with_borrow(|a| a.dpi.max(96));
@@ -90,8 +99,7 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         }
         WM_MOUSEMOVE => {
             let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
-            let mut rc: RECT = zeroed();
-            GetClientRect(hwnd, &mut rc);
+            let rc = window::page(hwnd);
             let changed = APP.with_borrow_mut(|a| {
                 let s = a.dpi as f64 / 96.0;
                 let h = hit_test(a, (rc.right as f64 / s).round() as i32, (rc.bottom as f64 / s).round() as i32, (x as f64 / s).round() as i32, (y as f64 / s).round() as i32);

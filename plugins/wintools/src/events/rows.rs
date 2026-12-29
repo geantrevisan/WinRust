@@ -1,5 +1,6 @@
 //! What a row of the list shows, and the order of the rows: a click on a column's title sorts by it.
 use super::{Evt, field};
+use crate::theme::Sign;
 use std::{cell::Cell, cmp::Ordering, ptr::null};
 use windows_sys::Win32::{Foundation::{FILETIME, SYSTEMTIME}, System::Time::*};
 use winrust_common::t;
@@ -59,17 +60,39 @@ pub(super) fn local_time(s: &str) -> String {
 
 pub(super) fn level(n: &str) -> &'static str {
     match n {
-        "1" => t!("Критический", "Critical", ar: "حرج", zh: "关键", tw: "重大", uk: "Критичний", es: "Crítico", fr: "Critique", de: "Kritisch", tr: "Kritik", pl: "Krytyczny"),
-        "2" => t!("Ошибка", "Error", ar: "خطأ", zh: "错误", tw: "錯誤", uk: "Помилка", es: "Error", fr: "Erreur", de: "Fehler", tr: "Hata", pl: "Błąd"),
-        "3" => t!("Предупреждение", "Warning", ar: "تحذير", zh: "警告", tw: "警告", uk: "Попередження", es: "Advertencia", fr: "Avertissement", de: "Warnung", tr: "Uyarı", pl: "Ostrzeżenie"),
-        "5" => t!("Подробно", "Verbose", ar: "مفصّل", zh: "详细", tw: "詳細", uk: "Докладно", es: "Detallado", fr: "Commentaires", de: "Ausführlich", tr: "Ayrıntılı", pl: "Pełne"),
-        _ => t!("Сведения", "Information", ar: "المعلومات", zh: "信息", tw: "資訊", uk: "Відомості", es: "Información", fr: "Informations", de: "Informationen", tr: "Bilgi", pl: "Informacje"),
+        "1" => t!("Критический", "Critical", ar: "حرج", pt: "Crítico", zh: "关键", tw: "重大", uk: "Критичний", es: "Crítico", fr: "Critique", de: "Kritisch", tr: "Kritik", pl: "Krytyczny"),
+        "2" => t!("Ошибка", "Error", ar: "خطأ", pt: "Erro", zh: "错误", tw: "錯誤", uk: "Помилка", es: "Error", fr: "Erreur", de: "Fehler", tr: "Hata", pl: "Błąd"),
+        "3" => t!("Предупреждение", "Warning", ar: "تحذير", pt: "Aviso", zh: "警告", tw: "警告", uk: "Попередження", es: "Advertencia", fr: "Avertissement", de: "Warnung", tr: "Uyarı", pl: "Ostrzeżenie"),
+        "5" => t!("Подробно", "Verbose", ar: "مفصّل", pt: "Detalhado", zh: "详细", tw: "詳細", uk: "Докладно", es: "Detallado", fr: "Commentaires", de: "Ausführlich", tr: "Ayrıntılı", pl: "Pełne"),
+        _ => t!("Сведения", "Information", ar: "المعلومات", pt: "Informações", zh: "信息", tw: "資訊", uk: "Відомості", es: "Información", fr: "Informations", de: "Informationen", tr: "Bilgi", pl: "Informacje"),
+    }
+}
+
+/// The sign in front of an event by its level, the same number as in `level`.
+pub(super) fn sign(n: &str) -> Sign {
+    match n {
+        "1" => Sign::Critical,
+        "2" => Sign::Error,
+        "3" => Sign::Warning,
+        "5" => Sign::Quiet,
+        _ => Sign::Info,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{next, order};
+    use super::{next, order, sign};
+    use crate::theme::Sign;
+
+    #[test]
+    fn the_sign_follows_the_level() {
+        assert_eq!(["1", "2", "3", "4", "5", "0", ""].map(sign), [Sign::Critical, Sign::Error, Sign::Warning, Sign::Info, Sign::Quiet, Sign::Info, Sign::Info]);
+        // what is worse stands out: a colour of its own in both looks
+        for light in [true, false] {
+            let colour = |n| sign(n).look(light, 1, 2).unwrap().1;
+            assert!(colour("1") == colour("2") && colour("2") != colour("3") && colour("3") != colour("4") && colour("4") != colour("5"));
+        }
+    }
 
     #[test]
     fn a_title_sorts_and_a_second_click_turns_it_round() {

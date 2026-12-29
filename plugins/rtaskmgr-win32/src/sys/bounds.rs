@@ -17,14 +17,14 @@ fn physical(v: i32, scale: f64) -> i32 {
     unsafe { MulDiv(v, dpi(scale), USER_DEFAULT_SCREEN_DPI) }
 }
 
-/// The corner of a top-level window on the screen and the size of its client area.
-pub fn bounds(h: HWND, scale: f64) -> ((i32, i32), (u32, u32)) {
+/// The corner of a top-level window on the screen and the size of its client area, less `extra` px of its height.
+pub fn bounds(h: HWND, scale: f64, extra: i32) -> ((i32, i32), (u32, u32)) {
     unsafe {
         let (mut outer, mut client): (RECT, RECT) = std::mem::zeroed();
         GetWindowRect(h, &mut outer);
         GetClientRect(h, &mut client);
         let l = |v| logical(v, scale);
-        ((l(outer.left), l(outer.top)), (l(client.right) as u32, l(client.bottom) as u32))
+        ((l(outer.left), l(outer.top)), (l(client.right) as u32, l((client.bottom - extra).max(0)) as u32))
     }
 }
 
@@ -76,7 +76,7 @@ mod tests {
             let objects = || unsafe { GetGuiResources(GetCurrentProcess(), 0 /* GR_GDIOBJECTS */) };
             let round = |i| {
                 place(edit, 1.0, (10, 7), (200 + i % 2, 20));
-                bounds(parent, 1.0);
+                bounds(parent, 1.0, 0);
             };
             round(0); // what Windows makes once
             let before = objects();
@@ -103,7 +103,7 @@ mod tests {
             place(edit, scale, (0, 0), (1, 1));
             place(edit, scale, (13, 7), (241, 21));
             assert_eq!(rect(), nwgs);
-            assert_eq!(bounds(edit, scale).1, theirs.size());
+            assert_eq!(bounds(edit, scale, 0).1, theirs.size());
         });
     }
 

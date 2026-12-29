@@ -13,6 +13,7 @@ pub(super) fn add(line: &str, result: &str) {
     let line = w(line);
     send(list, LB_INSERTSTRING, 0, line.as_ptr() as isize);
     LINES.with_borrow_mut(|l| l.insert(0, result.to_string()));
+    unsafe { InvalidateRect(list, std::ptr::null(), 1) }; // also the hint of the empty list
     let mut size = SIZE { cx: 0, cy: 0 };
     unsafe {
         let dc = GetDC(list);

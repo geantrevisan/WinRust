@@ -1,172 +1,86 @@
-//! rust-settings: the window's own frame. The page reaches the top edge: the caption buttons are drawn here and answered as
-//! Windows' own (snap layouts, the system menu, dragging and double clicks keep working), and the scrollbar is a thin thumb.
+//! rust-settings: the window's own frame. The page reaches the top edge; the buttons are those the user chose for WinRust's
+//! windows (`common::style::caption`): Windows' ones and those of Deepin and GNOME stand over the page's right corner, the
+//! macOS ones over the side pane, whose header moves down for them. The scrollbar is a thin thumb.
 
 use super::*;
+use winrust_common::style::caption::{Caps, Frame, Inks};
 
-const BTN_W: i32 = 46;
-const BTN_H: i32 = 34;
+const BTN_H: i32 = 34; // the strip the buttons stand in
+const LIGHTS_ROOM: i32 = 24;
 const MIN: (i32, i32) = (680, 440); // the smallest window, logical px
 
-thread_local! {
-    /// (the caption button under the pointer, the one held down) as HT* codes, 0: none.
-    static BTN: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) };
+thread_local! { static FRAME: Frame = const { Frame::always() } }
+
+fn band(dpi: i32) -> (i32, i32) {
+    (BTN_H * dpi / 96, dpi)
 }
 
-/// The caption buttons from the left: hit code and rectangle (device px).
-fn buttons(cw: i32, dpi: i32) -> [(u32, RECT); 3] {
-    let p = |v: i32| v * dpi / 96;
-    [HTMINBUTTON, HTMAXBUTTON, HTCLOSE].map(|h| {
-        let k = match h {
-            HTMINBUTTON => 3,
-            HTMAXBUTTON => 2,
-            _ => 1,
-        };
-        (h, RECT { left: cw - p(BTN_W * k), top: 0, right: cw - p(BTN_W * (k - 1)), bottom: p(BTN_H) })
-    })
+/// Before the window is made.
+pub(super) fn load() {
+    FRAME.with(Frame::load);
+}
+
+/// The user's choice or Windows' theme has changed. The state must not be borrowed.
+pub(super) unsafe fn refresh(hwnd: HWND) {
+    unsafe {
+        FRAME.with(|f| f.refresh(hwnd));
+        place_edits(hwnd, APP.with_borrow(|a| a.dpi));
+    }
+}
+
+fn lights() -> bool {
+    FRAME.with(|f| f.caps() == Caps::Lights)
+}
+
+/// How far the side pane's header, search and pages move down for the macOS buttons, logical px.
+pub(super) fn lowered() -> i32 {
+    if lights() { LIGHTS_ROOM } else { 0 }
 }
 
 /// The right end of what may stand beside the caption buttons (device px).
 pub(super) fn title_right(cw: i32, dpi: i32) -> i32 {
-    cw - (BTN_W * 3 + 10) * dpi / 96
+    cw - FRAME.with(|f| f.caps().reserve(dpi).1) - (if lights() { 24 } else { 10 }) * dpi / 96
 }
 
 fn within(r: &RECT, x: i32, y: i32) -> bool {
     x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
-/// WM_NCCALCSIZE: the client area keeps Windows' side and bottom borders (they resize) and takes the caption's place.
-unsafe fn calc_size(hwnd: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    unsafe {
-        if wp == 0 {
-            return DefWindowProcW(hwnd, WM_NCCALCSIZE, wp, lp);
-        }
-        let r = &mut (*(lp as *mut NCCALCSIZE_PARAMS)).rgrc[0];
-        let top = r.top;
-        let res = DefWindowProcW(hwnd, WM_NCCALCSIZE, wp, lp);
-        // a maximized window hangs over the screen's edges by its border, measured at the window's DPI
-        let dpi = match windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd) {
-            0 => 96,
-            d => d,
-        };
-        r.top = top + if IsZoomed(hwnd) != 0 {
-            windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
-                + windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi)
-        } else {
-            0
-        };
-        res
-    }
-}
-
-unsafe fn hit(hwnd: HWND, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    unsafe {
-        let def = DefWindowProcW(hwnd, WM_NCHITTEST, wp, lp);
-        if def != HTCLIENT as LRESULT {
-            return def;
-        }
-        let mut pt = POINT { x: lp as i16 as i32, y: (lp >> 16) as i16 as i32 };
-        ScreenToClient(hwnd, &mut pt);
-        let mut rc: RECT = std::mem::zeroed();
-        GetClientRect(hwnd, &mut rc);
-        let zoomed = IsZoomed(hwnd) != 0;
-        APP.with_borrow(|a| hit_at(a, pt.x, pt.y, rc.right, zoomed)) as LRESULT
-    }
-}
-
-/// What the client point (x, y) is for Windows: a caption button, the top resize edge, the draggable caption or the page.
-fn hit_at(a: &App, x: i32, y: i32, cw: i32, zoomed: bool) -> u32 {
+/// The window is dragged by this client point: the empty parts of the side pane's header and of the strip above the page.
+fn free(a: &App, x: i32, y: i32, cw: i32) -> bool {
     let p = |v: i32| v * a.dpi / 96;
-    if let Some((h, _)) = buttons(cw, a.dpi).iter().find(|(_, r)| within(r, x, y) && (zoomed || y >= p(4) || x >= cw - p(BTN_W))) {
-        return *h;
-    }
-    if !zoomed && y < p(6) {
-        return HTTOP;
-    }
-    let free = if x < p(SIDE) {
-        y < p(sidebar::SEARCH.0 - 6) && sidebar::header_at(a.dpi, mini::button_visible(), x, y).is_none()
+    if x < p(SIDE) {
+        y < p(sidebar::SEARCH.0 + lowered() - 6) && sidebar::header_at(a.dpi, mini::button_visible(), x, y).is_none()
     } else {
         y < p(HEAD) && !(show_back(a) && within(&back_rect(cw, a.dpi), x, y)) && !(!a.home && a.page == APPS_PAGE && within(&search_rect(cw, a.dpi).0, x, y))
-    };
-    if free { HTCAPTION } else { HTCLIENT }
+    }
 }
 
 /// The messages of the frame; None leaves the message to the window procedure.
 pub(super) unsafe fn message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
-    let is_btn = |h: usize| matches!(h as u32, HTMINBUTTON | HTMAXBUTTON | HTCLOSE);
-    let set = |v: (u32, u32)| {
-        if BTN.replace(v) != v {
-            unsafe { InvalidateRect(hwnd, null(), 0) };
-        }
-    };
+    let dpi = APP.with(|a| a.try_borrow().map_or(96, |a| a.dpi.max(96)));
     unsafe {
         match msg {
-            WM_NCCALCSIZE => Some(calc_size(hwnd, wp, lp)),
-            WM_NCHITTEST => Some(hit(hwnd, wp, lp)),
             WM_GETMINMAXINFO => {
-                let dpi = APP.with(|a| a.try_borrow().map_or(96, |a| a.dpi.max(96)));
                 (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: MIN.0 * dpi / 96, y: MIN.1 * dpi / 96 };
-                Some(0)
+                return Some(0);
             }
-            WM_NCMOUSEMOVE => {
-                set((if is_btn(wp) { wp as u32 } else { 0 }, BTN.get().1));
-                let mut te = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE | TME_NONCLIENT, hwndTrack: hwnd, dwHoverTime: 0 };
-                TrackMouseEvent(&mut te);
-                is_btn(wp).then_some(0)
-            }
-            WM_NCMOUSELEAVE => {
-                set((0, 0));
-                None
-            }
-            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK => {
-                if APP.with_borrow_mut(|a| a.pick.take().is_some()) {
-                    InvalidateRect(hwnd, null(), 0);
-                }
-                // Windows' own handling would draw its old buttons over the page
-                is_btn(wp).then(|| {
-                    set((wp as u32, wp as u32));
-                    0
-                })
-            }
-            WM_NCLBUTTONUP if is_btn(wp) => {
-                let held = BTN.get().1;
-                set((wp as u32, 0));
-                if held == wp as u32 {
-                    let cmd = match held {
-                        HTMINBUTTON => SC_MINIMIZE,
-                        HTMAXBUTTON if IsZoomed(hwnd) != 0 => SC_RESTORE,
-                        HTMAXBUTTON => SC_MAXIMIZE,
-                        _ => SC_CLOSE,
-                    };
-                    PostMessageW(hwnd, WM_SYSCOMMAND, cmd as usize, 0);
-                }
-                Some(0)
-            }
-            _ => None,
+            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if APP.with_borrow_mut(|a| a.pick.take().is_some()) => { InvalidateRect(hwnd, null(), 0); }
+            _ => {}
         }
+        FRAME.with(|f| f.message(hwnd, msg, wp, lp, band(dpi), |x, y, cw| APP.with_borrow(|a| free(a, x, y, cw))))
     }
 }
 
-pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed: bool, ink: &mut Ink) {
-    let (hot, held) = BTN.get();
-    let red = rgb(196, 43, 28);
-    unsafe {
-        glass::with_canvas(mem, |g| {
-            for (h, r) in buttons(cw, a.dpi) {
-                if hot == h {
-                    let k = if held == h { 0.6 } else { 1.0 };
-                    if h == HTCLOSE { glass::fill_rounded_on(g, r, red, k, 0) } else { glass::fill_rounded_on(g, r, t.fg, 0.12 * k, 0) }
-                }
-            }
-        });
-        for (h, r) in buttons(cw, a.dpi) {
-            let glyph = match h {
-                HTMINBUTTON => "\u{E921}",
-                HTMAXBUTTON if zoomed => "\u{E923}",
-                HTMAXBUTTON => "\u{E922}",
-                _ => "\u{E8BB}",
-            };
-            ink.icon(10.0, glyph, r, if hot == h && h == HTCLOSE { rgb(255, 255, 255) } else { t.fg }, DT_CENTER);
-        }
+pub(super) unsafe fn paint_buttons(mem: HDC, a: &App, t: &Theme, cw: i32, zoomed: bool) {
+    let inks = Inks { ground: t.bg, text: t.fg, dim: t.dim };
+    unsafe { FRAME.with(|f| f.paint(mem, cw, band(a.dpi), zoomed, &inks)) };
+}
+
+/// The buttons that stand over the side pane, for a paint of the pane alone.
+pub(super) unsafe fn paint_lights(mem: HDC, a: &App, t: &Theme) {
+    if lights() {
+        unsafe { paint_buttons(mem, a, t, 0, false) };
     }
 }
 
@@ -261,11 +175,34 @@ mod tests {
     #[test]
     fn the_header_drags_the_window_and_its_controls_do_not() {
         let a = App { home: true, ..app(3, 96) };
-        let at = |x, y| hit_at(&a, x, y, 1010, false);
+        let hit = |x, y, zoomed| FRAME.with(|f| f.caps().part((1010, BTN_H, 96), (x, y), zoomed, free(&a, x, y, 1010)));
+        let at = |x, y| hit(x, y, false);
         assert_eq!((at(SIDE - 38, 44), at(SIDE - 63, 44)), (HTCLIENT, HTCAPTION)); // Mini, then its left gap
         assert_eq!((at(1000, 10), at(950, 10), at(900, 10)), (HTCLOSE, HTMAXBUTTON, HTMINBUTTON));
         assert_eq!((at(500, 2), at(500, 50), at(500, HEAD + 5)), (HTTOP, HTCAPTION, HTCLIENT));
         assert_eq!((at(40, 40), at(SIDE - 8, 40), at(60, 105)), (HTCLIENT, HTCAPTION, HTCLIENT)); // the logo, beside it, the search
-        assert_eq!(hit_at(&a, 950, 1, 1010, true), HTMAXBUTTON); // maximized: the top edge belongs to the buttons
+        assert_eq!(hit(950, 1, true), HTMAXBUTTON); // maximized: the top edge belongs to the buttons
+        FRAME.with(|f| f.set(Some(Caps::Lights))); // the pane's header goes down, and the page's strip is all free
+        assert_eq!((at(28, 17), at(50, 17), at(72, 17), at(1000, 10)), (HTCLOSE, HTMINBUTTON, HTMAXBUTTON, HTCAPTION));
+        assert_eq!((at(SIDE - 38, 44 + lowered()), at(60, 105 + lowered()), at(120, 36)), (HTCLIENT, HTCLIENT, HTCAPTION));
+    }
+
+    #[test]
+    fn nothing_stands_under_the_buttons() {
+        for (caps, dpi) in [Caps::Lights, Caps::Rounds, Caps::Plates, Caps::Flat].into_iter().flat_map(|c| [96, 120, 144, 192].map(|d| (c, d))) {
+            FRAME.with(|f| f.set(Some(caps)));
+            for cw in [MIN.0 * dpi / 96, 1100 * dpi / 96] {
+                for (_, r) in caps.buttons(cw, band(dpi).0, dpi) {
+                    if caps == Caps::Lights {
+                        assert!(r.right < SIDE * dpi / 96, "over the side pane");
+                        for (x, y) in [(r.left, r.bottom), (r.right, r.bottom)] {
+                            assert_eq!(sidebar::header_at(dpi, true, x, y), None, "{dpi}");
+                        }
+                    } else {
+                        assert!(r.left >= title_right(cw, dpi));
+                    }
+                }
+            }
+        }
     }
 }

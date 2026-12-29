@@ -216,13 +216,15 @@ pub(crate) unsafe fn invalidate_heading(list: HWND, b: isize) {
     }
 }
 
-/// Paints a group heading in one style for both views: a chevron (folded / unfolded), the title in the accent colour,
-/// a hairline underneath and the soft hover tint. Uses the full logical heading rectangle `area` so partial clipping
+/// Paints a group heading in one style for both views: a chevron (folded / unfolded), the title semi-bold as the headings of
+/// the left pane, and the soft hover tint as a card. Windows 98 has it as ever: in the accent colour, over a groove. Uses the full logical heading rectangle `area` so partial clipping
 /// at the viewport edge never shifts the chevron, text, or separator line during scrolling.
 pub(crate) unsafe fn draw_group_heading(dc: HDC, area: RECT, title: &str, folded: bool, hot: bool) {
     let bg = listbg();
     fill_rect_solid(dc, &area, bg);
-    if hot { fill(dc, area, mix(bg, pal().text, 0.055), 0); }
+    let old_look = !icon_tiles::on();
+    let (card, corner) = if old_look { (area, 0) } else { (rc(area.left + sc(CARD_X), area.top + sc(2), area.right - sc(CARD_X), area.bottom - sc(2)), skin::row_corner()) };
+    if hot { fill(dc, card, mix(bg, pal().text, 0.055), corner); }
     SetBkMode(dc, TRANSPARENT as i32);
     let h = area.bottom - area.top;
     let x0 = area.left + sc(14);
@@ -230,10 +232,11 @@ pub(crate) unsafe fn draw_group_heading(dc: HDC, area: RECT, title: &str, folded
     let ofg = SelectObject(dc, glyph);
     text(dc, if folded { "\u{E76C}" } else { "\u{E70D}" }, rc(x0, area.top + sc(7).min((h - sc(23)).max(0)), x0 + sc(18), area.bottom), pal().dim, DT_LEFT);
     SelectObject(dc, ofg);
-    let of = SelectObject(dc, list_fonts().0 as HFONT);
-    text(dc, title, rc(x0 + sc(20), area.top + sc(8).min((h - sc(22)).max(0)), area.right, area.bottom), pal().accent, DT_LEFT);
+    let (face, ink) = if old_look { (list_fonts().0, pal().accent) } else { (kept_font(14, 600, ui_face()), mix(pal().dim, pal().text, 0.5)) };
+    let of = SelectObject(dc, face as HFONT);
+    text(dc, title, rc(x0 + sc(20), area.top + sc(8).min((h - sc(22)).max(0)), area.right, area.bottom), ink, DT_LEFT);
     SelectObject(dc, of);
-    fill(dc, rc(area.left + sc(16), area.bottom - 1, area.right - sc(16), area.bottom), pal().line, 0);
+    if old_look { fill(dc, rc(area.left + sc(16), area.bottom - 1, area.right - sc(16), area.bottom), pal().line, 0); }
 }
 
 /// Custom draw of the grouped icon list: suppresses layout/measurement notifications (`dwItemType != LVCDI_ITEMSLIST`
@@ -250,11 +253,7 @@ pub(crate) unsafe fn grouped_icons_draw(lp: LPARAM) -> LRESULT {
             (CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT) as isize
         }
         CDDS_ITEMPREPAINT => {
-            if cd.dwItemType == overlays::LVCDI_ITEM {
-                overlays::record_painted_item(list, cd.nmcd.hdc, cd.nmcd.dwItemSpec);
-                overlays::opaque_selected_backing(list, cd);
-            }
-            CDRF_DODEFAULT as isize
+            overlays::draw_icon_item(list, cd)
         }
         CDDS_POSTPAINT => {
             if !overlays::list_surface(cd) { return CDRF_DODEFAULT as isize; }

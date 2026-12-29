@@ -66,7 +66,7 @@ pub(super) fn rows() -> Vec<Row> {
         ch_h::<136>(t!("Внешний вид", "Appearance", pt: "Aparência", es: "Apariencia", zh: "外观", tw: "外觀"),
             t!("Боковая панель, углы, цвета и выделение", "Side pane, corners, colors and selection", pt: "Painel lateral, cantos, cores e seleção", es: "Panel lateral, esquinas, colores y selección", zh: "侧栏、圆角、颜色和选中项", tw: "側邊欄、圓角、色彩和選取項目")),
         ch_h::<138>(t!("Кнопки окна", "Window buttons", pt: "Botões da janela", es: "Botones de la ventana", zh: "窗口按钮", tw: "視窗按鈕"),
-            t!("Закрыть, свернуть и развернуть: в любом внешнем виде", "Close, minimize and maximize, in any appearance", pt: "Fechar, minimizar e maximizar, em qualquer aparência", es: "Cerrar, minimizar y maximizar, en cualquier apariencia", zh: "关闭、最小化和最大化，适用于任何外观", tw: "關閉、最小化和最大化，適用於任何外觀")),
+            t!("Закрыть, свернуть и развернуть: во всех окнах WinRust", "Close, minimize and maximize, in all WinRust windows", pt: "Fechar, minimizar e maximizar, em todas as janelas do WinRust", es: "Cerrar, minimizar y maximizar, en todas las ventanas de WinRust", zh: "关闭、最小化和最大化，适用于所有 WinRust 窗口", tw: "關閉、最小化和最大化，適用於所有 WinRust 視窗")),
         ch::<137>(t!("Непрозрачность окна", "Window opacity", pt: "Opacidade da janela", es: "Opacidad de la ventana", zh: "窗口不透明度", tw: "視窗不透明度")),
     ]);
     v

@@ -220,9 +220,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                 if store_on() {
                     v.push((r(20, start_top(), w - 20, start_top() + 52), Act::Store));
                 }
-                if crate::mac() {
-                    v.push((r(12, h - 54, (w - 16 - power_order().len() as i32 * 44 - 12).min(12 + 220), h - 10), Act::Settings("ms-settings:yourinfo"))); // who is signed in
-                }
+                v.extend(foot_rects(w, h));
                 if links_on() {
                     let top = fav_y() + fav_h() + LINK_PAD;
                     v.extend(links().into_iter().enumerate().map(|(j, i)| (r(w - SIDE_W, top + LINK_H * j as i32, w - 12, top + LINK_H * (j as i32 + 1)), Act::Link(i as u8))));

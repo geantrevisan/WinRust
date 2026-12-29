@@ -5,9 +5,10 @@ use super::actions::{
 use crate::APP;
 use crate::rows::*;
 use crate::state::*;
-use std::{mem::zeroed, ptr::null};
+use crate::window;
+use std::ptr::null;
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     Graphics::Gdi::InvalidateRect,
     System::{DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard}, Memory::{GlobalLock, GlobalSize, GlobalUnlock}},
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
@@ -16,8 +17,7 @@ use winrust_common::shortcuts as sc;
 
 pub(super) unsafe fn on_lbutton_up(hwnd: HWND, lp: LPARAM) -> LRESULT {
             let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
-            let mut rc: RECT = zeroed();
-            GetClientRect(hwnd, &mut rc);
+            let rc = window::page(hwnd);
             let h = APP.with_borrow_mut(|a| {
                 a.row = None;
                 let s = a.dpi as f64 / 96.0;
@@ -123,8 +123,7 @@ pub(super) unsafe fn on_rbutton_up(hwnd: HWND, lp: LPARAM) -> LRESULT {
             set_search_focus(hwnd, false);
             stop_recording();
             let (x, y) = ((lp & 0xFFFF) as i16 as i32, ((lp >> 16) & 0xFFFF) as i16 as i32);
-            let mut rc: RECT = zeroed();
-            GetClientRect(hwnd, &mut rc);
+            let rc = window::page(hwnd);
             let h = APP.with_borrow(|a| {
                 let s = a.dpi as f64 / 96.0;
                 hit_test(a, (rc.right as f64 / s).round() as i32, (rc.bottom as f64 / s).round() as i32, (x as f64 / s).round() as i32, (y as f64 / s).round() as i32)

@@ -175,6 +175,13 @@ const MCAPTION: i32 = 28;
 pub fn widen_next_menu(add: i32) {
     MENU_ADD.set((add, MENU_ADD.get().1));
 }
+/// How much wider than usual a menu must be for its longest name to stand next to its keyboard hint, not cut.
+fn room_for<'a>(rows: impl Iterator<Item = (&'a str, &'a str)>) -> i32 {
+    // about 8 px a letter at 96 DPI, 26 letters in the usual width
+    let longest = rows.map(|(label, hint)| label.chars().count() + if hint.is_empty() { 0 } else { hint.chars().count() + 2 }).max().unwrap_or(0) as i32;
+    ((longest - 26) * 8).clamp(48, 176)
+}
+
 /// What an item of the bar's menu is called (the same words the bar's settings page shows for it).
 pub(crate) fn bar_menu_label(i: crate::barmenu::Item, op: u8) -> String {
     winrust_common::barmenu::label(i, op)
@@ -249,7 +256,7 @@ pub fn context_menu(x: i32) {
         ids.push(Some(i));
     }
     let look = desktop::Look::load(&ids);
-    widen_next_menu(48);
+    widen_next_menu(room_for(items.iter().map(|i| (i.label.as_str(), &*i.hint))));
     show_menu(x, None, items, Some(look), move |i| unsafe {
         let choice = ids.get(i).copied().flatten();
         // The isolated preview can show the confirmation, but never perform a command.

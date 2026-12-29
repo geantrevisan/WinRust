@@ -80,9 +80,9 @@ pub(super) fn hits_with(pages: &[Page], query: &str, visible: impl Fn(usize) -> 
             let views = security::view_titles().into_iter().filter_map(|name| Some((rank(&words, &name, "", &pg.title)?, name)));
             hits.extend(views.map(|(n, name)| (n, Hit { page, section: String::new(), name })));
         }
-        if page == TOPBAR_PAGE {
+        if topbar_opts::has_cards(page) {
             // The options of a card come from memory: they were read when the search began.
-            topbar_opts::with_index(|cards| for (card, rows) in cards {
+            topbar_opts::with_index(page, |cards| for (card, rows) in cards {
                 if let Some(n) = rank(&words, card, "", &pg.title) {
                     hits.push((n, Hit { page, section: String::new(), name: card.clone() }));
                 }
@@ -94,7 +94,7 @@ pub(super) fn hits_with(pages: &[Page], query: &str, visible: impl Fn(usize) -> 
                 }
             });
         }
-        if matches!(page, SECURITY_PAGE | TOPBAR_PAGE | APPS_PAGE) {
+        if matches!(page, SECURITY_PAGE | TOPBAR_PAGE | PERSONAL_PAGE | APPS_PAGE) {
             continue;
         }
         let mut section = "";
@@ -141,8 +141,9 @@ pub(super) unsafe fn open(hwnd: HWND, page: usize, section: String, name: String
             refresh_page(hwnd);
             return;
         }
-        if page == TOPBAR_PAGE {
-            topbar_opts::open_view(if section.is_empty() { &name } else { &section });
+        if topbar_opts::has_cards(page) {
+            topbar_opts::open_view(page, if section.is_empty() { &name } else { &section });
+            APP.with_borrow_mut(topbar_opts::load_rows);
             refresh_page(hwnd);
             if section.is_empty() { return; }
         }
@@ -189,23 +190,23 @@ mod tests {
         let sources = hits_with(&v, "Everything", |i| i == TOPBAR_PAGE);
         assert_eq!(sources.len(), 2);
         for hit in sources {
-            topbar_opts::open_view(&hit.section);
+            topbar_opts::open_view(TOPBAR_PAGE, &hit.section);
             assert!(place(&topbar_opts::rows(), &hit.section, &hit.name).is_some());
-            topbar_opts::close_view();
+            topbar_opts::close_view(TOPBAR_PAGE);
         }
     }
 
     #[test]
     fn the_options_of_every_taskbar_card_are_found_and_open_their_card() {
         let v = pages();
-        let cards = topbar_opts::with_index(|cards| cards.iter().map(|(card, rows)| (card.clone(), rows.iter().filter_map(label).map(String::from).collect::<Vec<_>>())).collect::<Vec<_>>());
-        assert_eq!(cards.len(), topbar_opts::card_count());
+        let cards = topbar_opts::with_index(TOPBAR_PAGE, |cards| cards.iter().map(|(card, rows)| (card.clone(), rows.iter().filter_map(label).map(String::from).collect::<Vec<_>>())).collect::<Vec<_>>());
+        assert_eq!(cards.len(), topbar_opts::card_count(TOPBAR_PAGE));
         for (card, names) in cards {
             assert!(!names.is_empty(), "{card}");
             for name in names {
                 let hits = hits_with(&v, &name, |i| i == TOPBAR_PAGE);
                 assert!(hits.iter().any(|h| h.section == card && h.name == name), "{card}: {name}");
-                topbar_opts::open_view(&card);
+                topbar_opts::open_view(TOPBAR_PAGE, &card);
                 assert!(place(&topbar_opts::rows(), &card, &name).is_some(), "{card}: {name}");
             }
         }

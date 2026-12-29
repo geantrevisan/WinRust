@@ -139,6 +139,7 @@ pub(crate) unsafe fn clip_rect(dc: HDC, cr: RECT) -> RECT {
 /// The square of item `i`'s picture in the icon views, while a part of it shows inside `cr`.
 /// The grouped view puts transparent rows above it.
 pub(super) unsafe fn picture(list: HWND, i: usize, cr: RECT) -> Option<RECT> {
+    if icon_tiles::on() { return icon_tiles::of(list, i).map(|(p, _)| p.picture).filter(|&r| rects_intersect(r, cr)); }
     let mut r = RECT { left: LVIR_ICON as i32, ..std::mem::zeroed() };
     if SendMessageW(list, LVM_GETITEMRECT, i, &mut r as *mut _ as isize) == 0 { return None; }
     if r.bottom <= cr.top || r.right <= cr.left || r.top >= cr.bottom || r.left >= cr.right { return None; }
@@ -195,6 +196,15 @@ pub(crate) unsafe fn opaque_selected_backing(list: HWND, cd: &NMLVCUSTOMDRAW) {
     }
 }
 
+/// `CDDS_ITEMPREPAINT` of both icon views: painted by hand, or left to the list where it draws by itself (`icon_tiles::on`).
+pub(crate) unsafe fn draw_icon_item(list: HWND, cd: &NMLVCUSTOMDRAW) -> LRESULT {
+    if cd.dwItemType != LVCDI_ITEM { return CDRF_DODEFAULT as isize; }
+    record_painted_item(list, cd.nmcd.hdc, cd.nmcd.dwItemSpec);
+    if icon_tiles::on() && icon_tiles::draw(cd) { return CDRF_SKIPDEFAULT as isize; }
+    opaque_selected_backing(list, cd);
+    CDRF_DODEFAULT as isize
+}
+
 /// Custom-draw handler for the ungrouped icon/thumbnail/list view: ignores layout/measurement notifications and
 /// active transitions, collects genuinely painted items, and paints overlays once on completed surface POSTPAINT.
 pub(crate) unsafe fn icon_list_draw(cd: &NMLVCUSTOMDRAW) -> LRESULT {
@@ -207,11 +217,7 @@ pub(crate) unsafe fn icon_list_draw(cd: &NMLVCUSTOMDRAW) -> LRESULT {
             (CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT) as isize
         }
         CDDS_ITEMPREPAINT => {
-            if cd.dwItemType == LVCDI_ITEM {
-                record_painted_item(list, cd.nmcd.hdc, cd.nmcd.dwItemSpec);
-                opaque_selected_backing(list, cd);
-            }
-            CDRF_DODEFAULT as isize
+            draw_icon_item(list, cd)
         }
         CDDS_POSTPAINT => {
             if !list_surface(cd) { return CDRF_DODEFAULT as isize; }

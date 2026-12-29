@@ -19,7 +19,7 @@ pub(super) fn forget_frame() { STILL.set(None); SCROLL.set(None); }
 
 pub(crate) unsafe fn invalidate_scroll(hwnd: HWND) {
     if let Some((w, h, dpi)) = STILL.get() && !NAV_DIRTY.get() && READY.get().is_none() {
-        let rows = APP.with_borrow(|a| a.dpi == dpi && !a.home && !matches!(a.page, SECURITY_PAGE | TOPBAR_PAGE) && can_reuse(a));
+        let rows = APP.with_borrow(|a| a.dpi == dpi && !a.home && !matches!(a.page, SECURITY_PAGE | TOPBAR_PAGE | PERSONAL_PAGE) && can_reuse(a));
         if rows { SCROLL.set(ScrollArea::new(w, h, dpi)); }
     }
     if SCROLL.get().is_some() { SCROLL_DIRTY.set(true); }
@@ -72,6 +72,7 @@ unsafe fn paint_sidebar(hwnd: HWND, dc: HDC, rc: RECT, update: RECT) -> bool {
             APP.with_borrow(|a| {
                 let mut ink = Ink::new(update, 1.0);
                 sidebar::paint(mem, a, &t, rc.bottom, searching, &mut ink);
+                chrome::paint_lights(mem, a, &t);
                 ink.flush(mem, update, a);
             });
         }
@@ -201,7 +202,7 @@ unsafe fn render(hwnd: HWND, dc: HDC, rc: RECT, zoomed: bool, present: bool, ban
                 overview::paint(mem, a, &t, cw, ch, scroll, &mut ink);
             } else if a.page == SECURITY_PAGE && security::is_home() {
                 security::paint_home(mem, a, &t, cw, ch, scroll);
-            } else if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
+            } else if topbar_opts::is_home(a.page) {
                 topbar_opts::paint_home(mem, a, &t, cw, ch, scroll, &mut ink);
             } else {
                 paint_rows(mem, a, t, view, scroll, hover, &mut ink);
@@ -220,7 +221,7 @@ unsafe fn render(hwnd: HWND, dc: HDC, rc: RECT, zoomed: bool, present: bool, ban
             }
             // BindDC copies its entire bounds. Only the content column contains moving text.
             if let Some(b) = band { return ink.flush(mem, b.rows, a); }
-            chrome::paint_buttons(mem, a, &t, cw, zoomed, &mut ink);
+            chrome::paint_buttons(mem, a, &t, cw, zoomed);
             ink.flush(mem, rc, a);
             paint_bar(mem, a, &t, cw, ch);
             paint_pick(mem, a, &t, cw, ch);
@@ -265,12 +266,12 @@ unsafe fn paint_header(mem: HDC, a: &App, t: &Theme, cw: i32, app_search: bool, 
             (overview::title().to_string(), overview::subtitle())
         } else if a.page == SECURITY_PAGE && security::is_home() {
             (pg.title.clone(), security::subtitle().to_string())
-        } else if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
-            (pg.title.clone(), topbar_opts::subtitle().to_string())
+        } else if topbar_opts::is_home(a.page) {
+            (pg.title.clone(), topbar_opts::subtitle(a.page).to_string())
         } else {
             let name = match a.page {
                 SECURITY_PAGE => security::page_title(),
-                TOPBAR_PAGE => topbar_opts::page_title(),
+                p if topbar_opts::has_cards(p) => topbar_opts::page_title(p),
                 _ => pg.title.clone(),
             };
             let heads: Vec<&str> = pg.rows.iter().filter_map(|r| if let Row::Header(s) = r { Some(s.as_str()) } else { None }).filter(|s| *s != pg.title && *s != name).collect();

@@ -7,6 +7,7 @@ pub(super) const START_HEADER_H: i32 = 34;
 pub(super) const PIN_H: i32 = 86;
 pub(super) const LIST_H: i32 = 40;
 const RECENT_H: i32 = 64;
+const HINT_H: i32 = 26;
 pub(super) const LETTER_H: i32 = 24;
 pub(super) const SECTION_GAP: i32 = 20;
 pub(super) const GROUP_COLS: usize = 4;
@@ -119,6 +120,7 @@ pub(super) fn default_group_name() -> &'static str {
 #[derive(Clone)]
 pub(super) enum StartNode {
     SectionHeader { text: &'static str, top: i32, bottom: i32 },
+    Hint { top: i32, bottom: i32 }, // how to pin, in place of the tiles while nothing is pinned
     LetterHeader { label: String, top: i32, bottom: i32 },
     PinTile { idx: usize, left: i32, top: i32, right: i32, bottom: i32 },
     AppRow { idx: usize, left: i32, top: i32, right: i32, bottom: i32, tile: bool },
@@ -165,7 +167,7 @@ use all_list::START_LIST_ICON_PX;
 pub(in crate::fly) use layout::{visible_pin_count, clamp_start_scroll, clip_to_vp, max_scroll_y, start_layout, start_node_rect, start_vp_bottom};
 pub(in crate::fly) use names::{app_name_for_path, resolve_uwp_pin_name, warm_pin_names};
 pub(in crate::fly) use nav::{activate_start_sel, launch_path, move_start_sel, open_pin_group_at};
-pub(in crate::fly) use letters::{close_start_letters, jump_to_letter, paint_start_letters, start_content_rects, start_letters_active, toggle_start_letters};
+pub(in crate::fly) use letters::{close_start_letters, jump_to_letter, paint_start_letters, start_content_rects, start_letter_cells, start_letters_active, toggle_start_letters};
 pub(in crate::fly) use group::{activate_pin_group_sel, char_byte_idx, close_pin_group, end_group_rename_drag, group_card_rect, group_member_rect, group_title_rect, group_visible_rows, move_pin_group_sel, open_group_snapshot, reset_caret_timer, scroll_pin_group};
 pub(in crate::fly) use rename::{commit_group_rename, handle_group_rename_char, handle_group_rename_key, handle_group_rename_move, start_group_rename};
 pub(in crate::fly) use drag::{cancel_pin_drag, clear_tile_glide, drag_crossed, group_member_glide_key, live_pin_drag, pin_drop_preview, pin_item_glide_key, tile_glide_offset};

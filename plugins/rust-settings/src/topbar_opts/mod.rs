@@ -4,7 +4,7 @@
 use super::*;
 use std::path::PathBuf;
 
-pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod notice_ui; mod themes_ui; mod top_ui; pub(crate) mod cards; pub(crate) mod editors;
+pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod notice_ui; mod themes_ui; mod top_ui; mod monitor_ui; pub(crate) mod cards; pub(crate) mod editors;
 pub(crate) mod position_ui;
 pub(crate) mod preview;
 mod preview_buttons;
@@ -13,7 +13,7 @@ pub(crate) mod tiler;
 pub(crate) mod sections;
 mod sections_more;
 
-pub(crate) use cards::{card_at, card_count, card_rect, click_card, close_view, go_cards, home_max_scroll, is_home, open_view, page_title, paint_home, refresh_index, subtitle, with_index};
+pub(crate) use cards::{has_cards, in_card, load_rows, personal_rows, card_at, card_count, card_rect, card_text, click_card, close_view, go_cards, home_max_scroll, is_home, open_view, page_title, paint_home, refresh_index, subtitle, with_index};
 
 /// Toggle descriptors for `Op::BarFlag(id)`: `(file, inverted)`.
 /// Special IDs handled explicitly: 0 (Island), 1 (IslandHud), 47 (PrtScRegion), 49/50 (ShotClip/File), 53..=57 (clock).
@@ -216,7 +216,6 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
     let on = match id {
         0 => read_opt("topbar-island.txt") != 0,
         1 => island_hud_on(),
-        18 => winrust_common::startmenu::load().layout == winrust_common::startmenu::StartLayout::Grid,
         47 => read_opt("topbar-prtsc-region.txt") == 1,
         49 => read_opt("topbar-shot-no-clipboard.txt") == 0,
         50 => read_opt("topbar-shot-no-file.txt") == 0,
@@ -244,7 +243,6 @@ pub(crate) fn toggle_flag(id: u8) {
         // topbar-island-quiet.txt stays as it is: 0 follows this switch, so an island switched off is silent too (#3417)
         0 => write_opt("topbar-island.txt", (read_opt("topbar-island.txt") == 0) as u32, 0),
         1 => write_opt("topbar-island-quiet.txt", if island_hud_on() { 1 } else { 2 }, 0),
-        18 => { let mut p = winrust_common::startmenu::load(); p.toggle_list(); if winrust_common::startmenu::save(p) { winrust_common::startmenu::broadcast(); } }
         47 => write_opt("topbar-prtsc-region.txt", if read_opt("topbar-prtsc-region.txt") == 1 { 2 } else { 1 }, 0),
         49 => {
             let next = (read_opt("topbar-shot-no-clipboard.txt") == 0) as u32;
@@ -294,12 +292,12 @@ pub(crate) fn choice_value<const ID: u8>() -> String {
 
 pub(crate) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
     if matches!(id, 80..=84) { return enhancements::choices(id); }
-    themes_ui::choices(id).or_else(|| top_ui::choices(id)).unwrap_or_else(|| sections::choices(id))
+    themes_ui::choices(id).or_else(|| monitor_ui::choices(id)).or_else(|| top_ui::choices(id)).unwrap_or_else(|| sections::choices(id))
 }
 
 pub(crate) fn choose(id: u8, i: usize) {
     if matches!(id, 80..=84) { return enhancements::choose(id, i); }
-    if !themes_ui::choose(id, i) && !top_ui::choose(id, i) { sections::choose(id, i); }
+    if !themes_ui::choose(id, i) && !monitor_ui::choose(id, i) && !top_ui::choose(id, i) { sections::choose(id, i); }
 }
 
 pub(crate) fn rows() -> Vec<Row> {
@@ -348,7 +346,7 @@ mod tests {
         assert_eq!(cards::grid_cols(460), 2);
         assert_eq!(cards::grid_cols(680), 2);
         assert_eq!(cards::grid_cols(860), 2);
-        assert_eq!(card_count(), 13);
+        assert_eq!(card_count(TOPBAR_PAGE), 13);
     }
 
     #[test]

@@ -8,11 +8,12 @@ use windows_sys::Win32::{
     Graphics::Gdi::*,
     System::{Ioctl::*, LibraryLoader::GetModuleHandleW},
 };
-use winrust_common::{style::pal, t, tf};
+use winrust_common::{style::{self, pal}, t, tf};
 
 const HEAD: i32 = 130; // width of the box with the disk's own data
 const BAR: i32 = 76; // height of a disk
-const GAP: i32 = 6;
+const GAP: i32 = 8;
+const EDGE: i32 = 12; // left and right, in line with the list above
 const NARROW: i32 = 84; // a small partition stays wide enough to read and click
 /// Shorter stretches are the partition table and alignment, not room for a volume.
 const SHORT: u64 = 2 << 20;
@@ -146,11 +147,11 @@ fn boxes(disks: &[Disk], cx: i32) -> Vec<(RECT, usize, Option<usize>)> {
     for (d, disk) in disks.iter().enumerate() {
         let top = px(GAP) + d as i32 * px(BAR + GAP) - TOP.get();
         let bottom = top + px(BAR);
-        let mut x = px(GAP) + px(HEAD);
-        all.push((RECT { left: px(GAP), top, right: x, bottom }, d, None));
+        let mut x = px(EDGE) + px(HEAD);
+        all.push((RECT { left: px(EDGE), top, right: x, bottom }, d, None));
         let sizes: Vec<u64> = disk.pieces.iter().map(|p| p.1).collect();
-        for (i, w) in widths(&sizes, cx - x - px(GAP), px(NARROW)).into_iter().enumerate() {
-            all.push((RECT { left: x + px(2), top, right: x + w, bottom }, d, Some(i)));
+        for (i, w) in widths(&sizes, cx - x - px(EDGE), px(NARROW)).into_iter().enumerate() {
+            all.push((RECT { left: x + px(4), top, right: x + w, bottom }, d, Some(i)));
             x += w;
         }
     }
@@ -166,6 +167,7 @@ fn paint(h: HWND) {
     let chosen = selected(list_h());
     let p = pal();
     let (bold, plain) = (draw::Font::new(theme::ui_face(), 9, 600), draw::Font::new(theme::ui_face(), 9, 400));
+    let card = if theme::classic() { draw::card() } else { style::card() };
     draw::paint(h, |dc, all| {
         draw::fill(dc, &all, p.bg);
         DISKS.with_borrow(|disks| {
@@ -175,16 +177,16 @@ fn paint(h: HWND) {
                 }
                 let disk = &disks[d];
                 let on = chosen == Some(row_of(disk, piece));
-                let edge = if on { px(2) } else { 1 };
-                draw::fill(dc, &r, if on { p.accent } else { p.line });
-                let mut r = RECT { left: r.left + edge, top: r.top + edge, right: r.right - edge, bottom: r.bottom - edge };
-                draw::fill(dc, &r, if on { p.hover } else { draw::card() });
+                let back = if on { crate::anim::mix(card, p.accent, 0.18) } else { card };
+                draw::round(dc, &r, theme::corner(12), back, Some(if on { p.accent } else { p.line }));
+                let mut r = RECT { left: r.left + px(4), top: r.top + px(2), ..r };
                 let free;
                 let lines = match piece.map(|i| disk.pieces[i]) {
                     None => &disk.lines,
                     Some((part, size)) => {
-                        draw::fill(dc, &RECT { bottom: r.top + px(6), ..r }, if part.is_some() { p.accent } else { p.dim });
-                        r.top += px(6);
+                        let bar = RECT { left: r.left + px(4), top: r.top + px(4), right: r.right - px(8), bottom: r.top + px(8) };
+                        draw::round(dc, &bar, theme::corner(4), if part.is_some() { p.accent } else { p.dim }, None);
+                        r.top += px(8);
                         free = match part {
                             Some(i) => { let v = &disk.parts[i]; [v.name.clone(), format!("{} {}", size_text(size), v.fs), v.status.clone()] }
                             None => [t!("Не распределено", "Unallocated", ar: "غير مخصص", ja: "未割り当て", pt: "Não alocado", zh: "未分配", es: "Sin asignar", de: "Nicht zugeordnet", fr: "Non alloué", tr: "Ayrılmamış", tw: "未配置", ko: "할당되지 않음", uk: "Не розподілено", pl: "Nieprzydzielone").into(), size_text(size), String::new()],
@@ -292,6 +294,7 @@ pub(super) fn create(parent: HWND) {
         RegisterClassW(&wc);
     }
     MAP.set(ctl(parent, "wintools-diskmap", "", WS_VSCROLL, 0, 2) as isize);
+    theme::cover(map_h());
 }
 
 #[cfg(test)]

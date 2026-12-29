@@ -8,6 +8,8 @@
 use std::path::PathBuf;
 
 mod i18n;
+#[cfg(feature = "a11y")]
+pub mod a11y;
 pub mod adaptive_brightness;
 #[cfg(feature = "audio")]
 pub mod audio;

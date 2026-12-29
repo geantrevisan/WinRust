@@ -28,21 +28,6 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
         fill(dc, r(0, 66 - 4, w, 66 - 4 + 1), line, 0);
     }
     let sel = SEL.get();
-    // the mod store: a row like an app's, its tile in the accent
-    if let Some((sr, sa)) = rs.iter().copied().find(|(_, a)| *a == Act::Store) {
-        let sr = RECT { top: sr.top + sc(4), bottom: sr.bottom - sc(4), ..sr };
-        crate::mac::wash(dc, sr, if hot(sa) { 0.08 } else { 0.0 }, sc(10));
-        let tile = RECT { left: sr.left + sc(10), top: (sr.top + sr.bottom) / 2 - sc(14), right: sr.left + sc(38), bottom: (sr.top + sr.bottom) / 2 + sc(14) };
-        fill(dc, tile, pal().accent, sc(14));
-        SelectObject(dc, f_glyph);
-        text(dc, "\u{E719}", tile, white, DT_CENTER);
-        SelectObject(dc, f_semi);
-        text(dc, t!("Магазин модов", "Mod store", ar: "متجر الإضافات", ja: "MOD ストア", pt: "Loja de mods", zh: "模组商店", es: "Tienda de mods", tw: "模組商店", uk: "Магазин модів", fr: "Boutique de mods", de: "Mod-Store", tr: "Mod mağazası", pl: "Sklep z modami"), RECT { left: sr.left + sc(50), top: sr.top, right: sr.right - sc(30), bottom: (sr.top + sr.bottom) / 2 + sc(1) }, pal().text, DT_LEFT);
-        SelectObject(dc, f_small);
-        text(dc, t!("Фишки от сообщества", "Features from the community", ar: "ميزات من المجتمع", ja: "コミュニティ製の機能", pt: "Recursos da comunidade", zh: "社区制作的功能", es: "Funciones de la comunidad", tw: "社群製作的功能", uk: "Фішки від спільноти", fr: "Des fonctions de la communauté", de: "Funktionen aus der Community", tr: "Topluluktan özellikler", pl: "Funkcje od społeczności"), RECT { left: sr.left + sc(50), top: (sr.top + sr.bottom) / 2 - sc(1), right: sr.right - sc(30), bottom: sr.bottom }, pal().dim, DT_LEFT);
-        SelectObject(dc, f_gs);
-        text(dc, "\u{E76C}", RECT { left: sr.right - sc(30), right: sr.right - sc(8), ..sr }, pal().dim, DT_CENTER);
-    }
     let f = filtered();
     SelectObject(dc, f_txt);
     if f.is_empty() {
@@ -68,6 +53,12 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
             text(dc, &app.0, RECT { left: rc.left + sc(4), top: rc.top + sc(58), right: rc.right - sc(4), bottom: rc.bottom - sc(4) }, pal().text, DT_CENTER | DT_END_ELLIPSIS);
         }
         let y = fav_y() + fav_h() - 3;
+        fill(dc, r(20, y, w - 20, y + 1), line, 0);
+    }
+    if fav_hint() {
+        let y = fav_y() + fav_h() - 3;
+        SelectObject(dc, f_small);
+        text(dc, pin_how(), r(24, fav_y(), w - 24, y), pal().dim, DT_LEFT | DT_END_ELLIPSIS);
         fill(dc, r(20, y, w - 20, y + 1), line, 0);
     }
     let lead = favs_lead(); // until a row is explicitly chosen, the macOS-style favourites lead
@@ -159,6 +150,12 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
     // the foot: who is signed in (or a note), and the power buttons, quiet until pointed at
     fill(dc, r(0, h - 64, w, h - 63), line, 0);
     let update = update_at_power();
+    let shop = rs.iter().copied().find(|(_, a)| *a == Act::Store);
+    if let Some((rc, a)) = shop {
+        crate::mac::wash(dc, rc, if hot(a) { 0.1 } else { 0.0 }, sc(10));
+        SelectObject(dc, f_glyph);
+        text(dc, "\u{E719}", rc, if hot(a) { icon_ink() } else { pal().accent }, DT_CENTER);
+    }
     for (rc, a) in &rs {
         let Act::Power(p) = *a else { continue };
         let armed = CONFIRM.get() == p as i32;
@@ -189,6 +186,7 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
             Some(2) if update => t!("Обновить и перезагрузить", "Update and restart", pt: "Atualizar e reiniciar", ar: "التحديث وإعادة التشغيل", tw: "更新並重新啟動", zh: "更新并重启", es: "Actualizar y reiniciar", uk: "Оновити та перезавантажити", fr: "Mettre à jour et redémarrer", de: "Aktualisieren und neu starten", tr: "Güncelle ve yeniden başlat", pl: "Zaktualizuj i uruchom ponownie").to_string(),
             Some(3) if update => t!("Обновить и выключить", "Update and shut down", pt: "Atualizar e desligar", ar: "التحديث وإيقاف التشغيل", tw: "更新並關機", zh: "更新并关机", es: "Actualizar y apagar", uk: "Оновити та завершити роботу", fr: "Mettre à jour et arrêter", de: "Aktualisieren und herunterfahren", tr: "Güncelle ve kapat", pl: "Zaktualizuj i zamknij system").to_string(),
             Some(p) => power_face(p).1.to_string(),
+            None if shop.is_some_and(|(_, a)| hot(a)) => store_name().to_string(),
             None => String::new(),
         },
     };
@@ -200,17 +198,12 @@ pub(in crate::fly::draw) unsafe fn mac_start(dc: HDC, w: i32, h: i32, hot: &dyn 
         if let Some((rc, a)) = me {
             crate::mac::wash(dc, rc, if hot(a) { 0.08 } else { 0.0 }, sc(12));
         }
-        let (ax, ay, d) = (sc(20), sc(h - 32) - sc(14), sc(28));
-        if !crate::mac::draw_avatar(dc, ax as f32, ay as f32, d as f32) {
-            crate::mac::fill_round(dc, ax as f32, ay as f32, d as f32, d as f32, d as f32 / 2.0, pal().text, 0.12);
-            SelectObject(dc, f_gs);
-            text(dc, "\u{E77B}", RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, pal().dim, DT_CENTER);
-        }
+        draw_account(dc, sc(20), sc(h - 32) - sc(14), sc(28), f_semi, &crate::mac::user_name());
     }
     SelectObject(dc, if named { f_txt } else { f_small });
     let who = if named { crate::mac::user_name() } else { hint };
     // Hide the avatar while a power hint or confirmation is shown so long translations fit without truncation.
-    text(dc, &who, r(if named { 58 } else { 20 }, h - 52, w - 16 - 44 * power_order().len() as i32 - 8, h - 12), if named { pal().text } else { pal().dim }, DT_LEFT | DT_END_ELLIPSIS);
+    text(dc, &who, r(if named { 58 } else { 20 }, h - 52, w - 16 - 44 * (power_order().len() as i32 + shop.is_some() as i32) - 8, h - 12), if named { pal().text } else { pal().dim }, DT_LEFT | DT_END_ELLIPSIS);
 }
 
 /// The menu rows of the macOS style: plain text on the glass; the row under the pointer filled in the system blue with

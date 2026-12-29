@@ -1,4 +1,5 @@
-//! Topbar card grid: responsive glass cards opening focused sub-pages.
+//! The card grids of the Taskbar and Personalization pages: responsive glass cards opening focused sub-pages.
+//! What stands in the cards of Personalization is in look/cards.rs.
 
 use super::*;
 use std::cell::{Cell, RefCell};
@@ -20,6 +21,12 @@ pub(crate) enum TopbarView {
     More,
     Enhancements,
     BarMenu,
+    // the cards of Personalization (look/cards.rs)
+    Look,
+    Desk,
+    Start,
+    WinTheme,
+    Words,
 }
 
 const VIEWS: [TopbarView; 13] = [
@@ -40,19 +47,34 @@ const VIEWS: [TopbarView; 13] = [
 
 thread_local! {
     static VIEW: Cell<TopbarView> = const { Cell::new(TopbarView::Home) };
-    static INDEX: RefCell<Vec<(String, Vec<Row>)>> = const { RefCell::new(Vec::new()) };
+    static PERSONAL: Cell<TopbarView> = const { Cell::new(TopbarView::Home) };
+    static INDEX: RefCell<[Vec<(String, Vec<Row>)>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) }; // of the two pages
 }
 
 const CARD_TOP: i32 = HEAD + 12;
 const CARD_H: i32 = 92;
 const CARD_GAP: i32 = 12;
 
+/// Whether `page` opens with a grid of these cards.
+pub(crate) fn has_cards(page: usize) -> bool { matches!(page, TOPBAR_PAGE | PERSONAL_PAGE) }
+fn views(page: usize) -> &'static [TopbarView] { if page == PERSONAL_PAGE { &look::cards::VIEWS } else { &VIEWS } }
+fn view(page: usize) -> TopbarView { if page == PERSONAL_PAGE { PERSONAL.get() } else { VIEW.get() } }
+fn set_view(page: usize, v: TopbarView) { if page == PERSONAL_PAGE { PERSONAL.set(v) } else { VIEW.set(v) } }
+
 pub(crate) fn current_view() -> TopbarView { VIEW.get() }
-pub(crate) fn is_home() -> bool { VIEW.get() == TopbarView::Home }
+/// The grid of `page` is on screen, not one of its cards.
+pub(crate) fn is_home(page: usize) -> bool { has_cards(page) && view(page) == TopbarView::Home }
+/// One of the cards of `page` is open.
+pub(crate) fn in_card(page: usize) -> bool { has_cards(page) && view(page) != TopbarView::Home }
 pub(crate) fn open_bar_menu() { VIEW.set(TopbarView::BarMenu); }
-pub(crate) fn go_cards() { VIEW.set(TopbarView::Home); }
+pub(crate) fn go_cards() { for page in [TOPBAR_PAGE, PERSONAL_PAGE] { set_view(page, TopbarView::Home); } }
 /// One level up: the bar menu's editor is opened from "Theme & editors".
-pub(crate) fn close_view() { VIEW.set(if VIEW.get() == TopbarView::BarMenu { TopbarView::More } else { TopbarView::Home }); }
+pub(crate) fn close_view(page: usize) { set_view(page, if view(page) == TopbarView::BarMenu { TopbarView::More } else { TopbarView::Home }); }
+/// The rows of Personalization keep their state (the open gallery), so they are read when a card opens, not with every refresh.
+pub(crate) fn load_rows(a: &mut App) {
+    if a.page == PERSONAL_PAGE && let Some(p) = a.pages.get_mut(a.page) { p.rows = look::cards::rows_for(PERSONAL.get()); }
+}
+pub(crate) fn personal_rows() -> Vec<Row> { look::cards::rows_for(PERSONAL.get()) }
 
 fn island_pill() -> (bool, &'static str) {
     if read_opt("topbar-island.txt") != 0 {
@@ -68,6 +90,7 @@ fn island_pill() -> (bool, &'static str) {
 
 fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
     match v {
+        TopbarView::Look | TopbarView::Desk | TopbarView::Start | TopbarView::WinTheme | TopbarView::Words => look::cards::meta(v),
         TopbarView::Taskbar => ("\u{E90E}", rgb(10, 132, 255),
             t!("Панель задач", "Taskbar", ar: "شريط المهام", ja: "タスクバー", pt: "Barra de tarefas", zh: "任务栏", es: "Barra de tareas", tw: "工作列", uk: "Панель завдань", fr: "Barre des tâches", de: "Taskleiste", tr: "Görev çubuğu", pl: "Pasek zadań").into(),
             t!("Положение, скрытие, размер, прозрачность, макет и Пуск.", "Position, auto-hide, size, opacity, layout and Start button.", ar: "الموضع، والإخفاء التلقائي، والحجم، والعتامة، والتخطيط، وزر ابدأ.", zh: "位置、自动隐藏、大小、不透明度、布局与开始按钮。", tw: "位置、自動隱藏、大小、不透明度、配置與開始按鈕。", es: "Posición, ocultar, tamaño, opacidad, diseño e Inicio.", ja: "位置・自動非表示・サイズ・不透明度・配置・スタート。", pt: "Posição, ocultar, tamanho, opacidade, layout e Iniciar.", uk: "Положення, приховування, розмір, прозорість, макет і Пуск.", fr: "Position, masquage automatique, taille, opacité, disposition et bouton Démarrer.", de: "Position, automatisches Ausblenden, Größe, Deckkraft, Anordnung und Start-Schaltfläche.", tr: "Konum, otomatik gizleme, boyut, opaklık, düzen ve Başlat düğmesi.", pl: "Położenie, autoukrywanie, rozmiar, krycie, układ i przycisk Start.").into()),
@@ -110,12 +133,13 @@ fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
     }
 }
 
-pub(crate) fn subtitle() -> &'static str {
+pub(crate) fn subtitle(page: usize) -> &'static str {
+    if page == PERSONAL_PAGE { return look::cards::subtitle(); }
     t!("Настройте панель задач, остров, кнопки, снимки и часы.", "Configure the taskbar, Dynamic Island, buttons, screenshots and clock.", ar: "تكوين شريط المهام، وDynamic Island، والأزرار، ولقطات الشاشة، والساعة.", zh: "配置任务栏、灵动岛、按钮、截图与时钟。", tw: "設定工作列、動態島、按鈕、螢幕擷取與時鐘。", es: "Configura la barra, Isla dinámica, botones, capturas y reloj.", ja: "タスクバー・アイランド・ボタン・スクリーンショット・時計を設定します。", pt: "Configure a barra, Ilha dinâmica, botões, capturas e relógio.", uk: "Налаштуйте панель, острів, кнопки, знімки й годинник.", fr: "Réglez la barre des tâches, la Dynamic Island, les boutons, les captures d’écran et l’horloge.", de: "Taskleiste, Dynamic Island, Schaltflächen, Bildschirmfotos und Uhr einrichten.", tr: "Görev çubuğunu, Dynamic Island'ı, düğmeleri, ekran görüntülerini ve saati ayarla.", pl: "Skonfiguruj pasek zadań, Dynamiczną wyspę, przyciski, zrzuty ekranu i zegar.")
 }
 
-pub(crate) fn page_title() -> String {
-    match VIEW.get() {
+pub(crate) fn page_title(page: usize) -> String {
+    match view(page) {
         TopbarView::Home => String::new(),
         TopbarView::BarMenu => t!("Меню панели", "Bar menu", ar: "قائمة الشريط", zh: "任务栏菜单", tw: "工作列選單", es: "Menú de la barra", ja: "バーメニュー", pt: "Menu da barra", uk: "Меню панелі", fr: "Menu de la barre", de: "Leistenmenü", tr: "Çubuk menüsü", pl: "Menu paska").into(),
         v => card_meta(v).2,
@@ -124,18 +148,21 @@ pub(crate) fn page_title() -> String {
 
 /// Reads the rows of every card for the search. Which rows a card has depends on the options, so each new search reads them again.
 pub(crate) fn refresh_index() {
-    INDEX.set(VIEWS.iter().map(|&v| (card_meta(v).2, sections::rows_for(v))).collect());
+    INDEX.set([
+        VIEWS.iter().map(|&v| (card_meta(v).2, sections::rows_for(v))).collect(),
+        look::cards::VIEWS.iter().map(|&v| (card_meta(v).2, look::cards::rows_for(v))).collect(),
+    ]);
 }
 
-/// The title and the rows of every card, as the search saw them last.
-pub(crate) fn with_index<R>(f: impl FnOnce(&[(String, Vec<Row>)]) -> R) -> R {
-    if INDEX.with_borrow(Vec::is_empty) { refresh_index(); }
-    INDEX.with_borrow(|v| f(v))
+/// The title and the rows of every card of `page`, as the search saw them last.
+pub(crate) fn with_index<R>(page: usize, f: impl FnOnce(&[(String, Vec<Row>)]) -> R) -> R {
+    if INDEX.with_borrow(|v| v[0].is_empty()) { refresh_index(); }
+    INDEX.with_borrow(|v| f(&v[(page == PERSONAL_PAGE) as usize]))
 }
 
-pub(crate) fn open_view(title: &str) {
-    if let Some(&v) = VIEWS.iter().find(|&&v| card_meta(v).2 == title) {
-        VIEW.set(v);
+pub(crate) fn open_view(page: usize, title: &str) {
+    if let Some(&v) = views(page).iter().find(|&&v| card_meta(v).2 == title) {
+        set_view(page, v);
     }
 }
 
@@ -143,9 +170,15 @@ pub(super) fn grid_cols(area_logical: i32) -> usize {
     if area_logical < 420 { 1 } else { 2 }
 }
 
-pub(crate) fn card_count() -> usize { VIEWS.len() }
+/// The title of a card and the line under it.
+pub(crate) fn card_text(page: usize, i: usize) -> (String, String) {
+    let (_, _, title, sub) = card_meta(views(page)[i]);
+    (title, sub)
+}
 
-pub(crate) fn card_rect(idx: usize, cw: i32, dpi: i32, scroll: i32) -> RECT {
+pub(crate) fn card_count(page: usize) -> usize { views(page).len() }
+
+pub(crate) fn card_rect(page: usize, idx: usize, cw: i32, dpi: i32, scroll: i32) -> RECT {
     let p = |v: i32| v * dpi / 96;
     let (start_x, end) = col(cw, dpi);
     let area_w = end - start_x;
@@ -155,33 +188,33 @@ pub(crate) fn card_rect(idx: usize, cw: i32, dpi: i32, scroll: i32) -> RECT {
     let card_h = p(CARD_H);
     let (c, row) = ((idx % cols) as i32, (idx / cols) as i32);
     // the last card alone in its line takes the whole line
-    let card_w = if cols > 1 && c == 0 && idx + 1 == VIEWS.len() { area_w } else { card_w };
+    let card_w = if cols > 1 && c == 0 && idx + 1 == card_count(page) { area_w } else { card_w };
     let left = start_x + c * (card_w + gap);
     let top = p(CARD_TOP) - scroll + row * (card_h + gap);
     RECT { left, top, right: left + card_w, bottom: top + card_h }
 }
 
-pub(crate) fn home_max_scroll(cw: i32, ch: i32, dpi: i32) -> i32 {
+pub(crate) fn home_max_scroll(page: usize, cw: i32, ch: i32, dpi: i32) -> i32 {
     let ch_l = ch * 96 / dpi.max(1);
     let (l, r) = col(cw, dpi);
     let cols = grid_cols((r - l) * 96 / dpi.max(1));
-    let rows_n = VIEWS.len().div_ceil(cols) as i32;
+    let rows_n = card_count(page).div_ceil(cols) as i32;
     (CARD_TOP + rows_n * CARD_H + (rows_n - 1) * CARD_GAP + 28 - ch_l).max(0)
 }
 
-pub(crate) fn card_at(cw: i32, dpi: i32, scroll: i32, x: i32, y: i32) -> Option<usize> {
+pub(crate) fn card_at(page: usize, cw: i32, dpi: i32, scroll: i32, x: i32, y: i32) -> Option<usize> {
     if y < HEAD * dpi / 96 {
         return None;
     }
-    (0..VIEWS.len()).find(|&i| {
-        let r = card_rect(i, cw, dpi, scroll * dpi / 96);
+    (0..card_count(page)).find(|&i| {
+        let r = card_rect(page, i, cw, dpi, scroll * dpi / 96);
         x >= r.left && x < r.right && y >= r.top && y < r.bottom
     })
 }
 
-pub(crate) fn click_card(idx: usize) -> bool {
-    let Some(&v) = VIEWS.get(idx) else { return false };
-    VIEW.set(v);
+pub(crate) fn click_card(page: usize, idx: usize) -> bool {
+    let Some(&v) = views(page).get(idx) else { return false };
+    set_view(page, v);
     true
 }
 
@@ -190,8 +223,8 @@ pub(crate) unsafe fn paint_home(mem: HDC, a: &App, t: &Theme, cw: i32, ch: i32, 
     let rd = |v: i32| if t.square { 0 } else { p(v) };
     let sub_fg = mix(t.dim, t.fg, 0.25);
     let badge_sz = p(40);
-    for (i, &v) in VIEWS.iter().enumerate() {
-        let r = card_rect(i, cw, a.dpi, scroll);
+    for (i, &v) in views(a.page).iter().enumerate() {
+        let r = card_rect(a.page, i, cw, a.dpi, scroll);
         if r.bottom < p(HEAD) || r.top > ch {
             continue;
         }

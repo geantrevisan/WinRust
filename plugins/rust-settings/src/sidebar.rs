@@ -5,6 +5,8 @@ use super::*;
 
 mod groups;
 mod header;
+mod told;
+pub(super) use told::told;
 use groups::{Entry, GROUP_GAP, entry_tops, resolve_item, scroll_to, step_item};
 pub(super) use groups::{entries, max_scroll};
 #[cfg(test)]
@@ -12,12 +14,17 @@ use groups::{entries_with, first_item, page_group, total_height};
 use header::header;
 pub(super) use header::header_at;
 
-pub(super) const NAV_TOP: i32 = 138;
+const NAV_TOP: i32 = 138;
 pub(super) const NAV_H: i32 = 32;
 const FOOT: i32 = 62; // the user's strip at the bottom
 /// Top and bottom of the search pill.
 pub(super) const SEARCH: (i32, i32) = (92, 122);
 pub(super) const NAV_SEARCH: i32 = 102;
+
+/// Where the pages begin, logical px: lower when the window's buttons stand above the pane.
+fn nav_top() -> i32 {
+    NAV_TOP + chrome::lowered()
+}
 
 /// What the pointer is over in the sidebar.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -43,7 +50,7 @@ fn line_text(e: &find::Hit, list: &[Entry], pages: &[Page]) -> String {
 
 fn search_pill(dpi: i32) -> RECT {
     let p = |v: i32| v * dpi / 96;
-    RECT { left: p(16), top: p(SEARCH.0), right: p(SIDE - 16), bottom: p(SEARCH.1) }
+    RECT { left: p(16), top: p(SEARCH.0 + chrome::lowered()), right: p(SIDE - 16), bottom: p(SEARCH.1 + chrome::lowered()) }
 }
 
 fn search_placeholder_for(l: winrust_common::Lang) -> &'static str {
@@ -87,14 +94,14 @@ pub(super) fn at(a: &App, x: i32, y: i32, ch: i32) -> Option<Nav> {
     if within(user_pill(ch, a.dpi)) {
         return Some(Nav::User);
     }
-    if x < p(12) || x >= p(SIDE - 12) || y < p(NAV_TOP) || y >= ch - p(FOOT) {
+    if x < p(12) || x >= p(SIDE - 12) || y < p(nav_top()) || y >= ch - p(FOOT) {
         return None;
     }
     let list = entries(&a.pages, &a.nav_query);
     let tops = entry_tops(&list);
     let scroll = p(a.nav_scroll.clamp(0, max_scroll(&list, ch * 96 / a.dpi.max(1))));
     (0..list.len())
-        .find(|&i| y >= p(NAV_TOP + tops[i]) - scroll && y < p(NAV_TOP + tops[i + 1]) - scroll)
+        .find(|&i| y >= p(nav_top() + tops[i]) - scroll && y < p(nav_top() + tops[i + 1]) - scroll)
         .filter(|&i| list[i].is_item())
         .map(Nav::Item)
 }
@@ -181,8 +188,8 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
     let hot = |n: Nav| if a.nav_hover == Some(n) { 1.0 } else { 0.0 };
     let (lg, mini) = header(a.dpi, mini::button_visible());
     let (sp, us, foot) = (search_pill(a.dpi), user_pill(ch, a.dpi), ch - p(FOOT));
-    let row = |i: usize| RECT { left: p(16), top: p(NAV_TOP + tops[i]) - scroll, right: p(SIDE - 16), bottom: p(NAV_TOP + tops[i + 1] - 3) - scroll };
-    let shown = |r: &RECT| r.bottom > p(NAV_TOP) && r.top < foot;
+    let row = |i: usize| RECT { left: p(16), top: p(nav_top() + tops[i]) - scroll, right: p(SIDE - 16), bottom: p(nav_top() + tops[i + 1] - 3) - scroll };
+    let shown = |r: &RECT| r.bottom > p(nav_top()) && r.top < foot;
     let current = |e: &find::Hit| !a.home && e.page == a.page && e.name.is_empty();
     unsafe {
         let badges: Vec<(usize, overview::Badge, i32)> = list.iter().enumerate().filter_map(|(i, entry)| {
@@ -233,9 +240,9 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
         ink.body(13.5, &user, RECT { left: face.right + p(9), right: us.right - p(10), ..us }, t.fg, DT_LEFT);
 
         // the list, cut at its top and at the user's strip
-        let whole = std::mem::replace(&mut ink.clip, RECT { left: 0, top: p(NAV_TOP - 4), right: p(SIDE), bottom: foot });
+        let whole = std::mem::replace(&mut ink.clip, RECT { left: 0, top: p(nav_top() - 4), right: p(SIDE), bottom: foot });
         let saved = SaveDC(mem);
-        IntersectClipRect(mem, 0, p(NAV_TOP - 4), p(SIDE), foot);
+        IntersectClipRect(mem, 0, p(nav_top() - 4), p(SIDE), foot);
         glass::with_canvas(mem, |g| {
             for (i, entry) in list.iter().enumerate().filter(|(i, _)| shown(&row(*i))) {
                 let Entry::Item(e) = entry else { continue };
@@ -258,7 +265,7 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
             match entry {
                 Entry::Group(g) => {
                     let top = r.top + if i == 0 { p(2) } else { p(GROUP_GAP + 2) };
-                    ink.bold(11.0, g.title(), RECT { left: r.left + p(8), top, right: r.right - p(8), bottom: p(NAV_TOP + tops[i + 1]) - scroll }, t.dim, DT_LEFT);
+                    ink.bold(11.0, g.title(), RECT { left: r.left + p(8), top, right: r.right - p(8), bottom: p(nav_top() + tops[i + 1]) - scroll }, t.dim, DT_LEFT);
                 }
                 Entry::Item(e) => {
                     let (glyph, color) = ICONS[e.page];
@@ -280,15 +287,15 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
             }
         }
         if list.is_empty() {
-            ink.body(13.5, t!("Ничего не найдено", "Nothing found", ar: "لم يتم العثور على شيء", ja: "見つかりませんでした", pt: "Nada encontrado", zh: "未找到结果", cs: "Nic nenalezeno", es: "Sin resultados", de: "Nichts gefunden", fr: "Aucun résultat", tr: "Sonuç yok", tw: "找不到結果", ko: "결과 없음", uk: "Нічого не знайдено", pl: "Nic nie znaleziono"), RECT { left: p(24), top: p(NAV_TOP), right: p(SIDE - 16), bottom: p(NAV_TOP + NAV_H) }, t.dim, DT_LEFT);
+            ink.body(13.5, t!("Ничего не найдено", "Nothing found", ar: "لم يتم العثور على شيء", ja: "見つかりませんでした", pt: "Nada encontrado", zh: "未找到结果", cs: "Nic nenalezeno", es: "Sin resultados", de: "Nichts gefunden", fr: "Aucun résultat", tr: "Sonuç yok", tw: "找不到結果", ko: "결과 없음", uk: "Нічого не знайдено", pl: "Nic nie znaleziono"), RECT { left: p(24), top: p(nav_top()), right: p(SIDE - 16), bottom: p(nav_top() + NAV_H) }, t.dim, DT_LEFT);
         }
         ink.clip = whole;
         RestoreDC(mem, saved);
         // more pages above or below: a thin thumb at the edge says so
-        let (room, most) = (foot - p(NAV_TOP), p(max_scroll(&list, ch * 96 / a.dpi.max(1))));
+        let (room, most) = (foot - p(nav_top()), p(max_scroll(&list, ch * 96 / a.dpi.max(1))));
         if most > 0 && room > 0 {
             let len = (room * room / (room + most)).max(p(28));
-            let top = p(NAV_TOP) + (room - len) * scroll.min(most) / most;
+            let top = p(nav_top()) + (room - len) * scroll.min(most) / most;
             glass::with_canvas(mem, |g| glass::fill_rounded_on(g, RECT { left: p(SIDE - 8), top, right: p(SIDE - 5), bottom: top + len }, t.fg, 0.28, rd(3)));
         }
     }
@@ -396,7 +403,7 @@ mod tests {
             let a = App { pages: pages(), dpi, ..App::default() };
             let list = entries(&a.pages, &a.nav_query);
             let tops = entry_tops(&list);
-            let tall = NAV_TOP + total_height(&list) + 6 + FOOT;
+            let tall = nav_top() + total_height(&list) + 6 + FOOT;
             let ch = p(tall);
             let hit = |y: i32| at(&a, p(SIDE / 2), y, ch);
             assert_eq!(at(&a, p(SIDE - 38), p(44), ch), Some(Nav::Mini));
@@ -405,11 +412,11 @@ mod tests {
             assert!(button.unwrap().bottom < search_pill(dpi).top);
             assert_eq!((hit(p(40)), hit(p(100)), hit(ch - p(30))), (Some(Nav::Logo), Some(Nav::Search), Some(Nav::User)));
             for (i, entry) in list.iter().enumerate() {
-                let mid = p(NAV_TOP + (tops[i] + tops[i + 1]) / 2);
+                let mid = p(nav_top() + (tops[i] + tops[i + 1]) / 2);
                 let expected = entry.is_item().then_some(Nav::Item(i));
                 assert_eq!(hit(mid), expected, "entry {i} at dpi={dpi}");
             }
-            assert_eq!(at(&a, p(SIDE), p(NAV_TOP + 5), ch), None);
+            assert_eq!(at(&a, p(SIDE), p(nav_top() + 5), ch), None);
             assert_eq!(max_scroll(&list, tall), 0);
             // a short window: the last line comes into view at the end of the scroll
             let a = App { nav_scroll: max_scroll(&list, 440), ..a };

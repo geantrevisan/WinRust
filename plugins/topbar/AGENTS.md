@@ -45,10 +45,11 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/panel_keys.rs` | the keyboard in the quick settings, Wi-Fi and Bluetooth panels. |
 | `fly/mixer/` | built-in Volume Mixer flyout: master output, per-app Core Audio sliders and mute (`mod.rs`, `audio.rs`, `layout.rs`, `meta.rs`, `writer.rs`). |
 | `fly/radio/` | Wi-Fi networks, the radio and brightness. |
-| `fly/start/` | Start: the app list, groups, search scoring and pins (`mod.rs`, `catalog.rs`, `favorites.rs`, `filter.rs`, `layout.rs`, `loader.rs`, `pins_io.rs`, `start_tests.rs`). |
+| `fly/start/` | Start: the app list, groups, search scoring and pins (`mod.rs`, `catalog.rs`, `favorites.rs`, `filter.rs`, `foot.rs`: the account and the mod store in the bottom row, `layout.rs`, `loader.rs`, `pins_io.rs`, `recent.rs`: which apps Recent shows, `start_tests.rs`). The Windows 7 and 98 looks keep their old Start: `start_classic()`. Drawn by `fly/draw/pages/start*.rs` (`start_foot.rs`: the bottom row) and `fly/draw/mac/start.rs`. |
 | `fly/start_bar.rs` | the scrollbar of Start's list, in all its layouts. |
 | `fly/start_pins_ui/` | Start pinned-page layout, drag-and-drop, open group overlay, inline group rename, and All-apps letter-jump grid (`mod.rs`, `drag.rs`, `drag_drop.rs`, `group.rs`, `layout.rs`, `letters.rs`, `nav.rs`, `rename.rs`). |
 | `fly/tiles.rs` | the quick settings tiles, sliders and the media card. |
+| `fly/told/` (`mod`, `names`), `reader.rs`, `menubar/told.rs` | what a screen reader is told about the panels, the bar and the menu bar (`common::a11y`). A new `Act` needs a name in `fly/told/names.rs`. |
 | `fly/uninstall.rs` | "Uninstall" in the right click menu of Start: Store apps (question and removal) and desktop programs (classifier excluding Windows tools and WinRust components; opens `rust-settings apps <query>` unelevated). |
 | `fullscreen/` | getting out of the way of full screen windows. |
 | `gesture.rs` | three-finger touchpad swipes: which gesture a stream of contacts (in mm) is, per direction the bar takes (pure, tested). |

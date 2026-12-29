@@ -1,6 +1,6 @@
 use crate::{
-    APP, App, BG, FULL_SCALE_MAX_PIXELS, HQ_DELAY_MS, SCALE_GEN, TIMER_HQ, WM_SCALED,
-    anim::MOVING, buttons, cache, decode, view, wide,
+    APP, App, FULL_SCALE_MAX_PIXELS, HQ_DELAY_MS, SCALE_GEN, TIMER_HQ, WM_SCALED,
+    anim::MOVING, buttons, cache, decode, frame, view, wide,
 };
 use std::{
     ptr::null_mut,
@@ -215,8 +215,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     unsafe {
         let mut ps: PAINTSTRUCT = std::mem::zeroed();
         let dc = BeginPaint(hwnd, &mut ps);
-        let mut rc: RECT = std::mem::zeroed();
-        GetClientRect(hwnd, &mut rc);
+        let rc = frame::area(hwnd);
         let (cw, ch) = (rc.right, rc.bottom);
         thread_local!(static FRAME: winrust_common::backbuf::BackBuffer = const { winrust_common::backbuf::BackBuffer::new() });
         let mem = FRAME.with(|f| f.get(dc, cw, ch));
@@ -224,7 +223,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             EndPaint(hwnd, &ps);
             return;
         }
-        let b = CreateSolidBrush(BG[2] as u32 | (BG[1] as u32) << 8 | (BG[0] as u32) << 16);
+        let b = CreateSolidBrush(frame::GROUND);
         FillRect(mem, &rc, b);
         DeleteObject(b as _);
         let mut start_hq: Option<(Arc<decode::Img>, cache::ScaleKey)> = None;
@@ -287,7 +286,8 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             SetTimer(hwnd, TIMER_HQ, HQ_DELAY_MS, None);
         }
         buttons::draw(mem, cw, ch);
-        FRAME.with(|f| f.show(dc, &rc));
+        BitBlt(dc, 0, frame::row(), cw, ch, mem, 0, 0, SRCCOPY);
+        frame::draw(hwnd, dc, cw);
         EndPaint(hwnd, &ps);
     }
 }

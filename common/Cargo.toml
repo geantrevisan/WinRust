@@ -21,6 +21,7 @@ audio = ["dep:windows", "dep:windows-core", "windows/Win32_Media_KernelStreaming
 radios = ["dep:windows", "dep:windows-core", "windows/Devices_Radios", "windows/Foundation_Collections"]
 apps = ["dep:windows", "dep:windows-core", "windows/Win32_Storage_FileSystem", "windows-sys/Win32_Storage_Packaging_Appx"]
 dwrite = ["dep:windows", "dep:windows-core", "windows/Win32_Foundation", "windows/Win32_Graphics_Gdi", "windows/Win32_Graphics_Direct2D", "windows/Win32_Graphics_Direct2D_Common", "windows/Win32_Graphics_DirectWrite", "windows/Win32_Graphics_Dxgi_Common"]
+a11y = ["dep:windows", "dep:windows-core", "windows/Win32_Foundation", "windows/Win32_System_Ole", "windows/Win32_UI_Accessibility", "windows/Win32_Graphics_Gdi"]
 
 [lib]
 doctest = false # there are none, and not every toolchain ships rustdoc

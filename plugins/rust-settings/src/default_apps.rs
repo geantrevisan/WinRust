@@ -68,6 +68,25 @@ fn app_label(app: &str) -> String {
 
 /// Opens Windows Settings on the app's Default apps page. Direct: common::settings::open swaps rust-explorer's desktop
 /// for Explorer, and security::open_uri only lets Defender links through.
+/// What to do in the Windows page the row opens: there the app goes by the name of its file.
+fn how_to(app: &str) -> String {
+    let exe = if app == PV_APP { "photoview.exe" } else { "wintools.exe" };
+    tf!("Откроются параметры Windows: выберите там {}", "Opens Windows Settings: choose {} there", pt: "Abre as Configurações do Windows: escolha {} na lista", zh: "将打开 Windows 设置：请在其中选择 {}", es: "Abre la Configuración de Windows: elige {} en la lista", de: "Öffnet die Windows-Einstellungen: dort {} auswählen", fr: "Ouvre les Paramètres Windows : choisissez-y {}", tw: "將開啟 Windows 設定：請在其中選擇 {}", exe)
+}
+
+/// The Windows program our tool stands in for, by the name people know it by.
+fn windows_label(exe: &str) -> String {
+    match exe {
+        "notepad.exe" => t!("Блокнот Windows", "Windows Notepad", pt: "Bloco de Notas do Windows", zh: "Windows 记事本", es: "Bloc de notas de Windows", tw: "Windows 記事本"),
+        "calc.exe" => t!("Калькулятор Windows", "Windows Calculator", pt: "Calculadora do Windows", zh: "Windows 计算器", es: "Calculadora de Windows", tw: "Windows 小算盤"),
+        "regedit.exe" => t!("Редактор реестра Windows", "Windows Registry Editor", pt: "Editor do Registro do Windows", zh: "Windows 注册表编辑器", es: "Editor del Registro de Windows", tw: "Windows 登錄編輯程式"),
+        "mmc.exe" => t!("Консоли управления (события, устройства, диски)", "Management consoles (events, devices, disks)", pt: "Eventos, dispositivos e discos", zh: "管理控制台（事件、设备、磁盘）", es: "Consolas de Windows (eventos, dispositivos, discos)", tw: "管理主控台（事件、裝置、磁碟）"),
+        "wmplayer.exe" => "Windows Media Player",
+        other => other,
+    }
+    .into()
+}
+
 pub(super) unsafe fn open(hwnd: HWND, app: &str) {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     let (op, uri) = (wide("open"), wide(&winrust_common::settings::default_apps_uri(app)));
@@ -80,7 +99,7 @@ pub(super) fn rows() -> Vec<Row> {
     let pv = installed(r"photoview\photoview.exe");
     let (mut todo, mut missing, mut good): (Vec<Row>, Vec<Row>, Vec<Row>) = (vec![], vec![], vec![]);
     let item = |label: String, status: String, app: Option<&'static str>, done: bool| match app {
-        Some(a) => Row::Item(label, status, Cmd::DefaultApps(a.to_string(), done)),
+        Some(a) => hinted(Row::Item(label, status, Cmd::DefaultApps(a.to_string(), done)), &how_to(a)),
         None => Row::State(label, status, if done { Tone::Good } else { Tone::Todo }),
     };
     let mut add = |label: String, status: String, is_installed: bool, done: bool, app: Option<&'static str>| {
@@ -100,15 +119,9 @@ pub(super) fn rows() -> Vec<Row> {
     for exe in WT_REPLACES {
         let done = redirected(debugger(exe).as_deref());
         let status = if !wt { not_installed() } else if done { default_text() } else { other_app() };
-        add(exe.to_string(), status, wt, done, None);
+        add(windows_label(exe), status, wt, done, None);
     }
-    let mut rows = vec![
-        Row::Header(t!("Нажмите на строку приложения WinRust, чтобы открыть её в параметрах Windows.", "Click a WinRust app row to open it in Windows Settings.", ja: "WinRust アプリの行をクリックすると Windows の設定で開きます。", pt: "Clique em uma linha de aplicativo WinRust para abri-la nas Configurações do Windows.", zh: "点击 WinRust 应用行可在 Windows 设置中打开。", es: "Haz clic en una fila de aplicación WinRust para abrirla en Configuración de Windows.", de: "Klicken Sie auf eine Zeile einer WinRust-App, um sie in den Windows-Einstellungen zu öffnen.", fr: "Cliquez sur une application WinRust pour l’ouvrir dans les paramètres Windows.", tr: "Bir WinRust uygulama satırına tıklayarak Windows Ayarları'nda açın.", tw: "按一下 WinRust 應用程式列即可在 Windows 設定中開啟。", ko: "WinRust 앱 행을 클릭하면 Windows 설정에서 열립니다.", uk: "Натисніть на рядок програми WinRust, щоб відкрити її в параметрах Windows.", ar: "انقر صف تطبيق WinRust لفتحه في إعدادات Windows.", pl: "Kliknij wiersz aplikacji WinRust, aby otworzyć ją w Ustawieniach Windows.").into()),
-        Row::Header(t!("В списке приложений выбирайте", "In the app list, choose", ja: "アプリの一覧で選ぶもの", pt: "Na lista de aplicativos, escolha", zh: "在应用列表中选择", es: "En la lista de aplicaciones, elige", de: "In der App-Liste auswählen", fr: "Dans la liste des applications, choisissez", tr: "Uygulama listesinde seçin", tw: "在應用程式清單中選擇", ko: "앱 목록에서 선택", uk: "У списку програм вибирайте", pl: "Na liście aplikacji wybierz").into()),
-        Row::Info(app_label("WinRust Notepad"), "wintools.exe".into()),
-        Row::Info(app_label("WinRust Player"), "wintools.exe".into()),
-        Row::Info(app_label(PV_APP), "photoview.exe".into()),
-    ];
+    let mut rows = vec![];
     if !todo.is_empty() {
         rows.push(Row::Header(tf!("Требуется настроить: {}", "Needs setup: {}", ar: "يحتاج إلى إعداد: {}", ja: "要設定: {}", pt: "Precisa de configuração: {}", zh: "需要设置：{}", es: "Falta configurar: {}", de: "Einrichtung nötig: {}", fr: "À configurer\u{00a0}: {}", tr: "Ayarlanması gereken: {}", tw: "需要設定：{}", ko: "설정 필요: {}", uk: "Потрібно налаштувати: {}", pl: "Do skonfigurowania: {}", todo.len())));
         rows.extend(todo);
@@ -142,6 +155,12 @@ mod tests {
         assert!(redirected(Some("\"C:\\Program Files\\wintools\\WINTOOLS.EXE\"")));
         assert!(!redirected(Some("\"C:\\Program Files\\other\\other.exe\"")));
         assert!(!redirected(None));
+    }
+
+    #[test]
+    fn no_program_is_shown_by_its_file_name() {
+        for exe in WT_REPLACES { assert!(!windows_label(exe).contains(".exe"), "{exe}"); }
+        assert!(how_to(PV_APP).contains("photoview.exe") && how_to("WinRust Notepad").contains("wintools.exe"));
     }
 
     #[test]

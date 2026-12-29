@@ -152,8 +152,7 @@ pub(crate) fn zoom_at(a: &mut App, p: (f64, f64), z2: f64, cw: f64, ch: f64) {
 
 /// One step of the wheel or of a key: `k` times closer, with what is under `p` staying there.
 pub(crate) fn zoom_by(hwnd: HWND, p: (f64, f64), k: f64) {
-    let mut rc: RECT = unsafe { std::mem::zeroed() };
-    unsafe { GetClientRect(hwnd, &mut rc) };
+    let rc = frame::area(hwnd);
     let (cw, ch) = (rc.right as f64, rc.bottom as f64);
     render::cancel_hq(hwnd);
     APP.with_borrow_mut(|a| {
@@ -200,8 +199,7 @@ pub(crate) fn kept(off: f64, size: f64, area: f64) -> f64 {
 
 /// File, place in the folder, size and the zoom it is shown at.
 pub(crate) fn title(hwnd: HWND) {
-    let mut rc: RECT = unsafe { std::mem::zeroed() };
-    unsafe { GetClientRect(hwnd, &mut rc) };
+    let rc = frame::area(hwnd);
     let update = APP.with_borrow_mut(|a| {
         let t = match (a.files.get(a.idx), &a.img) {
             (Some(p), img) => {
@@ -221,6 +219,7 @@ pub(crate) fn title(hwnd: HWND) {
     });
     if let Some(t) = update {
         unsafe { SetWindowTextW(hwnd, wide(&t).as_ptr()) };
+        frame::retitled(hwnd);
     }
 }
 
@@ -232,6 +231,7 @@ fn main() {
         let (inst, class) = (GetModuleHandleW(null()), wide("WinRustPhoto"));
         let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(wndproc::proc), cbClsExtra: 0, cbWndExtra: 0, hInstance: inst, hIcon: null_mut(), hCursor: LoadCursorW(null_mut(), IDC_ARROW), hbrBackground: null_mut(), lpszMenuName: null(), lpszClassName: class.as_ptr() };
         RegisterClassW(&wc);
+        frame::load();
         let p = winrust_common::place::centered(1280, 800);
         let hwnd = CreateWindowExW(0, class.as_ptr(), wide(winrust_common::t!("Просмотр фото", "Photo viewer", ar: "عارض الصور", ja: "フォト ビューアー", pt: "Visualizador de fotos", zh: "图片查看器", es: "Visor de fotos", de: "Fotoanzeige", fr: "Visionneuse de photos", tr: "Fotoğraf görüntüleyici", tw: "相片檢視器", uk: "Перегляд фото", pl: "Przeglądarka zdjęć")).as_ptr(), WS_OVERLAPPEDWINDOW, p.x, p.y, p.w, p.h, null_mut(), null_mut(), inst, null());
         if hwnd.is_null() { return; }

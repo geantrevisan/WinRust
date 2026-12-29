@@ -34,8 +34,7 @@ pub(crate) fn run(hwnd: HWND, act: KeyAction) {
         KeyAction::Reveal | KeyAction::Background => menu::file(hwnd, act),
         KeyAction::Slides => slides::toggle(hwnd),
         KeyAction::Zoom(closer) => {
-            let mut rc: RECT = unsafe { std::mem::zeroed() };
-            unsafe { GetClientRect(hwnd, &mut rc) };
+            let rc = frame::area(hwnd);
             zoom_by(hwnd, (rc.right as f64 / 2.0, rc.bottom as f64 / 2.0), wheel_zoom_factor(if closer { 120 } else { -120 }));
         }
         KeyAction::ActualSize | KeyAction::Fit => {
@@ -74,12 +73,13 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             winrust_common::icons::apply(hwnd, 1);
             return 0;
         }
+        if let Some(r) = frame::message(hwnd, msg, wp, lp) { return r; }
+        let lp = frame::inside(msg, lp);
         if let Some(r) = slides::message(hwnd, msg, wp).or_else(|| buttons::message(hwnd, msg, wp, lp)).or_else(|| anim::message(hwnd, msg, lp)) {
             return r;
         }
         let client = || {
-            let mut rc: RECT = std::mem::zeroed();
-            GetClientRect(hwnd, &mut rc);
+            let rc = frame::area(hwnd);
             (rc.right as f64, rc.bottom as f64)
         };
         match msg {
@@ -181,7 +181,7 @@ pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             WM_MOUSEWHEEL => {
                 let mut p = POINT { x: (lp & 0xFFFF) as i16 as i32, y: (lp >> 16) as i16 as i32 };
                 ScreenToClient(hwnd, &mut p);
-                zoom_by(hwnd, (p.x as f64, p.y as f64), wheel_zoom_factor((wp >> 16) as i16));
+                zoom_by(hwnd, (p.x as f64, (p.y - frame::row()) as f64), wheel_zoom_factor((wp >> 16) as i16));
                 0
             }
             WM_LBUTTONDOWN => {

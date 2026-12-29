@@ -9,6 +9,7 @@ extern crate winrust_common;
 mod paint;
 mod rows;
 mod state;
+mod window;
 mod wndproc;
 
 use paint::{frame, refresh_fonts};
@@ -88,12 +89,13 @@ fn main() {
             ..zeroed()
         };
         RegisterClassW(&wc);
+        window::load();
         let title = wide(t!("Горячие клавиши WinRust", "WinRust Shortcuts", ar: "اختصارات WinRust", ja: "WinRust ショートカット", pt: "Atalhos da WinRust", zh: "WinRust 快捷键设置", es: "Atajos de WinRust", tw: "WinRust 快速鍵", uk: "Гарячі клавіші WinRust", fr: "Raccourcis WinRust", de: "WinRust-Tastenkürzel", tr: "WinRust Kısayolları", pl: "Skróty WinRust"));
         let hwnd = CreateWindowExW(
             0,
             cls.as_ptr(),
             title.as_ptr(),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL,
+            WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             960 * dpi / 96,

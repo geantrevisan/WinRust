@@ -135,6 +135,7 @@ pub(crate) unsafe fn step_nav_anim(h: HWND) {
 }
 
 pub unsafe extern "system" fn nav_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(r) = told::pane(h, m, wp, lp) { return r; }
     let x = (lp & 0xFFFF) as i16 as i32;
     let y = ((lp >> 16) & 0xFFFF) as i16 as i32;
     match m {

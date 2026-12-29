@@ -2,7 +2,6 @@
 //! or what was dropped / loaded from .m3u. Subtitles come from .srt files and show in a strip under the picture.
 //! The window is hand-painted in the WinRust palette (draw.rs, theme.rs): it takes the style picked in the bar live.
 mod delete;
-mod gdip;
 mod icons;
 mod layout;
 mod media;
@@ -12,7 +11,6 @@ mod state;
 mod wndproc;
 
 
-use gdip as g;
 use media::{mfplay_create, no_mfplay, open_all};
 use wndproc::proc;
 use crate::gui::*;
@@ -28,9 +26,8 @@ pub fn run(path: Option<PathBuf>) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
-    g::start();
     state::load_vol();
-    let h = window("wintools-player", t!("Плеер", "Player", zh: "播放器", tw: "媒體播放器", uk: "Плеєр", ar: "المشغّل", es: "Reproductor", fr: "Lecteur", de: "Player", tr: "Oynatıcı", pl: "Odtwarzacz"), 900, 580, proc, MAIN, 0);
+    let h = window("wintools-player", t!("Плеер", "Player", pt: "Reprodutor", zh: "播放器", tw: "媒體播放器", uk: "Плеєр", ar: "المشغّل", es: "Reproductor", fr: "Lecteur", de: "Player", tr: "Oynatıcı", pl: "Odtwarzacz"), 900, 580, proc, MAIN, 0);
     if let Some(p) = path {
         open_all(h, vec![p]);
     }

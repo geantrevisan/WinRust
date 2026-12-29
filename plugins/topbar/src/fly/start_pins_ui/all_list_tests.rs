@@ -85,3 +85,22 @@ fn all_apps_keeps_native_headings_outside_pinyin() {
     let (ja_grid, _, _) = grouped_grid_for_entries(&ja_entries, profile_for("ja-JP"), 560, 0);
     assert_eq!(letter_headers(&ja_grid), ["設"]);
 }
+
+#[test]
+fn arrows_go_from_the_pins_over_recent_into_the_list_and_skip_the_hint() {
+    use all_list::{NavDir, nav_items, next_start_sel};
+    let row = |idx: usize, top: i32| StartNode::AppRow { idx, left: 12, top, right: 520, bottom: top + LIST_H, tile: false };
+    let recent = |idx: usize| StartNode::AppRow { idx, left: 12 + 80 * idx as i32, top: 154, right: 92 + 80 * idx as i32, bottom: 218, tile: true };
+    let pin = |idx: usize| StartNode::PinTile { idx, left: 12 + 80 * idx as i32, top: 34, right: 92 + 80 * idx as i32, bottom: 120 };
+    let nodes = [pin(0), pin(1), recent(0), recent(1), row(2, 300), row(3, 340)];
+    let items = nav_items(&nodes, 2);
+    let go = |cur, dir| next_start_sel(&items, cur, dir, 2, 2, true, 1);
+    assert_eq!(go(1, NavDir::Down), Some(3), "the recent app under the second pin");
+    assert_eq!(go(3, NavDir::Right), Some(3), "the row ends");
+    assert_eq!(go(3, NavDir::Down), Some(4));
+    assert_eq!(go(4, NavDir::Up), Some(3), "the nearest tile");
+    let bare = [StartNode::Hint { top: 34, bottom: 60 }, row(0, 120), row(1, 160)];
+    let items = nav_items(&bare, 0);
+    assert_eq!(items.len(), 2, "the hint is no stop");
+    assert_eq!(next_start_sel(&items, 1, NavDir::Up, 0, 0, true, 1), Some(0));
+}

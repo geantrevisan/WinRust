@@ -9,6 +9,8 @@ use windows_sys::Win32::{Graphics::Gdi::*, System::SystemInformation::GetTickCou
 mod dialog_dpi;
 mod frame;
 mod thumb_rename;
+mod label_fit;
+pub(crate) mod icon_tiles; // the items of the icon views: card, picture and name
 mod list_draw;
 mod overlays;
 pub(crate) mod zebra;
@@ -29,6 +31,7 @@ mod layout;
 mod paint;
 mod status;
 mod tips;
+mod told; // what a screen reader is told about the drawn parts
 mod chrome;
 mod nav_pins;
 mod drives;

@@ -148,7 +148,7 @@ impl ScrollArea {
 
 /// Return to the compact list or the parent of a nested page.
 pub(super) fn show_back(a: &App) -> bool {
-    !a.home && (mini::back() || (a.page == SECURITY_PAGE && !security::is_home()) || (a.page == TOPBAR_PAGE && !topbar_opts::is_home()))
+    !a.home && (mini::back() || (a.page == SECURITY_PAGE && !security::is_home()) || topbar_opts::in_card(a.page))
 }
 
 pub(super) fn back_rect(cw: i32, dpi: i32) -> RECT {

@@ -14,6 +14,7 @@ thread_local! {
 
 pub(crate) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
+        if let Some(r) = reader::message(hwnd, msg, wp, lp) { return r; }
         match msg {
             WM_DISPLAYCHANGE | WM_DEVICECHANGE | WM_SETTINGCHANGE => frame::forget_rate(),
             WM_SIZE if !mini::active() && wp as u32 == SIZE_MINIMIZED => {
@@ -59,6 +60,7 @@ unsafe fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 fx::FX.with_borrow_mut(|f| f.jump());
             }
             sync_ui_font_row(hwnd);
+            chrome::refresh(hwnd); // the window's buttons too
             return 0;
         }
         if msg == winrust_common::shortcuts::msg() {
@@ -93,6 +95,7 @@ unsafe fn handle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_SIZE | WM_SETTINGCHANGE => {
                 APP.with_borrow_mut(|a| a.pick = None);
                 clamp_scroll(hwnd, 0);
+                if msg == WM_SETTINGCHANGE { chrome::refresh(hwnd); } // a contrast theme has Windows' buttons
                 place_edits(hwnd, APP.with_borrow(|a| a.dpi));
                 InvalidateRect(hwnd, null(), 0); // a changed theme repaints in it
                 0

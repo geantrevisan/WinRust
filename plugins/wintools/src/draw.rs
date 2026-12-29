@@ -4,9 +4,6 @@ use std::ptr::{null, null_mut};
 use windows_sys::Win32::{Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW};
 use winrust_common::style::pal;
 
-/// On Windows 10 and 11; Segoe Fluent Icons has the same code points.
-pub const ICONS: &str = "Segoe MDL2 Assets";
-
 pub struct Font(pub HFONT);
 
 impl Font {
@@ -30,16 +27,11 @@ pub fn fill(dc: HDC, r: &RECT, colour: u32) {
     }
 }
 
-/// A rounded rectangle; `radius` is the corner's diameter, as RoundRect takes it.
+/// A rounded rectangle with an optional line 1 px wide inside its bounds; `radius` is the corner's diameter.
 pub fn round(dc: HDC, r: &RECT, radius: i32, back: u32, border: Option<u32>) {
-    unsafe {
-        let (pen, brush) = (CreatePen(PS_SOLID, 1, border.unwrap_or(back)), CreateSolidBrush(back));
-        let (op, ob) = (SelectObject(dc, pen), SelectObject(dc, brush));
-        RoundRect(dc, r.left, r.top, r.right, r.bottom, radius, radius);
-        SelectObject(dc, op);
-        SelectObject(dc, ob);
-        DeleteObject(pen);
-        DeleteObject(brush);
+    crate::gdip::rounded(dc, *r, border.unwrap_or(back), radius);
+    if border.is_some() {
+        crate::gdip::rounded(dc, RECT { left: r.left + 1, top: r.top + 1, right: r.right - 1, bottom: r.bottom - 1 }, back, (radius - 2).max(0));
     }
 }
 
@@ -73,7 +65,8 @@ pub fn width(dc: HDC, s: &str, f: &Font) -> i32 {
 
 /// One icon-font glyph centred in `r`.
 pub fn glyph(dc: HDC, g: &str, r: RECT, colour: u32, pt: i32) {
-    text(dc, g, r, colour, &Font::new(ICONS, pt, 400), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    let face = winrust_common::style::icon_face_for(g.chars().next().unwrap_or('\0'));
+    text(dc, g, r, colour, &Font::new(face, pt, 400), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 /// This tool's icon at `size` pixels.

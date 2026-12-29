@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn opening_an_entry_scrolls_its_details_into_view() {
-        let entry = |i: usize| Row::Menu(menu::Entry {
+        let entry = |i: usize| Row::Menu(menu::Entry { system: false,
             name: format!("m{i}"),
             subtitle: String::new(),
             clsid: format!("{{{i:08X}-0000-0000-0000-000000000000}}"),

@@ -268,9 +268,22 @@ pub const KIND_TAB: usize = 1;
 pub const KIND_FLAT: usize = 2;
 pub const KIND_FLAT_STRIP: usize = 3; // flat, on the darker tab strip
 pub const KIND_ACCENT: usize = 4;
+pub const KIND_DIGIT: usize = 5; // the calculator's digits
+pub const KIND_KEY: usize = 6; // its operators and functions
 
 pub fn set_kind(button: HWND, kind: usize) {
     unsafe { SetPropW(button, w("wr-kind").as_ptr(), kind as HANDLE) };
+}
+
+thread_local!(static FACES: std::cell::RefCell<std::collections::HashMap<isize, String>> = std::cell::RefCell::default());
+
+/// What `button` shows in place of its window text, which screen readers go on reading.
+pub fn set_face(button: HWND, face: &str) {
+    FACES.with_borrow_mut(|m| m.insert(button as isize, face.to_string()));
+}
+
+pub fn face(button: HWND) -> Option<String> {
+    FACES.with_borrow(|m| m.get(&(button as isize)).cloned())
 }
 
 /// Restarts this tool as administrator and closes the current window.

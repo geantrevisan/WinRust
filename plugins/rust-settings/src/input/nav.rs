@@ -49,7 +49,7 @@ unsafe fn show_page(hwnd: HWND) {
                     p.rows = rows;
                 }
                 // the overview and the pages of cards light up a card, not a row
-                let cards = a.home || a.page == SECURITY_PAGE && security::is_home() || a.page == TOPBAR_PAGE && topbar_opts::is_home();
+                let cards = a.home || a.page == SECURITY_PAGE && security::is_home() || topbar_opts::is_home(a.page);
                 a.hover = a.hover.filter(|&i| cards || a.pages.get(a.page).is_some_and(|p| i < p.rows.len()));
             }
         });
@@ -69,6 +69,7 @@ pub(crate) unsafe fn goto(hwnd: HWND, i: usize) {
         }
         APP.with_borrow_mut(|a| {
             (a.pick, a.armed, a.found) = (None, None, None);
+            hide_hot_pass();
             (a.page, a.scroll, a.hover, a.home) = (i, 0, None, false);
             a.app_query.clear();
             a.app_query_auto = false;
@@ -79,8 +80,9 @@ pub(crate) unsafe fn goto(hwnd: HWND, i: usize) {
                 security::close_view();
                 security::forget();
             }
-            if i == TOPBAR_PAGE {
+            if topbar_opts::has_cards(i) {
                 topbar_opts::go_cards();
+                topbar_opts::load_rows(a);
             }
         });
         if i != BT_PAGE {
@@ -89,6 +91,7 @@ pub(crate) unsafe fn goto(hwnd: HWND, i: usize) {
         fill(i);
         // Reads below can pump messages: the first paint of the page must already know that it is new.
         fx::FX.with_borrow_mut(|f| f.enter());
+        winrust_common::a11y::changed(hwnd);
         match i {
             APPS_PAGE => {
                 if !mini::active() { open_app_search(hwnd); }
@@ -123,7 +126,7 @@ pub(crate) unsafe fn start_drag(hwnd: HWND, dial: Dial, l: i32, r: i32, x: i32) 
     unsafe { SetCapture(hwnd) };
 }
 
-/// Closes a Security or Topbar sub-page back to its card grid.
+/// Closes a sub-page of Security, Taskbar or Personalization back to its card grid.
 pub(crate) unsafe fn close_subview(hwnd: HWND) -> bool {
     let closed = APP.with_borrow(|a| {
         if a.home {
@@ -133,14 +136,14 @@ pub(crate) unsafe fn close_subview(hwnd: HWND) -> bool {
             security::close_view();
             return true;
         }
-        if a.page == TOPBAR_PAGE && !topbar_opts::is_home() {
-            topbar_opts::close_view();
+        if topbar_opts::in_card(a.page) {
+            topbar_opts::close_view(a.page);
             return true;
         }
         false
     });
     if closed {
-        APP.with_borrow_mut(|a| { (a.scroll, a.hover, a.armed) = (0, None, None); });
+        APP.with_borrow_mut(|a| { (a.scroll, a.hover, a.armed) = (0, None, None); topbar_opts::load_rows(a); });
         unsafe {
             refresh_page(hwnd);
             InvalidateRect(hwnd, null(), 0);
@@ -173,6 +176,7 @@ pub(crate) unsafe fn go_home(hwnd: HWND) {
         overview::refresh();
         bright::refresh(ping);
         fx::FX.with_borrow_mut(|f| f.enter());
+        winrust_common::a11y::changed(hwnd);
         InvalidateRect(hwnd, null(), 0);
     }
 }
@@ -185,8 +189,8 @@ pub(crate) fn view_max(a: &App, cw: i32, ch: i32) -> i32 {
         overview::max_scroll(cw, ch, a.dpi)
     } else if a.page == SECURITY_PAGE && security::is_home() {
         security::home_max_scroll(cw, ch, a.dpi.max(1))
-    } else if a.page == TOPBAR_PAGE && topbar_opts::is_home() {
-        topbar_opts::home_max_scroll(cw, ch, a.dpi.max(1))
+    } else if topbar_opts::is_home(a.page) {
+        topbar_opts::home_max_scroll(a.page, cw, ch, a.dpi.max(1))
     } else {
         max_scroll(a.pages.get(a.page).map_or(&[][..], |p| p.rows.as_slice()), ch * 96 / a.dpi.max(1))
     }

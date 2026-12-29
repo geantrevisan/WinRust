@@ -18,9 +18,9 @@ pub(crate) fn subtitle() -> String {
 }
 
 /// "C: 338 of 476 GB used": how much of the drive is used, in one unit.
-fn disk_text(letter: char, free: u64, total: u64) -> String {
+pub(super) fn disk_text(letter: char, free: u64, total: u64) -> String {
     let gb = |b: u64| (b as f64 / (1u64 << 30) as f64).round() as u64;
-    format!("{letter}: {}", drive_used_text(&gb(total.saturating_sub(free)).to_string(), &format!("{} GB", gb(total))))
+    format!("{letter}: {}", drive_free_text(&gb(free).to_string(), &format!("{} GB", gb(total))))
 }
 
 /// The row itself, without the description it may come with.
@@ -241,8 +241,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn disk_text_includes_drive_letter_and_used_of_total() {
-        assert_eq!(disk_text('C', 190 << 30, 1862 << 30), format!("C: {}", drive_used_text("1672", "1862 GB")));
-        assert_eq!(disk_text('D', 600 << 30, 500 << 30), format!("D: {}", drive_used_text("0", "500 GB")));
+    fn disk_text_includes_drive_letter_and_free_of_total() {
+        assert_eq!(disk_text('C', 190 << 30, 1862 << 30), format!("C: {}", drive_free_text("190", "1862 GB")));
+        assert_eq!(disk_text('D', 60 << 30, 500 << 30), format!("D: {}", drive_free_text("60", "500 GB")));
     }
 }

@@ -211,7 +211,8 @@ pub(super) fn compare_view(owner: HWND, file: &str, disk: &str, editor: &str) {
 /// A scrollable view, deliberately outside DOCS and with no save or edit commands.
 pub(super) fn read_only_view(owner: HWND, title: &str, body: &str) {
     let h = window("wintools-read-only", title, 760, 540, read_only_proc, WS_POPUP | WS_CAPTION | WS_SYSMENU, WS_EX_DLGMODALFRAME);
-    let e = ctl(h, "RICHEDIT50W", "", WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL) as u32, WS_EX_CLIENTEDGE, 100);
+    let e = ctl(h, "RICHEDIT50W", "", WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL) as u32, 0, 100);
+    theme::frame(e, theme::Frame::Text);
     send(e, EM_SETTEXTMODE, TM_PLAINTEXT as usize, 0);
     let font = Font(crate::gui::font("Consolas", 10));
     send(e, WM_SETFONT, font.0 as usize, 1);

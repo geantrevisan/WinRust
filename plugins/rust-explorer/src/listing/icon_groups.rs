@@ -36,6 +36,12 @@ pub(crate) fn icon_group_label(i: usize, label: String) {
     FILLED.with_borrow_mut(|f| if let Some(item) = f.as_mut().and_then(|f| f.2.get_mut(i)) { item.0 = label; });
 }
 
+/// What the grouped icon list is given for an item labelled `label`. On Home, whose few files come from everywhere and have
+/// long names, a long word takes its second line too; elsewhere the breaks would be measured again for each zoom step.
+pub(crate) fn icon_group_text(list: HWND, label: String, page: Page) -> String {
+    if page == Page::Home && !viewmode::compact_icon() && ui::icon_tiles::on() { unsafe { ui::broken_label(list, &label) } } else { label }
+}
+
 /// Fills the grouped icon list, preserving its current vertical scroll origin when `keep` is true.
 #[cfg(test)]
 pub(crate) unsafe fn fill_icon_groups(list: HWND, keep: bool) {
@@ -56,11 +62,11 @@ pub(crate) unsafe fn fill_icon_groups_at(list: HWND, keep_y: Option<i32>) {
     ui::reset_hover();
     let (specs, present, titles, collapsed) = ST.with_borrow(|st| {
         let mut present = vec![false; st.groups.len().max(1)];
-        let full_paths = ui::searching() || is_home(&st.dir);
+        let page = page(&st.dir);
         let specs: Vec<(String, i32)> = st.rows.iter().filter(|r| !r.hdr).map(|r| {
             let b = (r.grp.max(0) as usize).min(present.len() - 1);
             present[b] = true;
-            (display_label(&r.name, false, full_paths), b as i32 + 1)
+            (icon_group_text(list, display_label(&r.name, false, page), page), b as i32 + 1)
         }).collect();
         (specs, present, st.groups.clone(), st.collapsed.clone())
     });

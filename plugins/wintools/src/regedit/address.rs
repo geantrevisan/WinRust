@@ -64,7 +64,8 @@ fn ctrl_only() -> bool {
 }
 
 pub(super) fn create(parent: HWND) -> HWND {
-    let edit = ctl(parent, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, WS_EX_CLIENTEDGE, 1);
+    let edit = ctl(parent, "EDIT", "", WS_TABSTOP | ES_AUTOHSCROLL as u32, 0, 1);
+    crate::theme::frame(edit, crate::theme::Frame::Field);
     unsafe { SetWindowSubclass(edit, Some(proc), 1, 0) };
     edit
 }

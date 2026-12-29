@@ -6,6 +6,7 @@
 mod detail;
 mod installed;
 mod known;
+mod known_pt;
 mod ui;
 
 use crate::sys;
@@ -62,6 +63,8 @@ fn display_name(key: &str, clsid: &str, module_path: &str, label: Option<&str>, 
     if !module_path.is_empty() && !detail::is_system_path(module_path) {
         if let Some(name) = label { return name.to_string(); }
     }
+    // Windows' own keys are names for programmers ("cscui", "EPP"): what the entry does says more
+    if let Some(what) = known::describe(id) { return short_name(what).to_string(); }
     if !base.is_empty() && !base.starts_with('{') { return base; }
     if !program.is_empty() { return program.to_string(); }
     if !module_path.is_empty() {
@@ -71,6 +74,9 @@ fn display_name(key: &str, clsid: &str, module_path: &str, label: Option<&str>, 
     }
     if base.is_empty() { clsid.to_string() } else { base }
 }
+
+/// "Send to" of "Send to: the desktop, a compressed folder…".
+fn short_name(what: &str) -> &str { what.split([':', '：']).next().unwrap_or(what).trim() }
 
 /// A handler CLSID in canonical form. Some installers write an extra dash ("{...-}") and Windows still loads them,
 /// so any 32 hex digits in a braced GUID are accepted and written in the one spelling the Blocked list expects.
@@ -102,10 +108,12 @@ pub struct Entry {
     pub subtitle: String,
     pub clsid: String,
     pub on: bool,
+    /// Part of Windows, not something a program added.
+    pub system: bool,
     pub details: Vec<Detail>,
 }
 
-/// Every handler once, by name. The ones blocked for all users (HKLM) are left out: they can't be turned on from here.
+/// Every handler once, those of programs first, by name. The ones blocked for all users (HKLM) are left out: they can't be turned on from here.
 pub fn entries() -> Vec<Entry> {
     let mut seen: HashMap<String, String> = HashMap::new();
     let mut order: Vec<String> = vec![];
@@ -132,11 +140,12 @@ pub fn entries() -> Vec<Entry> {
             name: facts.name.clone(),
             subtitle: detail::subtitle(&facts),
             details: detail::details(&facts),
+            system: facts.path.is_empty() && facts.program.is_empty() && facts.package.is_empty() || detail::is_system_path(&facts.path),
             clsid: clsid.clone(),
             on: !blocked(HKEY_CURRENT_USER, &clsid),
         }
     }).collect();
-    out.sort_by_key(|e| e.name.to_lowercase());
+    out.sort_by_key(|e| (e.system, e.name.to_lowercase())); // what the user installed first
     out
 }
 
@@ -154,7 +163,12 @@ pub fn set(clsid: &str, on: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{clsid_of, canonical_clsid, display_name};
+    use super::{clsid_of, canonical_clsid, display_name, short_name};
+
+    #[test]
+    fn a_name_is_the_part_before_the_explanation() {
+        assert_eq!((short_name("Send to: the desktop, e-mail"), short_name("发送到：桌面"), short_name("Pin to taskbar")), ("Send to", "发送到", "Pin to taskbar"));
+    }
 
     #[test]
     fn the_clsid_is_the_value_or_the_key_name() {

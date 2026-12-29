@@ -8,7 +8,22 @@ thread_local! {
 }
 
 pub(super) fn gap() -> i32 {
-    px(5)
+    px(8)
+}
+
+/// The room around the controls.
+pub(super) fn edge() -> i32 {
+    px(12)
+}
+
+/// Where the tree and the list begin, below the path.
+pub(super) fn top() -> i32 {
+    px(12) + crate::theme::field_height()
+}
+
+/// Whether the pointer is on the line at `line`, in a gap `gap` wide, and not in the room around the controls.
+fn on_line((x, y): (i32, i32), line: i32, gap: i32, top: i32) -> bool {
+    y >= top && (line..line + gap).contains(&x)
 }
 
 /// Neither side goes away: a window too narrow for both keeps the keys.
@@ -23,11 +38,20 @@ pub(super) fn left(cx: i32) -> i32 {
 
 /// The mouse on the window itself: between the two controls that is the line. false: not ours.
 pub(super) fn mouse(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
-    let (x, cx) = (crate::draw::point(lp).0, client(h).0);
+    let (at, cx) = (crate::draw::point(lp), client(h).0);
+    let x = at.0;
     unsafe {
         match msg {
-            WM_SETCURSOR if wp as HWND == h && (lp & 0xffff) as u32 == HTCLIENT => _ = SetCursor(LoadCursorW(null_mut(), IDC_SIZEWE)),
-            WM_LBUTTONDOWN => {
+            WM_SETCURSOR if wp as HWND == h && (lp & 0xffff) as u32 == HTCLIENT => {
+                let mut at = POINT { x: 0, y: 0 };
+                GetCursorPos(&mut at);
+                windows_sys::Win32::Graphics::Gdi::ScreenToClient(h, &mut at);
+                if !on_line((at.x, at.y), left(cx), gap(), top()) {
+                    return false;
+                }
+                SetCursor(LoadCursorW(null_mut(), IDC_SIZEWE));
+            }
+            WM_LBUTTONDOWN if on_line(at, left(cx), gap(), top()) => {
                 DRAG.set(Some(x - left(cx)));
                 SetCapture(h);
             }
@@ -42,6 +66,12 @@ pub(super) fn mouse(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
         }
     }
     true
+}
+
+#[test]
+fn the_line_is_only_between_the_two() {
+    let on = |x, y| on_line((x, y), 300, 8, 44);
+    assert_eq!([on(300, 44), on(307, 500), on(308, 100), on(299, 100), on(303, 43), on(5, 100)], [true, true, false, false, false, false]);
 }
 
 #[test]

@@ -101,7 +101,7 @@ pub(super) fn snapshot() -> Info {
         }
         let path = dir.join(name);
         let display = shown_name(name, false);
-        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(display);
+        let file = path.file_name().filter(|_| page(&dir) != Page::Home).map(|n| n.to_string_lossy().into_owned()).unwrap_or(display);
         // pictures and icons show their own image; never decode virtual (zip / portable) entries
         let pic = !icons_only::on() && !*is_dir && !in_zip() && !sh::is_portable(&dir) && is_picture(&path);
         let mut fields = vec![Field { cap: type_label(), val: type_text(name, *is_dir) }];

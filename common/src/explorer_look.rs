@@ -1,5 +1,5 @@
 //! How the windows of rust-explorer look: `%APPDATA%\WinRust\folder-look.txt`, and how see-through they are:
-//! `folder-opacity.txt`. `folder-buttons.txt`: whose minimize, maximize and close buttons they have. The file manager's View menu and WinRust Settings change them, then send `style::broadcast`.
+//! `folder-opacity.txt`. `folder-buttons.txt`: whose minimize, maximize and close buttons they have, and with them the other windows of WinRust (`style::caption`). The file manager's View menu and WinRust Settings change them, then send `style::broadcast`.
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub enum Look { Windows, Mac, Deepin, Gnome }
 
 pub const LOOKS: [Look; 4] = [Look::Mac, Look::Deepin, Look::Gnome, Look::Windows];
-/// The buttons of the window: those of its look, the macOS ones at the left, or the usual ones of Windows at the right.
+/// The buttons of WinRust's windows: those of the file manager's look, the macOS ones at the left, or the usual ones of Windows at the right.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum Buttons { Look, Mac, Windows }

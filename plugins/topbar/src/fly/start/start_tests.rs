@@ -78,39 +78,6 @@ fn recent_path_match_folds_like_to_lowercase() {
 }
 
 #[cfg(test)]
-mod windows_recent_tests {
-    use super::filter::{push_windows_recent, select_windows_recent};
-
-    #[test]
-    fn explicit_launches_are_case_folded_most_recent_first_and_bounded() {
-        let mut history = vec![];
-        for i in 0..40 {
-            push_windows_recent(&mut history, &format!("App{i}.exe"));
-        }
-        push_windows_recent(&mut history, "APP20.EXE");
-        assert_eq!(&history[..3], &["app20.exe", "app39.exe", "app38.exe"]);
-        assert_eq!(history.len(), 32);
-        assert_eq!(history.iter().filter(|p| *p == "app20.exe").count(), 1);
-        history.clear();
-        assert!(select_windows_recent(&history, |_| Some(1)).is_empty());
-    }
-
-    #[test]
-    fn recent_limits_to_six_eligible_entries_and_keeps_all_unchanged() {
-        let history = (0..12).map(|i| i.to_string()).collect::<Vec<_>>();
-        let recent = select_windows_recent(&history, |p| {
-            p.parse::<usize>().ok().filter(|n| ![0, 2, 4].contains(n))
-        });
-        assert_eq!(recent, [1, 3, 5, 6, 7, 8]); // stale/grouped/pinned exclusions don't consume a slot
-        let all = (0..12).collect::<Vec<_>>();
-        let prefix_len = recent.len();
-        let combined = recent.into_iter().chain(all.iter().copied()).collect::<Vec<_>>();
-        assert_eq!(combined[prefix_len..], all);
-    }
-}
-
-
-#[cfg(test)]
 mod navigation_tests {
     use super::*;
 

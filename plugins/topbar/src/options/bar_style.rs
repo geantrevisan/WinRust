@@ -17,6 +17,9 @@ pub(crate) fn win7_aero() -> bool {
 /// Windows 7 two-column Start menu: always on in the Windows 7 style, or opt-in on any other style.
 pub(crate) fn start_win7() -> bool { start_win7_of(win7(), opt(Opt::StartWin7)) }
 pub(crate) fn start_win7_of(style_win7: bool, opt_val: u32) -> bool { style_win7 || opt_val != 0 }
+/// The Windows 7 and Windows 98 looks keep the Start layout they always had: the mod store under the search, no Recent
+/// unless it was switched on, the plain bottom row.
+pub(crate) fn start_classic() -> bool { start_win7() || style() == Style::Win98 }
 /// macOS Start layout: active in the macOS style unless the Windows 7 Start menu is enabled.
 pub(crate) fn start_mac() -> bool { start_mac_of(mac(), start_win7()) }
 pub(crate) fn start_mac_of(is_mac: bool, is_win7: bool) -> bool { is_mac && !is_win7 }

@@ -9,7 +9,7 @@ pub(crate) const CARD_TOP: i32 = 4; // margin above each details row card, also 
 pub(crate) const CARD_BOTTOM: i32 = 2; // margin below each details row card (6 px between two cards)
 pub(crate) const GRID_GAP_X: i32 = 12; // extra margin between thumbnail grid cells
 pub(crate) const GRID_GAP_Y: i32 = 6; // extra margin between thumbnail grid rows
-pub(crate) const GRID_CARD_X: i32 = 6; // margin between a grid item card and its cell side
+pub(crate) const GRID_CARD_X: i32 = 3; // margin between a grid item card and its cell side
 pub(crate) const GRID_CARD_TOP: i32 = 2; // margin above a grid item card
 pub(crate) const GRID_CARD_BOTTOM: i32 = 2; // margin below a grid item card
 
@@ -35,10 +35,10 @@ pub(crate) fn thumb_cell_w() -> i32 { (thumb() + sc(18).min(48)).max(sc(72).min(
 pub(crate) unsafe fn thumb_spacing(list: HWND) {
     if SendMessageW(list, LVM_GETVIEW, 0, 0) as u32 != LV_VIEW_ICON { return; }
     let _g = overlays::layout_guard(list);
-    // the plain thumbnail grid gets a gap between its cells; labels keep their own wrap width
+    // the thumbnail grid gets a gap between its cells, down only where no group heading makes one
     let grid = ST.with(|c| c.try_borrow().is_ok_and(|st| st.thumbs && st.main_list == list && st.glist != list));
     let spacing = compact::cur();
-    let cx = thumb_cell_w() + if grid { sc(spacing.grid_gap_x) } else { 0 };
+    let cx = thumb_cell_w() + sc(spacing.grid_gap_x);
     let dc = GetDC(list);
     let old = SelectObject(dc, SendMessageW(list, WM_GETFONT, 0, 0) as HGDIOBJ);
     let mut tm: TEXTMETRICW = std::mem::zeroed();
@@ -47,7 +47,7 @@ pub(crate) unsafe fn thumb_spacing(list: HWND) {
     ReleaseDC(list, dc);
     let line_h = (tm.tmHeight + tm.tmExternalLeading).max(1);
     if drive_tiles::on(list) { return drive_tiles::lay_out(list, line_h); }
-    let label_key = (thumb_cell_w(), line_h);
+    let label_key = (label_room(), line_h);
     if LABEL_KEY.replace(label_key) != label_key {
         ST.with(|c| if let Ok(mut st) = c.try_borrow_mut() { st.labels.clear(); });
     }
@@ -61,27 +61,29 @@ pub(crate) unsafe fn thumb_spacing(list: HWND) {
     }
 }
 
-/// Label under a thumbnail: `name` wrapped to at most two lines of the list font, with a trailing ellipsis when it
-/// does not fit. Called for visible items only.
-pub(crate) unsafe fn thumb_label(list: HWND, name: &str) -> String {
-    let cx = thumb_cell_w();
+/// Runs `f` with a measure of texts in the font of `list`.
+unsafe fn with_list_font<R>(list: HWND, f: impl FnOnce(&dyn Fn(&str) -> i32) -> R) -> R {
     let dc = GetDC(list);
     let old = SelectObject(dc, SendMessageW(list, WM_GETFONT, 0, 0) as HGDIOBJ);
-    let mut tm: TEXTMETRICW = std::mem::zeroed();
-    GetTextMetricsW(dc, &mut tm);
-    let line_h = (tm.tmHeight + tm.tmExternalLeading).max(1);
-    let (label, _) = fit_label(dc, name, cx - 4, line_h);
+    let out = f(&|s| label_width(dc, s));
     SelectObject(dc, old);
     ReleaseDC(list, dc);
-    label
+    out
 }
 
-/// Rows `s` takes at `width`, wrapped by the list's own rule (DrawText with DT_WORDBREAK). DrawText does not split a
-/// word with no break in it: `label_width` tells whether such a line overflows the cell.
-pub(crate) unsafe fn label_lines(dc: HDC, s: &str, width: i32, line_h: i32) -> i32 {
-    let mut r = RECT { left: 0, top: 0, right: width.max(1), bottom: 0 };
-    DrawTextW(dc, w(s).as_ptr(), -1, &mut r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-    ((r.bottom - r.top + line_h / 2) / line_h).max(1)
+/// How wide a line under a picture may be: nearly all of its card.
+fn label_room() -> i32 { thumb_cell_w() + sc(compact::cur().grid_gap_x - 2 * GRID_CARD_X - 4) }
+
+/// Label under a thumbnail: `name` in at most `most` lines of the list font, cut in the middle when it does not fit.
+/// Called for visible items only.
+pub(crate) unsafe fn thumb_label(list: HWND, name: &str, most: usize) -> String {
+    with_list_font(list, |wide| label_fit::fit(name, label_room(), most, &wide))
+}
+
+/// `name` with a line break wherever the tile has one. The grouped list keeps whole names: it shows two lines of them, all
+/// lines of the item chosen last, and knows no break inside a word by itself.
+pub(crate) unsafe fn broken_label(list: HWND, name: &str) -> String {
+    with_list_font(list, |wide| label_fit::lines(name, label_room(), usize::MAX, &wide)).map_or_else(|| name.into(), |l| l.join("\n"))
 }
 
 /// Width `s` takes on a single line.
@@ -91,57 +93,11 @@ pub(crate) unsafe fn label_width(dc: HDC, s: &str) -> i32 {
     r.right - r.left
 }
 
-/// Longest prefix of `chars` whose width fits `width` (binary search: a prefix is never wider than a longer one).
-pub(crate) unsafe fn fit_prefix(dc: HDC, chars: &[char], width: i32, ellipsis: bool) -> usize {
-    let build = |k: usize| { let mut t: String = chars[..k].iter().collect(); if ellipsis { t.push('…'); } t };
-    let (mut lo, mut hi) = (0usize, chars.len());
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        if label_width(dc, &build(mid)) <= width { lo = mid; } else { hi = mid - 1; }
-    }
-    lo
-}
-
-/// `(label under the thumbnail, takes two lines)`: `s` itself while it wraps into at most two lines, else its longest
-/// prefix that still fits with a trailing ellipsis. A single word wider than the cell is split over two lines with a
-/// hard line break (the list breaks only at spaces), with an ellipsis when even two lines are not enough.
-pub(crate) unsafe fn fit_label(dc: HDC, s: &str, width: i32, line_h: i32) -> (String, bool) {
-    let n = label_lines(dc, s, width, line_h);
-    if n == 1 {
-        if label_width(dc, s) <= width { return (s.to_string(), false); }
-        let chars: Vec<char> = s.chars().collect();
-        let k = fit_prefix(dc, &chars, width, false);
-        let rest = &chars[k..];
-        let mut t: String = chars[..k].iter().collect();
-        t.push('\n');
-        if label_width(dc, &rest.iter().collect::<String>()) <= width {
-            t.extend(rest);
-        } else {
-            let k2 = fit_prefix(dc, rest, width, true);
-            t.extend(&rest[..k2]);
-            t.push('…');
-        }
-        return (t, true);
-    }
-    if n <= 2 { return (s.to_string(), true); }
-    let chars: Vec<char> = s.chars().collect();
-    let (mut lo, mut hi) = (0usize, chars.len());
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        let mut t: String = chars[..mid].iter().collect();
-        t.push('…');
-        if label_lines(dc, &t, width, line_h) <= 2 { lo = mid; } else { hi = mid - 1; }
-    }
-    let mut t: String = chars[..lo].iter().collect();
-    t.push('…');
-    (t, true)
-}
-
 thread_local! {
     pub(crate) static ROWHOT: Cell<isize> = const { Cell::new(-1) }; // list row under the pointer
     pub(crate) static HDRHOT: Cell<isize> = const { Cell::new(-1) }; // date heading under the pointer in the grouped icon view
     pub(crate) static HDR_H: Cell<i32> = const { Cell::new(0) }; // height of a system group heading band, learned from the layout
-    pub(crate) static LABEL_KEY: Cell<(i32, i32)> = const { Cell::new((0, 0)) }; // (thumb_cell_w, line_h) of cached labels
+    pub(crate) static LABEL_KEY: Cell<(i32, i32)> = const { Cell::new((0, 0)) }; // (label_room, line_h) of cached labels
     pub(crate) static FONTS: Cell<(isize, isize)> = const { Cell::new((0, 0)) }; // (name, details) fonts of the list rows
     pub(crate) static EDIT_ROW: Cell<isize> = const { Cell::new(-1) }; // row currently being renamed inline
     pub(crate) static EDIT_RECT: Cell<RECT> = const { Cell::new(RECT { left: 0, top: 0, right: 0, bottom: 0 }) }; // clamped rect for the rename EDIT control
@@ -184,11 +140,13 @@ pub(crate) unsafe fn select_rename_stem(edit: HWND, is_dir: bool, name: &str) {
 /// Aligns and styles the native SysListView32 rename EDIT control to match list_draw's custom row layout.
 pub unsafe fn begin_rename(list: HWND, edit: HWND, item: usize, is_dir: bool, name: &str) {
     let (drives, thumbs) = ST.with(|c| c.try_borrow().map_or((false, true), |s| (this_pc(&s.dir) && !searching(), s.thumbs)));
-    if thumbs && !drives {
-        // the thumbnail view hands the list a shortened label: once the list has filled the box, put the full display name back
-        let _ = crate::wm::LABEL_FULL.post(edit as isize, (w(&crate::shown_name(name, false)), stem_utf16_len(name, is_dir)));
-        return;
+    // the thumbnail view hands the list a shortened label, and Home the translated name of a known folder: once the list has
+    // filled the box, put the file's own whole name in it
+    let file = crate::file_label(name);
+    if !drives && (thumbs || file != crate::shown_name(name, false)) {
+        let _ = crate::wm::LABEL_FULL.post(edit as isize, (w(&file), stem_utf16_len(name, is_dir)));
     }
+    if thumbs && !drives { return; }
     PostMessageW(edit, EM_SETSEL, 0, stem_utf16_len(name, is_dir) as isize);
     let mut r = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
     if SendMessageW(list, LVM_GETITEMRECT, item, &mut r as *mut _ as isize) == 0 { return; }

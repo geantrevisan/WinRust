@@ -119,6 +119,11 @@ fn module_of(clsid: &str) -> Module {
     Module { path: String::new(), package: String::new(), raw: String::new() }
 }
 
+/// Some modules give a length that runs into the next string of the block: the text ends at its first NUL.
+fn upto_nul(v: &[u16]) -> String {
+    String::from_utf16_lossy(v.split(|&c| c == 0).next().unwrap_or(&[])).trim().to_string()
+}
+
 /// File version information of a module (company, product, description, version).
 fn version_info(path: &str) -> VersionInfo {
     use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
@@ -142,7 +147,7 @@ fn version_info(path: &str) -> VersionInfo {
                     let q = sys::wide(&format!(r"\StringFileInfo\{lang:04x}{cp:04x}\{key}"));
                     let (mut v, mut vn) = (null_mut(), 0u32);
                     if VerQueryValueW(buf.as_ptr() as _, q.as_ptr(), &mut v, &mut vn) != 0 && vn > 1 {
-                        let s = String::from_utf16_lossy(std::slice::from_raw_parts(v as *const u16, vn as usize - 1)).trim().to_string();
+                        let s = upto_nul(std::slice::from_raw_parts(v as *const u16, vn as usize));
                         if !s.is_empty() { return s; }
                     }
                 }
@@ -179,7 +184,7 @@ pub(super) fn facts(key: &str, clsid: &str) -> Facts {
 /// The line under the row title: the program it belongs to and what it does, when both are known.
 pub(super) fn subtitle(f: &Facts) -> String {
     let mut parts: Vec<&str> = vec![];
-    if !f.program.is_empty() { parts.push(&f.program); }
+    if !f.program.is_empty() { parts.push(&f.program); } else if !f.company.is_empty() && !is_system_path(&f.path) { parts.push(&f.company); }
     if let Some(feature) = known::describe(&f.clsid) { parts.push(feature); }
     parts.join(" · ")
 }
@@ -215,6 +220,12 @@ pub(super) fn details(f: &Facts) -> Vec<Detail> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_version_text_ends_at_its_nul() {
+        let v: Vec<u16> = "Shell Extensions Module\0D$\u{1}InternalName\0".encode_utf16().collect();
+        assert_eq!(upto_nul(&v), "Shell Extensions Module");
+    }
 
     #[test]
     fn system_paths_are_recognised_by_folder_boundary() {

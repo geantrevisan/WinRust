@@ -1,6 +1,7 @@
 //! Standard, scientific, programmer and unit converter modes, with history and memory.
 use crate::gui::*;
 mod eval;
+mod faces;
 mod history;
 mod keys;
 mod last;
@@ -20,7 +21,7 @@ pub(super) fn title_for(l: Lang) -> &'static str {
 }
 
 pub fn run() {
-    let h = window("wintools-calc", title_for(lang!()), 560, 500, proc, MAIN, 0);
+    let h = window("wintools-calc", title_for(lang!()), 560, 540, proc, MAIN, 0);
     keep_focus(h);
     set_mode(h, last::mode());
     let ctrl = |k: u8, id| (true, k as u16, id);

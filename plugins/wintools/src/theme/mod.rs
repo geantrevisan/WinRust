@@ -11,7 +11,7 @@ use windows_sys::Win32::{
 use winrust_common::style::{self, Style, pal};
 
 thread_local! {
-    static BG: Cell<(u32, isize)> = const { Cell::new((0, 0)) };
+    static BRUSHES: RefCell<Vec<(u32, isize)>> = const { RefCell::new(Vec::new()) }; // (colour, brush)
     static FONT: Cell<isize> = const { Cell::new(0) };
     pub(super) static MENU: RefCell<Vec<(String, bool)>> = const { RefCell::new(Vec::new()) }; // (label, checkmark gutter) of owner-drawn menu items
 }
@@ -39,17 +39,16 @@ fn face(s: Style) -> &'static str {
     }
 }
 
-/// One brush for the colour in use. Menus keep the handle, so it is replaced only when the colour changes:
-/// the old one is not deleted (a handful per style switch), another window may still paint with it.
-fn brush() -> HBRUSH {
-    let colour = pal().bg;
-    let (made_for, brush) = BG.get();
-    if brush != 0 && made_for == colour {
-        return brush as HBRUSH;
-    }
-    let brush = unsafe { CreateSolidBrush(colour) };
-    BG.set((colour, brush as isize));
-    brush
+/// One brush for each colour. Menus keep the handle, so none is deleted (a handful per style switch).
+fn brush(colour: u32) -> HBRUSH {
+    BRUSHES.with_borrow_mut(|all| {
+        if let Some(b) = all.iter().find(|b| b.0 == colour) {
+            return b.1 as HBRUSH;
+        }
+        let made = unsafe { CreateSolidBrush(colour) };
+        all.push((colour, made as isize));
+        made
+    })
 }
 
 /// The darker band behind notepad's tabs; the title bar takes it too.
@@ -68,7 +67,7 @@ pub fn menu_bg(m: HMENU) {
     let mut mi: MENUINFO = unsafe { std::mem::zeroed() };
     mi.cbSize = size_of::<MENUINFO>() as u32;
     mi.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
-    mi.hbrBack = brush();
+    mi.hbrBack = brush(pal().bg);
     unsafe { SetMenuInfo(m, &mi) };
 }
 
@@ -126,7 +125,7 @@ pub fn mark_checkable_menu(menu: HMENU) {
 
 /// RichEdit takes its colours through messages of its own.
 pub fn colour(edit: HWND) {
-    send(edit, crate::richedit::EM_SETBKGNDCOLOR, 0, pal().bg as isize);
+    send(edit, crate::richedit::EM_SETBKGNDCOLOR, 0, surface(edit) as isize);
     text_colour(edit, pal().text);
 }
 
@@ -145,10 +144,7 @@ pub fn text_colour(edit: HWND, colour: u32) {
 }
 
 unsafe extern "system" fn style_child(h: HWND, _: LPARAM) -> i32 {
-    let p = pal();
-    let mut name = [0u16; 64];
-    unsafe { GetClassNameW(h, name.as_mut_ptr(), 64) };
-    let class = from_w(&name).to_ascii_lowercase();
+    let class = class(h);
     let theme = match (class.as_str(), style::style().light()) {
         ("edit" | "combobox", false) => "DarkMode_CFD",
         (_, false) => "DarkMode_Explorer",
@@ -158,21 +154,15 @@ unsafe extern "system" fn style_child(h: HWND, _: LPARAM) -> i32 {
     let many = class == "edit" && unsafe { GetWindowLongW(h, GWL_STYLE) } & ES_MULTILINE != 0;
     let theme = if many && theme == "DarkMode_CFD" { "DarkMode_Explorer" } else { theme };
     unsafe { SetWindowTheme(h, w(theme).as_ptr(), null()) };
-    if many || class == "listbox" {
-        unsafe { SetWindowSubclass(h, Some(edge_proc), 2, 0) };
-    }
+    frame::restyle(h);
     match class.as_str() {
         "richedit50w" => colour(h),
         "syslistview32" => {
-            send(h, LVM_SETBKCOLOR, 0, p.bg as isize);
-            send(h, LVM_SETTEXTBKCOLOR, 0, p.bg as isize);
-            send(h, LVM_SETTEXTCOLOR, 0, p.text as isize);
+            rows::dress_list(h);
             unsafe { SetWindowSubclass(h, Some(header_proc), 2, 0) };
         }
-        "systreeview32" => {
-            send(h, TVM_SETBKCOLOR, 0, p.bg as isize);
-            send(h, TVM_SETTEXTCOLOR, 0, p.text as isize);
-        }
+        "systreeview32" => rows::dress_tree(h),
+        "combobox" => combo::dress(h),
         _ => {}
     }
     1
@@ -207,12 +197,16 @@ fn apply(main: HWND) {
             let mut mi: MENUINFO = std::mem::zeroed();
             mi.cbSize = size_of::<MENUINFO>() as u32;
             mi.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
-            mi.hbrBack = brush();
+            mi.hbrBack = brush(pal().bg);
             SetMenuInfo(bar, &mi);
             DrawMenuBar(main);
         }
-        RedrawWindow(main, null(), null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+        redraw(main);
     }
+}
+
+fn redraw(main: HWND) {
+    unsafe { RedrawWindow(main, null(), null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME) };
 }
 
 /// Takes the look saved for the tools. Notifications belong to the bar and keep its look.
@@ -236,6 +230,9 @@ fn restyle(main: HWND) {
         }
     }
     apply(main);
+    let (cx, cy) = client(main);
+    send(main, WM_SIZE, SIZE_RESTORED as usize, (cy << 16 | cx & 0xffff) as isize); // the boxes are lower in Windows 98
+    redraw(main);
     crate::gui::apply_icon(main);
 }
 
@@ -244,8 +241,26 @@ unsafe extern "system" fn post_restyle(h: HWND, _: LPARAM) -> i32 {
     1
 }
 
+mod bars;
+mod combo;
+mod frame;
 mod paint;
-use paint::{draw_button, draw_menu, edge_proc, header_proc, measure_menu};
+mod rows;
+pub use bars::cover;
+pub use frame::{Frame, classic, corner, field_height, frame, hint, set_text_box};
+use frame::{class, surface};
+use paint::{draw_button, draw_menu, header_proc, measure_menu};
+pub use rows::Sign;
+
+/// Buttons, lists and trees are painted here; None = the tool or the control itself does it.
+fn custom_draw(c: &NMCUSTOMDRAW) -> Option<LRESULT> {
+    match class(c.hdr.hwndFrom).as_str() {
+        "button" => draw_button(c),
+        "syslistview32" => Some(rows::draw_list(c)),
+        "systreeview32" => Some(rows::draw_tree(c)),
+        _ => None,
+    }
+}
 
 unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
     if msg == style::msg() {
@@ -261,13 +276,14 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
             WM_ERASEBKGND => {
                 let mut r: RECT = std::mem::zeroed();
                 GetClientRect(h, &mut r);
-                FillRect(wp as HDC, &r, brush());
+                FillRect(wp as HDC, &r, brush(pal().bg));
                 return 1;
             }
             WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
+                let back = surface(lp as HWND);
                 SetTextColor(wp as HDC, pal().text);
-                SetBkColor(wp as HDC, pal().bg);
-                return brush() as LRESULT;
+                SetBkColor(wp as HDC, back);
+                return brush(back) as LRESULT;
             }
             WM_MEASUREITEM if (*(lp as *const MEASUREITEMSTRUCT)).CtlType == ODT_MENU => {
                 measure_menu(h, &mut *(lp as *mut MEASUREITEMSTRUCT));
@@ -277,10 +293,19 @@ unsafe extern "system" fn window_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
                 draw_menu(&*(lp as *const DRAWITEMSTRUCT));
                 return 1;
             }
+            WM_DRAWITEM if (*(lp as *const DRAWITEMSTRUCT)).CtlType == ODT_COMBOBOX => {
+                combo::draw_item(&*(lp as *const DRAWITEMSTRUCT));
+                return 1;
+            }
             WM_NOTIFY if (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW => {
-                if let Some(r) = draw_button(&*(lp as *const NMCUSTOMDRAW)) {
+                if let Some(r) = custom_draw(&*(lp as *const NMCUSTOMDRAW)) {
                     return r;
                 }
+            }
+            WM_NCPAINT | WM_NCACTIVATE => {
+                let done = DefSubclassProc(h, msg, wp, lp);
+                paint::cover_menu_line(h);
+                return done;
             }
             _ => {}
         }
