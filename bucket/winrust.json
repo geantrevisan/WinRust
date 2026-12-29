@@ -1,12 +1,12 @@
 {
-    "version": "0.11.0",
+    "version": "0.11.1",
     "description": "Replace parts of Windows with small Rust programs: taskbar, search, file manager, Task Manager and more",
     "homepage": "https://github.com/geantrevisan/WinRust",
     "license": "MIT|Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/geantrevisan/WinRust/releases/download/v0.11.0/WinRust.exe",
-            "hash": "14071d8f63e499ae8f070aed73749cbd83fbb8201cef6e7ced7012516646df11"
+            "url": "https://github.com/geantrevisan/WinRust/releases/download/v0.11.1/WinRust.exe",
+            "hash": "c78f25b87a449ac483bf89f68c946f0ab2cffd9a3f71818dc86a88738a30decd"
         }
     },
     "bin": "WinRust.exe",
