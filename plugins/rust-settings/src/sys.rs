@@ -110,6 +110,23 @@ fn native_file(owner: HWND, filter: &str) -> Option<String> {
     (unsafe { GetOpenFileNameW(&mut ofn) } != 0).then(|| String::from_utf16_lossy(&file[..file.iter().position(|&c| c == 0).unwrap_or(0)]))
 }
 
+/// Where to write a file; `extension` is added to a name without one. None when cancelled.
+pub fn save_file(owner: HWND, filter: &str, extension: &str, name: &str) -> Option<String> {
+    use windows_sys::Win32::UI::Controls::Dialogs::{GetSaveFileNameW, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW};
+    let mut file = [0u16; 1024];
+    for (to, c) in file.iter_mut().take(1000).zip(name.encode_utf16()) { *to = c; }
+    let (filter, ext) = (format!("{filter}\0\0").encode_utf16().collect::<Vec<u16>>(), wide(extension));
+    let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
+    ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = filter.as_ptr();
+    ofn.lpstrDefExt = ext.as_ptr();
+    ofn.lpstrFile = file.as_mut_ptr();
+    ofn.nMaxFile = file.len() as u32;
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    (unsafe { GetSaveFileNameW(&mut ofn) } != 0).then(|| String::from_utf16_lossy(&file[..file.iter().position(|&c| c == 0).unwrap_or(0)]))
+}
+
 /// Windows' color dialog, starting at `start`. None when cancelled.
 pub fn pick_color(owner: HWND, start: u32) -> Option<u32> {
     use windows_sys::Win32::UI::Controls::Dialogs::{CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW, ChooseColorW};

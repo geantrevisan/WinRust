@@ -195,6 +195,8 @@ pub(crate) enum Cmd {
     OpenPage(usize),
     BarAction(u8),
     NoticeApp(String, String), // how this app (id, name) may notify: a menu
+    WeatherCity, // asks for the city of the weather
+    Backup(bool), // every setting into a file, or (false) back from one
     NoticeWords, // asks for the people and words that always come through
     UiFont,
     ResetUiFont,
@@ -264,7 +266,7 @@ pub(crate) enum Prompt {
     /// Custom DNS servers for the selected adapter (prefill text).
     Dns(String),
     /// The people and words whose notifications always show, with commas between them (prefill text).
-    NoticeWords(String),
+    NoticeWords(String), City(String),
     /// Manual IPv4 address, prefix length, and optional gateway for the selected adapter (prefill text).
     Ipv4(String),
 }

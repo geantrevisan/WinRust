@@ -20,6 +20,7 @@ documented Win32 or WinRT calls only: no `reg.exe`, no shell, no strings run as 
 | `labels/` (`mod`, `picker`), `pick_keys.rs`, `prompts.rs`, `fields.rs` | formatted values, `ms-settings:` routing, and dropdown picker; its keys; text prompt and Wi-Fi dialogs; the text fields' key handling |
 | `find.rs` | what the sidebar's search finds: rows by the labels the pages have in memory; opens a result's page with the row in view and marked |
 | `look/cards.rs`, `topbar_opts/monitor_ui.rs`, `menu/known_pt.rs` | the cards of the Personalisation page; what a click on a running app does and the icon theme; plain Portuguese names of the known context menu entries |
+| `look/backup.rs`, `topbar_opts/weather_ui.rs` | "Save / restore all settings" on Personalisation (`common::backup`); the city and unit of the clock's weather |
 | `reader.rs`, `sidebar/told.rs`, `overview/told.rs` | what a screen reader is told (`common::a11y`): the side list, cards and rows with their values; picture rows are left out |
 | `sys.rs`, `look.rs`, `default_apps.rs` | registry reads/writes; WinRust style/appearance choices; default apps status |
 | `startmenu_rows.rs` | Start menu switches (list/grid, first-letter grouping) on Personalization |

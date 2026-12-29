@@ -11,6 +11,7 @@ use std::sync::Mutex;
 
 mod disk;
 mod draw;
+pub(crate) use draw::icon as picture;
 mod gpu;
 mod net;
 mod parts;

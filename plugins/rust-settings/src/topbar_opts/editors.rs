@@ -170,7 +170,7 @@ pub(crate) fn run_action(hwnd: HWND, id: u8) -> Option<String> {
         }
         2 => { open_notepad("topbar-shot.txt", SHOT_TEMPLATE); None }
         3 => { open_notepad("topbar-hide-tray-icons.txt", HIDE_TRAY_TEMPLATE); None }
-        30..=46 => { super::barmenu_ui::restore((id - 30) as usize); None }
+        30..=47 => { super::barmenu_ui::restore((id - 30) as usize); None }
         4 => {
             if let Some(folder) = sys::pick_folder(hwnd) {
                 if let Some(d) = appdata_dir() {

@@ -204,6 +204,7 @@ fn clock_rows() -> Vec<Row> {
         sw::<82>(t!("Скрыть уведомления в календаре", "Hide notifications in calendar", ja: "カレンダーの通知を非表示", pt: "Ocultar notificações no calendário", zh: "隐藏日历中的通知", cs: "Skrýt oznámení v kalendáři", es: "Ocultar notificaciones en el calendario", de: "Benachrichtigungen im Kalender ausblenden", fr: "Masquer les notifications dans le calendrier", tr: "Takvimde bildirimleri gizle", tw: "隱藏行事曆中的通知", ko: "달력에서 알림 센터 숨기기", uk: "Приховати сповіщення в календарі", pl: "Ukryj powiadomienia w kalendarzu")),
         sw::<102>(t!("Плавная смена месяцев в календаре", "Months glide in the calendar", ar: "انتقال سلس بين الأشهر في التقويم", ja: "カレンダーの月をなめらかに切り替える", pt: "Os meses deslizam no calendário", zh: "日历月份平滑切换", es: "Los meses se deslizan en el calendario", de: "Sanfter Monatswechsel im Kalender", fr: "Les mois glissent dans le calendrier", tr: "Takvimde aylar kayarak geçsin", tw: "日曆月份平滑切換", ko: "달력의 월을 부드럽게 전환", uk: "Плавна зміна місяців у календарі", pl: "Płynne przewijanie miesięcy w kalendarzu")),
     ]);
+    v.extend(super::weather_ui::rows());
     v
 }
 

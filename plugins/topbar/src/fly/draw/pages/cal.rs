@@ -27,6 +27,7 @@ pub(in crate::fly::draw) unsafe fn paint_cal(dc: HDC, w: i32, f_txt: HFONT, f_sm
             text(dc, &cal_clock_date(&now), r(18, 48, w - 18, 68), pal().accent, DT_LEFT);
             fill(dc, r(16, CAL_CLOCK_H - 2, w - 16, CAL_CLOCK_H - 1), pal().line, 0);
         }
+        cal_weather::paint(dc, w, if cm.show_clock { CAL_CLOCK_H } else { 0 }, f_big, f_small);
         let (y, m) = CAL.get();
         SelectObject(dc, f_title);
         let (start, end) = if cal_rtl() { (DT_RIGHT, DT_LEFT) } else { (DT_LEFT, DT_RIGHT) };
@@ -99,7 +100,7 @@ pub(in crate::fly::draw) unsafe fn paint_cal(dc: HDC, w: i32, f_txt: HFONT, f_sm
             let add_bg = mix(card, pal().text, 0.08);
             fill(dc, add, add_bg, sc(10)); // g() only paints while hovered, so the button itself is drawn first
             g(Act::RemAdd, add, add_bg, mix(card, pal().text, 0.16), sc(10));
-            text(dc, t!("Добавить", "Add", ja: "追加", pt: "Add", zh: "添加", es: "Agregar", tw: "新增", uk: "Додати", fr: "Ajouter", de: "Hinzufügen", tr: "Ekle", pl: "Dodaj"), add, pal().accent, DT_CENTER);
+            text(dc, t!("Добавить", "Add", ja: "追加", pt: "Salvar", zh: "添加", es: "Agregar", tw: "新增", uk: "Додати", fr: "Ajouter", de: "Hinzufügen", tr: "Ekle", pl: "Dodaj"), add, pal().accent, DT_CENTER);
             for (i, rm) in rems.iter().enumerate() {
                 let top = ry + 74 + 30 * i as i32;
                 fill(dc, rem_del(w, i as i32), mix(card, pal().text, 0.08), sc(13)); // the delete button, visible without hover

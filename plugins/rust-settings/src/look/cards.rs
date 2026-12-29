@@ -5,7 +5,7 @@ use super::*;
 use topbar_opts::cards::TopbarView as V;
 use rows::{hinted, toggle_row};
 
-pub(crate) const VIEWS: [V; 5] = [V::Look, V::Desk, V::Start, V::WinTheme, V::Words];
+pub(crate) const VIEWS: [V; 6] = [V::Look, V::Desk, V::Start, V::WinTheme, V::Words, V::Backup];
 
 pub(crate) fn subtitle() -> &'static str {
     t!("Цвета, стиль, рабочий стол, «Пуск», тема Windows, шрифт и язык.", "Colors, style, desktop, Start, the Windows theme, font and language.", pt: "Cores, estilo, área de trabalho, Iniciar, tema do Windows, fonte e idioma.", zh: "颜色、样式、桌面、开始菜单、Windows 主题、字体和语言。", es: "Colores, estilo, escritorio, Inicio, tema de Windows, fuente e idioma.", tw: "色彩、樣式、桌面、開始功能表、Windows 佈景主題、字型和語言。")
@@ -26,6 +26,8 @@ pub(crate) fn meta(v: V) -> (&'static str, u32, String, String) {
         V::Words => ("\u{E8D2}", rgb(255, 159, 10),
             t!("Шрифт и язык", "Font and language", pt: "Fonte e idioma", zh: "字体与语言", es: "Fuente e idioma", tw: "字型與語言"),
             t!("Для окон WinRust; Windows не меняется.", "For the windows of WinRust; Windows itself stays as it is.", pt: "Só nas janelas do WinRust; o Windows não muda.", zh: "仅用于 WinRust 窗口，不会更改 Windows。", es: "Solo en las ventanas de WinRust; Windows no cambia.", tw: "僅用於 WinRust 視窗，不會變更 Windows。")),
+        V::Backup => ("\u{E74E}", rgb(255, 69, 58), backup::title(),
+            t!("Все настройки WinRust в одном файле.", "All WinRust settings in one file.", pt: "Tudo o que você ajustou no WinRust em um só arquivo.", zh: "WinRust 的所有设置都在一个文件里。", es: "Todos los ajustes de WinRust en un solo archivo.", tw: "WinRust 的所有設定都在一個檔案裡。")),
         _ => ("\u{E790}", rgb(191, 90, 242),
             t!("Стиль и цвета", "Style and colors", pt: "Estilo e cores", zh: "样式与颜色", es: "Estilo y colores", tw: "樣式與色彩"),
             t!("Тема и стиль WinRust, прозрачность, свои цвета.", "The WinRust theme and style, transparency, your own colors.", pt: "Tema e estilo do WinRust, transparência e suas cores.", zh: "WinRust 主题与样式、透明度和自定义颜色。", es: "Tema y estilo de WinRust, transparencia y tus colores.", tw: "WinRust 佈景主題與樣式、透明度與自訂色彩。")),
@@ -40,6 +42,7 @@ pub(crate) fn rows_for(v: V) -> Vec<Row> {
         V::Start => startmenu_rows::rows(),
         V::WinTheme => windows_rows(),
         V::Words => word_rows(),
+        V::Backup => backup::rows(),
         _ => vec![],
     }
 }

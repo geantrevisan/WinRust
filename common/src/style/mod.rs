@@ -74,7 +74,7 @@ use fonts::invalidate_fonts;
 use glass::invalidate_glass;
 use palette::{colors_text, invalidate_colors, parse_colors, read_colors, save_colors};
 pub use storage::read_or_missing;
-pub(crate) use storage::{read_file, write_atomic, write_file};
+pub(crate) use storage::{read_file, write_atomic, write_file, write_shared};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Style {

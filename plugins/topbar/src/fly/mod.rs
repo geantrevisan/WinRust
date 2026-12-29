@@ -11,6 +11,7 @@ mod cal_wheel;
 mod mixer;
 mod calendar;
 mod cal_clock;
+mod cal_weather;
 mod quick_time;
 mod tiles;
 pub(crate) mod menus; // the bar's right-click menu; its labels are shown in the settings' Bar menu page too
@@ -65,6 +66,8 @@ pub(crate) use host::drop_from;
 pub(crate) use pos::{move_menu, move_to_bar};
 pub use state::{MItem, sleep_now};
 pub(crate) use state::{active_hwnd, menu_row_h, menu_width};
+pub(crate) use mixer::ask_name;
+pub(crate) use cal_weather::arrived as weather_arrived;
 pub(crate) use sync::{brightness_changed, bt_changed, radios_changed, refresh_mixer, wifi_changed};
 use reads::ReadSlot;
 pub(crate) use appicons::*;

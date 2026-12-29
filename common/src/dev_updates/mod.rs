@@ -16,7 +16,7 @@ pub use progress::progress_label;
 mod signed;
 #[cfg(feature = "ed25519-dalek")]
 pub use signed::{probe_signed_dev, verify_dev_manifest};
-mod winhttp;
+pub(crate) mod winhttp;
 
 #[cfg(test)]
 mod tests;

@@ -42,7 +42,7 @@ pub(super) unsafe fn open_prompt(hwnd: HWND, pr: Prompt) {
         SendMessageW(ed, WM_SETFONT, font as usize, 0);
         SendMessageW(ed, EM_LIMITTEXT, limit, 0);
         SendMessageW(ed, EM_SETMARGINS, 3, (6 * dpi / 96 * 0x10001) as isize); // left and right
-        if let Prompt::Dns(prefill) | Prompt::Ipv4(prefill) | Prompt::NoticeWords(prefill) = &pr {
+        if let Prompt::Dns(prefill) | Prompt::Ipv4(prefill) | Prompt::NoticeWords(prefill) | Prompt::City(prefill) = &pr {
             if !prefill.is_empty() {
                 SetWindowTextW(ed, wide(prefill).as_ptr());
                 SendMessageW(ed, EM_SETSEL, 0, -1);
@@ -166,6 +166,11 @@ pub(super) unsafe fn submit_prompt(hwnd: HWND) {
                 }
             }
             Some(Prompt::NightSchedule) => match ext::submit_schedule(&s) { Ok(()) => { close_prompt(hwnd); refresh_page(hwnd); } Err(m) => APP.with_borrow_mut(|a| (a.prompt, a.msg) = (Some(Prompt::NightSchedule), Some(m))) },
+            Some(Prompt::City(_)) => {
+                close_prompt(hwnd);
+                topbar_opts::weather_ui::set_city(&s);
+                refresh_page(hwnd);
+            }
             Some(Prompt::NoticeWords(_)) => {
                 topbar_opts::notice_apps::set_words(&s);
                 close_prompt(hwnd);

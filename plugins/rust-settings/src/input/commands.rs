@@ -96,6 +96,15 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
             return;
         }
         Cmd::NoticeApp(id, name) => if topbar_opts::notice_apps::ask(hwnd, &id, &name) { refresh_page(hwnd); },
+        Cmd::Backup(save) => if let Some(m) = look::backup::run(hwnd, save) {
+            APP.with_borrow_mut(|a| a.pages = pages());
+            refresh_page(hwnd);
+            say(m);
+        },
+        Cmd::WeatherCity => {
+            open_prompt(hwnd, Prompt::City(winrust_common::weather::place().map(|p| p.name).unwrap_or_default()));
+            return;
+        }
         Cmd::NoticeWords => {
             open_prompt(hwnd, Prompt::NoticeWords(winrust_common::notice_rules::load().words_line()));
             return;

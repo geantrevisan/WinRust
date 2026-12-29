@@ -156,6 +156,9 @@ pub(super) fn write_file_in(dir: Option<&Path>, name: &str, text: &str) -> io::R
     }
 }
 
+/// The same into another folder than %ProgramData%\WinRust.
+pub(crate) fn write_shared(dir: &Path, name: &str, text: &str) -> io::Result<()> { write_file_in(Some(dir), name, text) }
+
 pub(crate) fn write_file(name: &str, text: &str) -> io::Result<()> {
     write_file_in(data_dir().as_deref(), name, text)
 }

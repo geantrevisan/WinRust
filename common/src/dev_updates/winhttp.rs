@@ -228,6 +228,19 @@ pub(super) unsafe fn read_body_to_writer(req: *mut c_void, max_bytes: u64, dst: 
     }
 }
 
+/// A plain GET without sign-in or redirects: at most `max` bytes of a 200 answer.
+pub(crate) fn get(url: &str, max: u64) -> Result<Vec<u8>, DevError> {
+    let url = parse_https_url(url)?;
+    unsafe {
+        let (_s, _c, req) = open_request(&url, &["Accept: application/json"], None)?;
+        let (status, _) = query_status_and_headers(req.0)?;
+        if status != 200 { return Err(DevError::InvalidResponse(format!("status {status}"))); }
+        let mut body = Vec::new();
+        read_body_to_writer(req.0, max, &mut body)?;
+        Ok(body)
+    }
+}
+
 pub struct WinHttpClient;
 
 impl HttpClient for WinHttpClient {

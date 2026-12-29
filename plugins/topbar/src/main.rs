@@ -85,6 +85,8 @@ mod shelf; // the notch a dock that got out of the way leaves at the bottom edge
 mod soda_music; // the floating taskbar player beside Search
 mod argus; // Argus's taskbar readings, hosted on the bar when its own taskbar is hidden
 mod barmenu; // the bar's right-click menu: which items it has, in what order
+mod welcome; // the first window after an install: like macOS, Windows, Deepin...
+mod workspaces; // the open windows kept under a name and opened again, each in its place
 mod arrange; // the Windows 10 arrangements of the menu: cascade, stacked, side by side, and their undo
 mod agent; // Claude Code's hooks, shown in the island
 mod island; // the Dynamic Island: a collapsible pill / notch at the top of the screen

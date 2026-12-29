@@ -127,6 +127,10 @@ pub(super) fn run() {
                 settings::bar_settings();
             } else if p == "bar-menu" {
                 fly::context_menu(barmon::width() / 2);
+            } else if p == "welcome" {
+                welcome::open();
+            } else if p == "workspaces" {
+                workspaces::menu(barmon::width() / 2);
             } else if p == "bar-buttons" {
                 buttons::hide::menu(barmon::width() / 2, Some(GEAR));
             } else if p == "menu" {
@@ -153,7 +157,7 @@ pub(super) fn run() {
                     fly::preview_type(&q); // as if this had been typed into the search
                 }
             } else {
-                fly::toggle(match p.as_str() { "wifi" => fly::Kind::Wifi, "bt" => fly::Kind::Bt, "volume" => fly::Kind::Volume, "mixer" => fly::Kind::Mixer, _ => fly::Kind::Quick });
+                fly::toggle(match p.as_str() { "wifi" => fly::Kind::Wifi, "bt" => fly::Kind::Bt, "volume" => fly::Kind::Volume, "mixer" => fly::Kind::Mixer, "cal" => fly::Kind::Cal, _ => fly::Kind::Quick });
             }
             let mut msg: MSG = zeroed();
             while (p != "mixer" || fly::open_kind().is_some()) && winrust_common::msg::next(&mut msg) {
@@ -251,7 +255,7 @@ pub(super) fn run() {
         hist::init(hwnd); popups::start_desktop_watch();
         island::update(); dim::sync(hwnd); // Dynamic Island (when on) and idle dimming
         bar_anim(hwnd); // the bar slides in (it starts hidden above the screen)
-        mac::welcome(); // a first install of Oxid: its welcome page, once
+        if !welcome::first() { mac::welcome(); } // a first install: how it should look; Oxid's own page, once
         SetTimer(hwnd, 3, 250, None); // fullscreen watch
         windows_sys::Win32::UI::Accessibility::SetWinEventHook(0x000A, 0x000B, null_mut(), Some(snap_proc), 0, 0, 0); // EVENT_SYSTEM_MOVESIZESTART..END
         // Foreground includes our own popups, so opening Start or another panel dismisses the tray.

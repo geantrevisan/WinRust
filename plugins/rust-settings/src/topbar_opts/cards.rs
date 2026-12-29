@@ -27,6 +27,7 @@ pub(crate) enum TopbarView {
     Start,
     WinTheme,
     Words,
+    Backup,
 }
 
 const VIEWS: [TopbarView; 13] = [
@@ -90,7 +91,7 @@ fn island_pill() -> (bool, &'static str) {
 
 fn card_meta(v: TopbarView) -> (&'static str, u32, String, String) {
     match v {
-        TopbarView::Look | TopbarView::Desk | TopbarView::Start | TopbarView::WinTheme | TopbarView::Words => look::cards::meta(v),
+        TopbarView::Look | TopbarView::Desk | TopbarView::Start | TopbarView::WinTheme | TopbarView::Words | TopbarView::Backup => look::cards::meta(v),
         TopbarView::Taskbar => ("\u{E90E}", rgb(10, 132, 255),
             t!("Панель задач", "Taskbar", ar: "شريط المهام", ja: "タスクバー", pt: "Barra de tarefas", zh: "任务栏", es: "Barra de tareas", tw: "工作列", uk: "Панель завдань", fr: "Barre des tâches", de: "Taskleiste", tr: "Görev çubuğu", pl: "Pasek zadań").into(),
             t!("Положение, скрытие, размер, прозрачность, макет и Пуск.", "Position, auto-hide, size, opacity, layout and Start button.", ar: "الموضع، والإخفاء التلقائي، والحجم، والعتامة، والتخطيط، وزر ابدأ.", zh: "位置、自动隐藏、大小、不透明度、布局与开始按钮。", tw: "位置、自動隱藏、大小、不透明度、配置與開始按鈕。", es: "Posición, ocultar, tamaño, opacidad, diseño e Inicio.", ja: "位置・自動非表示・サイズ・不透明度・配置・スタート。", pt: "Posição, ocultar, tamanho, opacidade, layout e Iniciar.", uk: "Положення, приховування, розмір, прозорість, макет і Пуск.", fr: "Position, masquage automatique, taille, opacité, disposition et bouton Démarrer.", de: "Position, automatisches Ausblenden, Größe, Deckkraft, Anordnung und Start-Schaltfläche.", tr: "Konum, otomatik gizleme, boyut, opaklık, düzen ve Başlat düğmesi.", pl: "Położenie, autoukrywanie, rozmiar, krycie, układ i przycisk Start.").into()),

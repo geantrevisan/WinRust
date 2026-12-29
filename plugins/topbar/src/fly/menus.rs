@@ -277,6 +277,11 @@ pub fn context_menu(x: i32) {
                 crate::buttons::hide::menu(x, None);
                 if let Host::Bar(bar) = host { move_menu(x, bar, crate::at_top()); }
             }
+            Some(B::Workspaces) => {
+                let host = PICK_HOST.get();
+                crate::workspaces::menu(x);
+                if let Host::Bar(bar) = host { move_menu(x, bar, crate::at_top()); }
+            }
             Some(B::QuickSettings) => crate::fly::toggle(crate::fly::Kind::Quick),
             Some(B::WinSettings) => crate::activate::open_settings_shortcut("ms-settings:"),
             Some(B::Personalization) => open(&wide("ms-settings:personalization")),

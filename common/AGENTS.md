@@ -45,6 +45,8 @@ Use it with `#[macro_use] extern crate winrust_common;` at the crate root.
 | `explorer_look.rs` | the look (macOS, Deepin, GNOME, Windows) and opacity of the rust-explorer windows, shared with Settings |
 | `corner.rs` | the order of the items in the bar's corner by the clock, shared by the bar and Settings (pure, tested) |
 | `quiet.rs` | the "Do not disturb" switch shared by the bar and the notification centre |
+| `backup/` | every setting of the user in one file, and back (`list.rs`: what is taken, a strict list; histories, the clipboard, mods and commands are not; the present settings are kept before a restore) |
+| `weather.rs` | the city of the weather, Open-Meteo's answers and their words and pictures (pure but for `find` and `read`, which wait for the network) |
 | `crash.rs` | `log_panics(name)`, first in `main`: writes a panic to `%LOCALAPPDATA%\WinRust\<name>-crash.log` |
 | `vulkan.rs` | `avoid()`: a Vulkan driver crashed one of our programs before, or is an old Intel one known to crash, so rust-glass draws without Vulkan (#1727); notes a crash in `%LOCALAPPDATA%\WinRust\vulkan-crash.txt` |
 | `terminal.rs` | the WinRust look in Windows Terminal (a JSON fragment under %LOCALAPPDATA%, the scheme follows `style::broadcast`) and the logo greeting in cmd (`rust-settings --fetch`, through `Command Processor\AutoRun`) |

@@ -3,7 +3,7 @@
 use super::sections::{ch, ch_h};
 use super::{read_opt, reload_topbar, write_opt};
 use crate::*;
-use winrust_common::bar_presets::{self as bp, Ready};
+use winrust_common::bar_presets as bp;
 use winrust_common::explorer_look as folders;
 use winrust_common::style as st;
 
@@ -14,17 +14,6 @@ const LEAST: u8 = 40;
 const PANELS: &str = "topbar-panel-opacity.txt";
 const CARDS: &str = "topbar-notice-opacity.txt";
 pub(super) const STRIP: &str = "topbar-menu-bar-opacity.txt";
-
-fn names(r: Ready) -> (&'static str, &'static str) {
-    match r {
-        Ready::Mac => ("macOS", t!("Док внизу, строка меню вверху, уведомления справа вверху", "Dock at the bottom, menu bar on top, notifications at the top right", pt: "Dock embaixo, barra de menus em cima, avisos no canto superior direito", es: "Dock abajo, barra de menús arriba, avisos arriba a la derecha", zh: "底部程序坞，顶部菜单栏，通知在右上角", tw: "底部 Dock，頂端選單列，通知在右上角")),
-        Ready::Win11 => ("Windows 11", t!("Всё по центру, лёгкая прозрачность", "Everything centered, slightly see-through", pt: "Tudo no centro, levemente transparente", es: "Todo centrado, algo transparente", zh: "全部居中，略微透明", tw: "全部置中，略微透明")),
-        Ready::Win10 => ("Windows 10", t!("Пуск слева, широкий поиск, тонкая полоса", "Start at the left, wide search, thin bar", pt: "Iniciar à esquerda, pesquisa larga, barra fina", es: "Inicio a la izquierda, búsqueda ancha, barra fina", zh: "开始在左侧，宽搜索框，细任务栏", tw: "開始在左側，寬搜尋框，細工作列")),
-        Ready::Deepin => ("Deepin", t!("Парящий док с крупными значками, всё полупрозрачное", "Floating dock with large icons, everything see-through", pt: "Dock flutuante com ícones grandes, tudo translúcido", es: "Dock flotante con iconos grandes, todo translúcido", zh: "悬浮程序坞，大图标，全部半透明", tw: "浮動 Dock，大圖示，全部半透明")),
-        Ready::Gnome => ("Linux (Ubuntu)", t!("Док слева, полоса с часами вверху", "Dock at the left, a strip with the clock on top", pt: "Dock à esquerda, faixa com relógio em cima", es: "Dock a la izquierda, franja con el reloj arriba", zh: "左侧程序坞，顶部时钟栏", tw: "左側 Dock，頂端時鐘列")),
-        Ready::Light => (t!("Минимум", "Minimal", pt: "Minimalista", es: "Minimalista", zh: "极简", tw: "極簡"), t!("Только значки, без фона, поиска и лишних кнопок", "Only icons: no background, search or extra buttons", pt: "Só ícones: sem fundo, pesquisa nem botões extras", es: "Solo iconos: sin fondo, búsqueda ni botones extra", zh: "仅图标：无背景、搜索和多余按钮", tw: "僅圖示：無背景、搜尋和多餘按鈕")),
-    }
-}
 
 fn apply_word() -> String {
     t!("Применить", "Apply", ar: "تطبيق", zh: "应用", tw: "套用", es: "Aplicar", ja: "適用", pt: "Aplicar", uk: "Застосувати", fr: "Appliquer", de: "Anwenden", tr: "Uygula", pl: "Zastosuj").into()
@@ -37,7 +26,7 @@ pub(super) fn rows() -> Vec<Row> {
     let hinted = |r: Row, h: &str| Row::Hint(Box::new(r), h.into());
     let mut v = vec![head(t!("Готовые темы", "Ready themes", pt: "Temas prontos", es: "Temas listos", zh: "现成主题", tw: "現成佈景主題"))];
     for (i, &r) in bp::READY.iter().enumerate() {
-        let (name, hint) = names(r);
+        let (name, hint) = r.words();
         let word = if bp::is_on(r) { t!("Сейчас", "In use", pt: "Em uso", es: "En uso", zh: "使用中", tw: "使用中").into() } else { apply_word() };
         v.push(hinted(Row::Item(name.into(), word, Cmd::BarAction(50 + i as u8)), hint));
     }

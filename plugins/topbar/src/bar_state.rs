@@ -49,6 +49,8 @@ pub(crate) const ALT_TAB: u32 = WM_APP + 11; // posted by the keyboard hook: Alt
 pub(crate) const WIN_TAB: u32 = WM_APP + 90; pub(crate) const BAR_TOGGLE: u32 = WM_APP + 91; // hook: Win+Tab (#1424) / toggle bar (#2950)
 pub(crate) const HIDE_FLYOUTS: u32 = WM_APP + 92; // posted by the keyboard hook: Show desktop closes our flyouts first
 pub(crate) const ALWAYS_ON_TOP: u32 = WM_APP + 93; // posted by the keyboard hook: toggle Always on top (#3943)
+pub(crate) const WORKSPACE: u32 = WM_APP + 94; // lp 0: the shortcut asks for the list of workspaces; else one that is ready to open
+pub(crate) const WEATHER: u32 = WM_APP + 95; // an answer of the weather service arrived
 pub(crate) const ALT_UP: u32 = WM_APP + 12; // posted by the keyboard hook: Alt released while switching (wp 1 = Esc: cancel)
 pub(crate) static SWITCHING: AtomicBool = AtomicBool::new(false); // Alt+Tab switcher open (the hook thread reads it)
 pub(crate) static HOT_TASKVIEW: AtomicBool = AtomicBool::new(false); // pointer is on the bar's Task View button (outside-click hook reads it)

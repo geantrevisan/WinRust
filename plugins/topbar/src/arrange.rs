@@ -50,14 +50,15 @@ pub(crate) fn arrangeable(ours: bool, visible: bool, iconic: bool, cloaked: bool
 
 /// The windows an arrangement moves: EnumWindows walks them in z-order, so a cascade reads the way switching to
 /// them would.
-unsafe fn collect() -> Vec<HWND> {
-    let mut v: Vec<HWND> = Vec::new();
+/// `minimized`: these too.
+pub(crate) unsafe fn collect(minimized: bool) -> Vec<HWND> {
+    let mut v: (Vec<HWND>, bool) = (Vec::new(), minimized);
     EnumWindows(Some(keep), &mut v as *mut _ as isize);
-    v
+    v.0
 }
 
 unsafe extern "system" fn keep(w: HWND, lp: isize) -> i32 {
-    let v = &mut *(lp as *mut Vec<HWND>);
+    let (v, minimized) = &mut *(lp as *mut (Vec<HWND>, bool));
     let mut cls = [0u16; 64];
     let n = GetClassNameW(w, cls.as_mut_ptr(), 64).max(0) as usize;
     let class = String::from_utf16_lossy(&cls[..n]);
@@ -69,7 +70,7 @@ unsafe extern "system" fn keep(w: HWND, lp: isize) -> i32 {
     if arrangeable(
         pid == windows_sys::Win32::System::Threading::GetCurrentProcessId(),
         IsWindowVisible(w) != 0,
-        IsIconic(w) != 0,
+        IsIconic(w) != 0 && !*minimized,
         cloaked != 0,
         exs & WS_EX_TOOLWINDOW != 0,
         exs & WS_EX_APPWINDOW != 0,
@@ -118,7 +119,7 @@ pub(crate) unsafe fn arrange(kind: barmenu::Item) {
         barmenu::Item::Cascade | barmenu::Item::Stacked | barmenu::Item::SideBySide => kind,
         _ => return,
     };
-    let wins = collect();
+    let wins = collect(false);
     if wins.is_empty() {
         UNDO.take();
         return;

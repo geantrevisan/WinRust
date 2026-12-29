@@ -37,6 +37,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/cal_keys.rs` | the arrows, PageUp, PageDown and Home in the calendar. |
 | `fly/cal_wheel.rs` | the wheel over the month: the month before or after. |
 | `fly/calendar.rs` | the month grid and reminders. |
+| `fly/cal_weather.rs` | the weather of the chosen city over the month (`common/src/weather.rs`): asked for only when the panel opens and the last answer is old; off without a city. |
 | `fly/rem_rows.rs` | which reminders of the picked day are in view, and the wheel over them. |
 | `fly/draw.rs` | drawing the flyouts. |
 | `fly/hover.rs` | which rows of Start a moving pointer repaints. |
@@ -75,6 +76,8 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `menubar/` | The optional menu bar at the top of the screen: `model`/`appmenus` (what it shows, the front program's own menus), `menus`, `wnd`, `draw`, `skin` (its macOS look), `meters/` (CPU, memory, GPU, disk, network and the panel with the programs that use them), `meter_menu` (how a meter looks). Safe look: `topbar --preview menubar <hwnd>`. |
 | `paint/see.rs` | How much shows through panels, menus and tips. Oxid has its own glass and ignores it. Such a panel is sent whole: never clip its picture to `rcPaint`, which Windows may give empty. |
 | `search_with.rs` | What Search opens: our card, the file manager's search (`rust-explorer --find`), Start or Windows' own. |
+| `workspaces/` | Saved workspaces: which programs are open and where (`book.rs`: the file `workspaces.txt` and matching windows, pure; `open.rs`: reading the windows, starting what is missing and putting all in place; `mod.rs`: the menu, also Win+Shift+W). |
+| `welcome/` | The first window of a new PC: which of the ready looks the bar takes. Shown once (`welcome.txt`), never to who already has settings. |
 | `settings/rows_strip.rs` | Bar settings rows of the menu bar, the search choice, the place of notifications and the opacities. |
 | `notify_ui/` | The notification cards: `queue` (which show), `place` (where), `anim`/`spring`, `card`/`draw`, `input`, `reply` (the app's buttons, the field to write in, who wrote), `swipe` (a card dragged sideways past half is dismissed). |
 | `native_toast/` | Windows' own notification banners while our bar is the taskbar: made see-through and replaced by our card, shown beside the bar when they have something the card cannot show (a list) or no card came (`rules.rs` pure, `read.rs` UI Automation: what a banner says, its click; `live.rs` keeps the buttons and reply field of a card in step with the banner; `picture.rs` cuts the sender's photo out of it). |

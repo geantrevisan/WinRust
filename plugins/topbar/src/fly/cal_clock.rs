@@ -77,7 +77,7 @@ pub(super) fn notes_height(rows: usize, reading: bool) -> i32 {
 /// Vertical layout of the calendar flyout sections in logical px.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct CalMetrics {
-    pub(super) clock_h: i32,
+    pub(super) clock_h: i32, // with the weather's strip under the clock
     pub(super) rem_y: i32,
     pub(super) rem_h: i32,
     pub(super) note_y: i32,
@@ -111,7 +111,14 @@ pub(super) fn cal_metrics() -> CalMetrics {
     } else {
         (0, false)
     };
-    cal_metrics_for(crate::opt(Opt::CalClock) != 0, hide_rem, hide_notifs, mini, rem_rows, note_rows, reading_note)
+    cal_metrics_for(crate::opt(Opt::CalClock) != 0, hide_rem, hide_notifs, mini, rem_rows, note_rows, reading_note).with_weather(cal_weather::height(mini))
+}
+
+impl CalMetrics {
+    fn with_weather(mut self, h: i32) -> Self {
+        for y in [&mut self.clock_h, &mut self.rem_y, &mut self.note_y, &mut self.total_h] { *y += h; }
+        self
+    }
 }
 
 pub(super) fn cal_clock_on() -> bool { cal_metrics().show_clock }

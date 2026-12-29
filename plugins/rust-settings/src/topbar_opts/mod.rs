@@ -4,6 +4,7 @@
 use super::*;
 use std::path::PathBuf;
 
+pub(crate) mod weather_ui;
 pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod clock_seconds; mod notice_ui; pub(crate) mod notice_apps; mod themes_ui; mod top_ui; mod monitor_ui; pub(crate) mod cards; pub(crate) mod editors;
 pub(crate) mod position_ui;
 pub(crate) mod preview;
@@ -221,6 +222,7 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
         49 => read_opt("topbar-shot-no-clipboard.txt") == 0,
         50 => read_opt("topbar-shot-no-file.txt") == 0,
         53 => clock_seconds::on(),
+        weather_ui::FAHRENHEIT => weather_ui::fahrenheit(),
         54 => clock_format().weekday,
         55 => clock_format().week,
         56 => clock_format().date_first,
@@ -256,6 +258,7 @@ pub(crate) fn toggle_flag(id: u8) {
             if next != 0 { write_opt("topbar-shot-no-clipboard.txt", 0, 0); }
         }
         53 => clock_seconds::toggle(),
+        weather_ui::FAHRENHEIT => weather_ui::toggle(),
         54..=57 => {
             let mut f = clock_format();
             match id {

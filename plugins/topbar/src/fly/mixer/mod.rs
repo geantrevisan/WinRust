@@ -3,6 +3,7 @@
 mod audio;
 pub(in crate::fly) mod context;
 mod rename;
+pub(crate) use rename::ask_name;
 pub(in crate::fly) mod devices;
 pub(in crate::fly) mod labels;
 mod layout;

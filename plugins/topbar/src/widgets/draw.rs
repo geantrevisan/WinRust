@@ -79,7 +79,7 @@ unsafe fn ring(dc: HDC, cx: f32, cy: f32, d: f32, pct: u8, track: u32, c: u32) {
 }
 
 /// An icon in an `s` px box whose left edge is `x`, centred on `cy`.
-unsafe fn icon(dc: HDC, i: Icon, x: f32, cy: f32, s: f32, c: u32, pill: u32) {
+pub(crate) unsafe fn icon(dc: HDC, i: Icon, x: f32, cy: f32, s: f32, c: u32, pill: u32) {
     let Some(cv) = Canvas::on(dc) else { return };
     let y = cy - s / 2.0;
     let (cx, t) = (x + s / 2.0, (s * 0.09).max(1.2));

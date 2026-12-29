@@ -10,6 +10,8 @@ const EDIT: i32 = 101;
 const STYLE: u32 = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME as u32;
 
 struct Prompt<'a> {
+    title: &'a str,
+    keep: bool, // the name it opens with may be taken as it is
     device: &'a str,
     original: &'a str,
     at: POINT,
@@ -31,12 +33,12 @@ unsafe fn init(h: HWND, prompt: &Prompt<'_>) -> bool {
     let x = (prompt.at.x - w / 2).min(work.right - w).max(work.left);
     let y = (prompt.at.y - height / 2).min(work.bottom - height).max(work.top);
     SetWindowPos(h, HWND_TOPMOST, x, y, w, height, SWP_NOACTIVATE);
-    SetWindowTextW(h, wide(labels::rename()).as_ptr());
+    SetWindowTextW(h, wide(prompt.title).as_ptr());
     prompt.font.set(CreateFontW(-px(14), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide(ui_face()).as_ptr()));
     for (class, title, id, style, [l, t, width, height]) in [
         ("STATIC", prompt.device, 100, SS_NOPREFIX | SS_ENDELLIPSIS, [18, 16, 346, 22]),
         ("EDIT", prompt.original, EDIT, WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL as u32, [18, 43, 346, 26]),
-        ("BUTTON", labels::rename(), IDOK, WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [102, 94, 126, 32]),
+        ("BUTTON", if prompt.keep { "OK" } else { prompt.title }, IDOK, WS_TABSTOP | BS_DEFPUSHBUTTON as u32, [102, 94, 126, 32]),
         ("BUTTON", power_cancel(), IDCANCEL, WS_TABSTOP, [238, 94, 126, 32]),
     ] {
         let child = CreateWindowExW(0, wide(class).as_ptr(), wide(title).as_ptr(), WS_CHILD | WS_VISIBLE | style,
@@ -47,21 +49,21 @@ unsafe fn init(h: HWND, prompt: &Prompt<'_>) -> bool {
     let edit = GetDlgItem(h, EDIT);
     SendMessageW(edit, EM_SETLIMITTEXT, name::LIMIT, 0);
     SendMessageW(edit, EM_SETSEL, 0, -1);
-    EnableWindow(GetDlgItem(h, IDOK), 0);
+    EnableWindow(GetDlgItem(h, IDOK), prompt.keep as i32);
     SetForegroundWindow(h);
     SetFocus(edit);
     true
 }
 
-fn proposed(original: &str, text: &str) -> Option<String> {
+fn proposed(original: &str, text: &str, keep: bool) -> Option<String> {
     let text = text.trim();
-    (text != original && name::valid(text)).then(|| text.to_string())
+    ((keep || text != original) && name::valid(text)).then(|| text.to_string())
 }
 
-unsafe fn entry(h: HWND, original: &str) -> Option<String> {
+unsafe fn entry(h: HWND, prompt: &Prompt<'_>) -> Option<String> {
     let mut buf = [0u16; name::LIMIT + 1];
     let n = GetDlgItemTextW(h, EDIT, buf.as_mut_ptr(), buf.len() as i32);
-    proposed(original, &String::from_utf16(&buf[..n as usize]).ok()?)
+    proposed(prompt.original, &String::from_utf16(&buf[..n as usize]).ok()?, prompt.keep)
 }
 
 unsafe extern "system" fn dialog(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
@@ -74,9 +76,9 @@ unsafe extern "system" fn dialog(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> i
     if msg != WM_COMMAND { return 0; }
     let Some(prompt) = (GetWindowLongPtrW(h, GWLP_USERDATA) as *const Prompt).as_ref() else { return 0 };
     match ((wp & 0xffff) as i32, (wp >> 16) as u32) {
-        (EDIT, EN_CHANGE) => { EnableWindow(GetDlgItem(h, IDOK), entry(h, prompt.original).is_some() as i32); }
+        (EDIT, EN_CHANGE) => { EnableWindow(GetDlgItem(h, IDOK), entry(h, prompt).is_some() as i32); }
         (IDOK, 0) => {
-            if let Some(name) = entry(h, prompt.original) {
+            if let Some(name) = entry(h, prompt) {
                 prompt.result.replace(Some(name));
                 EndDialog(h, IDOK as isize);
             }
@@ -98,12 +100,18 @@ unsafe fn run(prompt: &Prompt<'_>, callback: DLGPROC) -> i32 {
 
 pub(super) unsafe fn ask(dev: &Endpoint, at: POINT) -> bool {
     let Some(original) = name::get(&dev.id) else { return false };
-    let prompt = Prompt { device: &dev.name, original: &original, at, font: Cell::new(null_mut()), result: RefCell::new(None) };
+    let prompt = Prompt { title: labels::rename(), keep: false, device: &dev.name, original: &original, at, font: Cell::new(null_mut()), result: RefCell::new(None) };
     match run(&prompt, Some(dialog)) {
         IDOK => prompt.result.into_inner().is_some_and(|s| name::rename(&dev.id, &original, &s)),
         IDCANCEL => true,
         _ => false,
     }
+}
+
+/// The same box for another name: `note` stands above the field, which opens with `text`.
+pub(crate) unsafe fn ask_name(title: &str, note: &str, text: &str, at: POINT) -> Option<String> {
+    let prompt = Prompt { title, keep: true, device: note, original: text, at, font: Cell::new(null_mut()), result: RefCell::new(None) };
+    if run(&prompt, Some(dialog)) == IDOK { prompt.result.into_inner() } else { None }
 }
 
 #[cfg(test)]
@@ -137,7 +145,7 @@ mod tests {
     #[ignore = "briefly opens two native dialogs on an unlocked desktop; no device writes"]
     fn live_rename_dialog_accept_and_cancel() {
         for (original, expected, answer) in [("Mic", Some("Studio 🎧"), IDOK), ("A&B 🎧", None, IDCANCEL)] {
-            let prompt = Prompt { device: "USB", original, at: POINT { x: 420, y: 310 },
+            let prompt = Prompt { title: "Rename", keep: false, device: "USB", original, at: POINT { x: 420, y: 310 },
                 font: Cell::new(null_mut()), result: RefCell::new(None) };
             let code = unsafe { run(&prompt, Some(exercise)) };
             assert_eq!(code, answer);
@@ -147,7 +155,8 @@ mod tests {
 
     #[test]
     fn submit_requires_a_real_name_change() {
-        for text in ["", "   ", "  Mic ", "Mic", "a\0b"] { assert_eq!(proposed("Mic", text), None); }
-        assert_eq!(proposed("Mic", "  USB 🎙  ").as_deref(), Some("USB 🎙"));
+        for text in ["", "   ", "  Mic ", "Mic", "a\0b"] { assert_eq!(proposed("Mic", text, false), None); }
+        assert_eq!((proposed("Mic", "Mic", true).as_deref(), proposed("Mic", " ", true)), (Some("Mic"), None));
+        assert_eq!(proposed("Mic", "  USB 🎙  ", false).as_deref(), Some("USB 🎙"));
     }
 }

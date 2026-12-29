@@ -92,6 +92,13 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         }
         return true;
     }
+    if is(Action::BarWorkspaces) {
+        if first_press(&WIN_HELD, k.vkCode, down0) {
+            eat_win();
+            PostMessageW(BAR.load(Relaxed) as HWND, WORKSPACE, 0, 0);
+        }
+        return true;
+    }
     // Win+Shift+R: record the screen, or end the recording
     if opt(Opt::NoSnip) == 0 {
         for (action, command) in [(Action::BarPinClipboard, 6), (Action::BarPinsVisible, 7), (Action::BarPinsPass, 8)] {
