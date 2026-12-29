@@ -43,7 +43,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/menus.rs` | context menus and the output device list. |
 | `fly/menu_keys.rs` | the arrows, Home, End and Enter in a menu. |
 | `fly/panel_keys.rs` | the keyboard in the quick settings, Wi-Fi and Bluetooth panels. |
-| `fly/mixer/` | built-in Volume Mixer flyout: master output, per-app Core Audio sliders and mute (`mod.rs`, `audio.rs`, `layout.rs`, `meta.rs`, `writer.rs`). |
+| `fly/mixer/` | speaker flyout with per-app volume, mute and playback routing, plus Output and Input tabs for choosing defaults, enabling or disabling endpoints, renaming them and opening Windows properties (`mod.rs`, `audio.rs`, `context.rs`, `devices.rs`, `labels.rs`, `layout.rs`, `meta.rs`, `rename.rs`, `writer.rs`). |
 | `fly/radio/` | Wi-Fi networks, the radio and brightness. |
 | `fly/start/` | Start: the app list, groups, search scoring and pins (`mod.rs`, `catalog.rs`, `favorites.rs`, `filter.rs`, `foot.rs`: the account and the mod store in the bottom row, `layout.rs`, `loader.rs`, `pins_io.rs`, `recent.rs`: which apps Recent shows, `start_tests.rs`). The Windows 7 and 98 looks keep their old Start: `start_classic()`. Drawn by `fly/draw/pages/start*.rs` (`start_foot.rs`: the bottom row) and `fly/draw/mac/start.rs`. |
 | `fly/start_bar.rs` | the scrollbar of Start's list, in all its layouts. |

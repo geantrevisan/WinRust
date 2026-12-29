@@ -211,7 +211,7 @@ unsafe extern "system" fn card_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             Part::Undo => {
                 let to = CARDS.with_borrow(|c| c.iter().find(|c| c.hwnd == h as isize).and_then(|c| Some((c.owner, c.undo?))));
                 leave(h);
-                if let Some((owner, edition)) = to { PostMessageW(owner as HWND, wm::WM_UI, 31, edition as isize); }
+                if let Some((owner, edition)) = to { PostMessageW(owner as HWND, wm::WM_UI, 35, edition as isize); }
             }
             Part::None => {}
         },

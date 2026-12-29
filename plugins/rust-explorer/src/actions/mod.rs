@@ -168,6 +168,7 @@ pub(super) fn in_zip() -> bool { zipx::split_zip(&cur_dir()).is_some() }
 
 /// Says what failed: a card in the window, or a message box where there is no window to show one in.
 pub(super) fn warn(h: HWND, text: &str) {
+    if text.trim().is_empty() { return; }
     if notice::failed(h, text) { return; }
     unsafe { MessageBoxW(h, w(text).as_ptr(), w("WinRust Explorer").as_ptr(), MB_ICONWARNING) };
 }

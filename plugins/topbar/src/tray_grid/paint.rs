@@ -17,7 +17,7 @@ unsafe fn paint_system(dc: HDC, sys: (i32, i32), hot: i32, cell: impl Fn(i32, i3
     let g = metrics();
     let items = system_symbols_drawn();
     let (tg, pg) = (
-        hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Wifi))),
+        hv(SYS_GRP, matches!(hot, WIFI_I | VOL_I | BAT_I | DEV_I) || matches!(fly::open_kind(), Some(fly::Kind::Quick | fly::Kind::Volume | fly::Kind::Mixer | fly::Kind::Wifi))),
         press_t(WIFI_I).max(press_t(VOL_I)).max(press_t(BAT_I)),
     );
     if tg > 0.01 || pg > 0.0 {

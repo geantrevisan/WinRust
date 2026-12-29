@@ -76,6 +76,7 @@ pub(crate) fn win10_side(slot: i32, nav_px: Option<i32>, app: i32, scale: f32, h
     (base * (1.0 + 0.08 * hover) * (1.0 - 0.10 * press)).clamp(min_side, max_side)
 }
 
+/// The Start logo follows only a fixed button size; "Use Icons" keeps its own scale.
 /// Use the same scaled size on each bar without changing hit targets.
 pub(crate) fn navigation_px(r: RECT) -> Option<i32> {
     app_icon::navigation_px(opt(Opt::NavigationIconPx), display_scale(), (r.right - r.left).min(r.bottom - r.top))
@@ -242,6 +243,18 @@ mod tests {
         }
         let (tmin, gmin) = win11_metrics(2, None, 24, 1.0, 0.0, 0.0);
         assert_eq!((tmin, gmin), (1, 1));
+    }
+
+    #[test]
+    fn start_logo_keeps_its_own_auto_size_when_button_icons_use_icons() {
+        // "Use Icons" (0) keeps None on the Start path, without reading the user's AppData setting.
+        let auto = app_icon::navigation_px(0, 1.0, 48);
+        assert_eq!(auto, None);
+        let (t, gap) = win11_metrics(40, auto, 24, 1.0, 0.0, 0.0);
+        assert_eq!((2 * t + gap, gap), (21, 1));
+        let (t150, gap150) = win11_metrics(60, app_icon::navigation_px(0, 1.5, 72), 36, 1.5, 0.0, 0.0);
+        assert_eq!((2 * t150 + gap150, gap150), (31, 1)); // 150% scale stays 31 px
+        assert!((win10_side(40, auto, 24, 1.0, 0.0, 0.0, false) - 20.4).abs() < 0.01);
     }
 
     #[test]

@@ -40,6 +40,8 @@ pub(crate) fn told(a: &App, cw: i32, scroll: i32, first: i32) -> Vec<Item> {
             Part::Bt => of(Role::Button, "Bluetooth").value(bt::state().bt.map_or(String::new(), security::on_label)),
             Part::Update => of(Role::Button, title(WU_PAGE)).value(wu_status(&wu::state())),
             Part::Check => of(Role::Button, t!("Проверить", "Check now", pt: "Verificar agora", zh: "立即检查", es: "Comprobar", tw: "立即檢查")),
+            Part::DismissNew => of(Role::Button, whats_new::dismiss_label()),
+            Part::NewItem(k) => of(Role::Button, whats_new::active_entry(k).map_or("", |e| whats_new::entry_title(e.target))).value(whats_new::new_chip_label()),
             Part::Tile(k) => {
                 let page = TILES[k];
                 let risk = page == SECURITY_PAGE && snap.secure == Some(false);

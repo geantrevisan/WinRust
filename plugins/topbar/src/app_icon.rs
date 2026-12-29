@@ -2,9 +2,10 @@
 //!
 //! Two settings decide it: the bar size (small / normal / large / very small) and the app-icon size
 //! (Auto, or 16 / 20 / 24 / 28 / 32 px). Auto follows Explorer: 16 / 24 / 32 px with the
-//! bar size. The general "Icons" percentage scales automatic button icons; status symbols follow the tray icons.
-//! Applying it to app icons on top of Auto made the default 48 px
-//! bar draw 14 px app icons (#490).
+//! bar size. The general "Icons" percentage scales the bar's other symbols (Start, tray,
+//! clock and so on), not the app icons: applying it on top of Auto made the default 48 px
+//! bar draw 14 px app icons (#490). "Use Icons" for the glyph buttons scales the Icons
+//! percentage of the app icon size, with a floor at the smallest offered size (#3763).
 
 /// The app-icon sizes the settings offer, logical px; anything else in the file reads as the nearest one.
 pub const APP_ICON_SIZES: [u32; 5] = [16, 20, 24, 28, 32];
@@ -48,12 +49,18 @@ pub fn auto_tile(app: i32) -> i32 {
     ((app * 10 + 12) / 24).max(1)
 }
 
-/// The fixed taskbar button size includes Start, shortcuts and power. Keep a logical pixel
-/// free on either side when the bar compresses its buttons.
+/// Scale a logical px size once with the display scale, keeping a logical pixel free on either
+/// side when the bar compresses its buttons.
+fn scaled_px(px: i32, scale: f32, slot: i32) -> i32 {
+    let margin = (scale as i32).max(1);
+    ((px as f32 * scale).round() as i32).min(slot - 2 * margin).max(1)
+}
+
+/// The fixed taskbar button size in device px, including Start, shortcuts and power.
+/// Auto (0) and invalid values return None so the Start logo keeps its own sizing rule.
 pub fn navigation_px(setting: u32, scale: f32, slot: i32) -> Option<i32> {
     if !APP_ICON_SIZES.contains(&setting) { return None; }
-    let margin = (scale as i32).max(1);
-    Some(((setting as f32 * scale).round() as i32).min(slot - 2 * margin).max(1))
+    Some(scaled_px(setting as i32, scale, slot))
 }
 
 /// The requested width includes the gap between the two tiles.

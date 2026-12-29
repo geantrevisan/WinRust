@@ -141,8 +141,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
         fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, ground, 0.55) } else { base }, tab_round);
-        let close = if labels.len() > 1 { l.close[i] } else { rc(0, 0, 0, 0) };
-        let (text_r, has_icon) = tab_caption(*t, close);
+        let (text_r, has_icon) = tab_caption(*t, l.close[i]);
         if has_icon {
             SelectObject(dc, f_tab);
             let ink = colors[i].unwrap_or_else(|| mix(pal().dim, pal().accent, ta)); // a labelled folder keeps its colour
@@ -150,7 +149,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         }
         SelectObject(dc, if title { kept_font(15, 600, ui_face()) as HFONT } else { f_txt });
         if text_r.right > text_r.left { text(dc, &labels[i], text_r, mix(pal().dim, pal().text, ta.max(th)), DT_LEFT); }
-        if labels.len() > 1 && l.close[i].right > 0 && (on || th > 0.05) {
+        if l.close[i].right > 0 && (on || th > 0.05) {
             let c = l.close[i];
             glow(dc, CLOSE + i as i32, c, mix(ground, pal().active, ta), pal().hover, sc(6), hot == CLOSE + i as i32);
             SelectObject(dc, f_small);
@@ -224,9 +223,9 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
         text(dc, CMD_GLYPHS[i], *r, if on { pal().text } else { off() }, DT_CENTER);
     }
 
-    // address pill: accent outline while it is being edited
-    let focused = !edit.is_null() && GetFocus() == edit;
-    let f = hv(2000, focused);
+    // address pill: accent outline while it is being edited (keep open when an external popup like Win+V/Ditto took focus)
+    let edit_open = !edit.is_null() && (GetFocus() == edit || crate::edits::keep_edit_open());
+    let f = hv(2000, edit_open);
     fill(dc, l.pill, mix(if skin::tall() { pill() } else { pal().line }, pal().accent, f), skin::box_corner());
     fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), skin::box_corner() - 1);
     SelectObject(dc, f_glyph);
@@ -248,7 +247,7 @@ pub(crate) unsafe fn paint_chrome(hwnd: HWND) {
     };
     // not being edited: the path as clickable parts, like Windows 11 Explorer ("C: > Users > me"); the edit box is hidden
     let mut crumbs = vec![];
-    if !focused {
+    if !edit_open {
         let (x0, x1) = (l.pill.left + sc(40), if sr.right > sr.left { sr.left - sc(8) } else { l.pill.right - sc(12) });
         let (t, b) = (l.pill.top + sc(5), l.pill.bottom - sc(5));
         if let Some(q) = &searching {

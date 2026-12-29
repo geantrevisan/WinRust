@@ -50,9 +50,8 @@ pub(crate) unsafe fn sync_hotkeys(h: HWND, force: bool) -> bool {
 
 pub(crate) unsafe fn reload_hotkeys(h: HWND) {
     winrust_common::shortcuts::reload();
-    if sync_hotkeys(h, false) {
-        InvalidateRect(h, null(), 0);
-    }
+    sync_hotkeys(h, false);
+    InvalidateRect(h, null(), 0); // hints show configurable shortcuts, not just the global hotkeys
 }
 pub(crate) unsafe fn load_mods(h: HWND) {
     use winrust_common::mods::Mod;

@@ -91,6 +91,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (124, "topbar-menu-bar-no-network.txt", true), (125, "topbar-menu-bar-no-sound.txt", true), (126, "topbar-menu-bar-no-battery.txt", true),
     (127, "topbar-menu-bar-no-search.txt", true), (128, "topbar-menu-bar-no-clock.txt", true), (129, "topbar-menu-bar-no-menus.txt", true),
     (110, "topbar-no-tray-line.txt", false), // 1: no hairline between the app buttons and the tray side
+    (111, "topbar-record-autocopy.txt", false),
 ];
 fn appdata_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)
