@@ -8,14 +8,14 @@ thread_local! {
     static BT_BACK_NEXT: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(super) unsafe fn open_wifi_from_quick(bar: Option<HWND>) {
+pub(super) unsafe fn open_wifi_from_quick(at: Host) {
     WIFI_BACK_NEXT.set(true);
-    toggle_on(Kind::Wifi, bar);
+    toggle_on(Kind::Wifi, at);
 }
 
-pub(super) unsafe fn open_bt_from_quick(bar: Option<HWND>) {
+pub(super) unsafe fn open_bt_from_quick(at: Host) {
     BT_BACK_NEXT.set(true);
-    toggle_on(Kind::Bt, bar);
+    toggle_on(Kind::Bt, at);
 }
 
 pub(super) fn on_open_wifi() {

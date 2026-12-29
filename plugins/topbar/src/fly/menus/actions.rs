@@ -157,7 +157,7 @@ pub(in crate::fly) unsafe fn output_menu_returning(back: Option<Kind>) {
         MessageBoxW(FH.get(), wide(msg).as_ptr(), wide(output_title()).as_ptr(), MB_OK | MB_ICONINFORMATION);
         return;
     }
-    let bar = if back.is_some() { second_bar() } else { None };
+    let at = if back.is_some() { host() } else { Host::Main };
     let mixer_had_back = crate::fly::mixer::MIXER_BACK.get();
     MENU_ADD.set((if devices.iter().any(|d| d.name.chars().count() > 26) { 80 } else { 0 }, 0));
     let head = (null_mut(), "\u{E767}", output_title().into(), String::new());
@@ -171,18 +171,18 @@ pub(in crate::fly) unsafe fn output_menu_returning(back: Option<Kind>) {
             MessageBoxW(null_mut(), wide(msg).as_ptr(), wide(output_title()).as_ptr(), MB_OK | MB_ICONWARNING);
         }
         match back {
-            Some(Kind::Quick) => toggle_on(Kind::Quick, bar),
-            Some(Kind::Volume) => toggle_on(Kind::Volume, bar),
-            Some(Kind::Mixer) => crate::fly::mixer::open(mixer_had_back, bar),
+            Some(Kind::Quick) => toggle_on(Kind::Quick, at),
+            Some(Kind::Volume) => toggle_on(Kind::Volume, at),
+            Some(Kind::Mixer) => crate::fly::mixer::open(mixer_had_back, at),
             _ => {}
         }
     };
     if back.is_some() {
         menu_back(move || unsafe {
             match back {
-                Some(Kind::Quick) => toggle_on(Kind::Quick, bar),
-                Some(Kind::Volume) => toggle_on(Kind::Volume, bar),
-                Some(Kind::Mixer) => crate::fly::mixer::open(mixer_had_back, bar),
+                Some(Kind::Quick) => toggle_on(Kind::Quick, at),
+                Some(Kind::Volume) => toggle_on(Kind::Volume, at),
+                Some(Kind::Mixer) => crate::fly::mixer::open(mixer_had_back, at),
                 _ => {}
             }
         });
@@ -214,7 +214,7 @@ pub(crate) unsafe fn speaker_menu(cx: i32) {
     let entries = speaker_items();
     let rows = entries.iter().map(|&(_, label)| MItem::new(label)).collect();
     menu(cx, None, rows, move |i| match entries[i].0 {
-        SpeakerAction::Mixer => crate::fly::mixer::open(false, PICK_BAR.take()),
+        SpeakerAction::Mixer => crate::fly::mixer::open(false, PICK_HOST.take()),
         SpeakerAction::Output => output_menu(false),
         SpeakerAction::Settings => open(&wide("ms-settings:sound")),
         SpeakerAction::MoreSettings => open(&wide("mmsys.cpl")),

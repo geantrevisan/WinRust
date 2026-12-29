@@ -125,7 +125,7 @@ pub(crate) unsafe fn paint(dc: HDC, ink: &mut Ink, r: RECT, kind: u8, t: &Theme,
 unsafe fn paint_clock(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p: &dyn Fn(i32) -> i32, rd: &dyn Fn(i32) -> i32) {
     let hidden = read_opt("topbar-no-clock.txt") != 0;
     let f = clock_format();
-    let show_sec = if f.hour == 0 { winrust_common::reg::get_dword(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowSecondsInSystemClock") == Some(1) } else { f.seconds };
+    let show_sec = super::clock_seconds::on();
     let (now, sys_t, sys_d) = local_clock(show_sec);
     let (top_s, bot_s) = format_clock(f, now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, (&sys_t, &sys_d));
     let pw = if hidden { p(190) } else if f.inline { p(290) } else { p(190) }.min((b.right - b.left) - p(40));

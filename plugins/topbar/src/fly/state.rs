@@ -171,7 +171,7 @@ thread_local! {
     pub(super) static MHEAD_ACT: RefCell<Option<Action>> = const { RefCell::new(None) }; // runs when the menu's header is clicked (#713)
     pub(super) static MBACK: RefCell<Option<Action>> = const { RefCell::new(None) }; // runs when the menu's back button is clicked
     pub(super) static MBACK_NEXT: RefCell<Option<Action>> = const { RefCell::new(None) }; // queued for the next menu() before its first paint
-    pub(super) static PICK_BAR: Cell<Option<HWND>> = const { Cell::new(None) }; // secondary bar hosting the menu being picked from
+    pub(super) static PICK_HOST: Cell<Host> = const { Cell::new(Host::Main) }; // where the menu being picked from hangs
     pub(super) static MPICK: RefCell<Option<Pick>> = const { RefCell::new(None) };
     pub(super) static MCLOSE: RefCell<Option<Pick>> = const { RefCell::new(None) }; // gets the index of a closable row whose × was clicked
     pub(super) static MKEYS: RefCell<(String, Vec<&'static str>)> = const { RefCell::new((String::new(), Vec::new())) };

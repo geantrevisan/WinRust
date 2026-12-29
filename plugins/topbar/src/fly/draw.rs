@@ -115,8 +115,9 @@ pub(super) unsafe fn paint(hw: HWND, k: Kind) {
     if !canvas.resize(wdc, cr.right, cr.bottom, needs_dib) { EndPaint(hw, &ps); return; }
     let (dc, bits) = (canvas.dc, canvas.bits);
     let clean = SaveDC(dc); // a painter may leave a clip or colours behind
-    if k == Kind::Start && !glass {
-        // only what is out of date is drawn: under a moving pointer, a few rows (glass is presented as a whole)
+    if k == Kind::Start && !glass && !crate::paint::see::through() {
+        // only what is out of date is drawn: under a moving pointer, a few rows (glass is presented as a whole). A see-through
+        // panel is sent whole too, and Windows may call none of it visible (an empty rcPaint): Start came up as a black box.
         IntersectClipRect(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right, ps.rcPaint.bottom);
     }
     PatBlt(dc, 0, 0, cr.right, cr.bottom, BLACKNESS); // the smooth corners blend with what is under them

@@ -87,9 +87,9 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             SetCapture(FH.get());
             slide(FLY.get().unwrap_or(Kind::Quick), a, x, rect);
         }
-        Act::WifiMore => detail_header::open_wifi_from_quick(second_bar()),
-        Act::BtMore => detail_header::open_bt_from_quick(second_bar()),
-        Act::WifiBack | Act::BtBack => toggle_on(Kind::Quick, second_bar()),
+        Act::WifiMore => detail_header::open_wifi_from_quick(host()),
+        Act::BtMore => detail_header::open_bt_from_quick(host()),
+        Act::WifiBack | Act::BtBack => toggle_on(Kind::Quick, host()),
         Act::BtSwitch => match BT_ON.get().or_else(crate::quick::bluetooth) {
             Some(on) => {
                 let next = !on;
@@ -248,7 +248,7 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             }
         }
         Act::Mute => toggle_mute(),
-        Act::Mixer => mixer::open(true, second_bar()),
+        Act::Mixer => mixer::open(true, host()),
         Act::Outputs => output_menu(true),
         Act::Menu(i) => pick_menu(i as usize),
         Act::MenuClose(i) => {

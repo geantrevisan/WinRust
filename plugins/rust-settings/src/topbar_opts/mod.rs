@@ -4,7 +4,7 @@
 use super::*;
 use std::path::PathBuf;
 
-pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod notice_ui; mod themes_ui; mod top_ui; mod monitor_ui; pub(crate) mod cards; pub(crate) mod editors;
+pub(crate) mod barmenu_ui; pub(crate) mod corner_ui; mod clock_seconds; mod notice_ui; mod themes_ui; mod top_ui; mod monitor_ui; pub(crate) mod cards; pub(crate) mod editors;
 pub(crate) mod position_ui;
 pub(crate) mod preview;
 mod preview_buttons;
@@ -219,7 +219,7 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
         47 => read_opt("topbar-prtsc-region.txt") == 1,
         49 => read_opt("topbar-shot-no-clipboard.txt") == 0,
         50 => read_opt("topbar-shot-no-file.txt") == 0,
-        53 => clock_format().seconds,
+        53 => clock_seconds::on(),
         54 => clock_format().weekday,
         55 => clock_format().week,
         56 => clock_format().date_first,
@@ -254,10 +254,10 @@ pub(crate) fn toggle_flag(id: u8) {
             write_opt("topbar-shot-no-file.txt", next, 0);
             if next != 0 { write_opt("topbar-shot-no-clipboard.txt", 0, 0); }
         }
-        53..=57 => {
+        53 => clock_seconds::toggle(),
+        54..=57 => {
             let mut f = clock_format();
             match id {
-                53 => f.seconds = !f.seconds,
                 54 => f.weekday = !f.weekday,
                 55 => f.week = !f.week,
                 56 => f.date_first = !f.date_first,

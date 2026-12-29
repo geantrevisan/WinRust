@@ -81,6 +81,7 @@ pub(super) fn rows() -> Vec<Row> {
         ]);
     }
     v.push(sw::<128>(t!("Часы", "Clock", pt: "Relógio", es: "Reloj", zh: "时钟", tw: "時鐘")));
+    v.push(sw::<53>(t!("Секунды на часах", "Seconds on the clock", pt: "Segundos no relógio", es: "Segundos en el reloj", zh: "时钟显示秒数", tw: "時鐘顯示秒數")));
     let [cpu, memory, gpu, disk, traffic] = meter_names();
     v.extend([
         head(t!("Показатели", "Meters", pt: "Medidores", es: "Medidores", zh: "监测", tw: "監測")),

@@ -106,11 +106,11 @@ pub fn mark_menu(on: usize) {
 
 pub(super) fn pick_menu(i: usize) {
     let pick = MPICK.take();
-    PICK_BAR.set(unsafe { second_bar() });
+    PICK_HOST.set(unsafe { host() });
     close();
     MCLOSE.take(); MHEAD_ACT.take(); MBACK.take();
     if let Some(pick) = pick { pick(i); }
-    PICK_BAR.set(None);
+    PICK_HOST.set(Host::Main);
 }
 
 /// What the × of a closable row of the menu just opened does: gets that row's index. The menu closes, nothing is picked.

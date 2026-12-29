@@ -133,6 +133,9 @@ fn main() {
 
         let hi = GetModuleHandleW(null());
         let cls = wide("rs_launcher");
+        if !FindWindowW(cls.as_ptr(), null()).is_null() {
+            return; // already running: the bar, the sign-in entry and the installer may each start it
+        }
         RegisterClassW(&WNDCLASSW {
             style: CS_DROPSHADOW | CS_DBLCLKS,
             lpfnWndProc: Some(wndproc),
@@ -158,12 +161,7 @@ fn main() {
         winrust_common::apps::refresh_if_older(std::time::Duration::ZERO); // read once now: the first search must not wait
         apply_style(main);
 
-        if sync_hotkeys(main, true) == Some(false) {
-            let key = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::SearchOpen).display();
-            let text = winrust_common::tf!("{} занят (запускатель уже работает?)", "{} is taken (is the launcher already running?)", ar: "{} مستخدم (هل المشغّل يعمل بالفعل؟)", ja: "{} は使用中です（ランチャーが既に実行中では？）", pt: "{} está em uso (o iniciador já está em execução?)", zh: "{} 已被占用（启动器是否已在运行？）", es: "{} está ocupado (¿el iniciador ya está en ejecución?)", tw: "{} 已被佔用（啟動器是否已在執行中？）", uk: "{} зайнято (запускач уже працює?)", fr: "{} est déjà pris (le lanceur est-il déjà ouvert ?)", de: "{} ist belegt (läuft der Starter bereits?)", tr: "{} kullanımda (başlatıcı zaten çalışıyor mu?)", pl: "{} jest zajęty (czy launcher już działa?)", key);
-            MessageBoxW(null_mut(), wide(&text).as_ptr(), wide(launcher_title()).as_ptr(), MB_ICONERROR);
-            return;
-        }
+        sync_hotkeys(main, true);
         load_mods(main);
         run_startups(&st(|s| s.mods.clone()));
         // Unified shell/search guard: shares a named mutex with topbar so only one WinEvent hook and 30 s sweep runs.

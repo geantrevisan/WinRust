@@ -1,5 +1,10 @@
 use crate::*;
 
+mod taken;
+
+/// The search shortcut belongs to another program: a stand-in is used, and the timer tries the real one again.
+static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub(crate) const MOD_KEY0: i32 = 100;
 
 pub(crate) static LAST_HOTKEY_SIG: std::sync::Mutex<Option<([u32; 3], bool)>> = std::sync::Mutex::new(None);
@@ -11,43 +16,41 @@ pub(crate) fn launcher_hotkey_sig(table: &winrust_common::shortcuts::Table, bar:
 
 /// (Re)registers the configurable hotkeys (winrust_common::shortcuts): 1 search, 2 Run, 4 search again. Win+key ones are
 /// left to topbar's keyboard hook while it runs (it posts the same WM_HOTKEY).
-/// Returns `None` when the relevant shortcuts and topbar state are unchanged (unless `force`), else `Some(search_open_ok)`.
-pub(crate) unsafe fn sync_hotkeys(h: HWND, force: bool) -> Option<bool> {
+/// Does nothing while the relevant shortcuts and topbar state are unchanged (unless `force`, or the search shortcut was
+/// taken); returns whether it registered. A taken search shortcut gets a stand-in, and the person is told once.
+pub(crate) unsafe fn sync_hotkeys(h: HWND, force: bool) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
     use winrust_common::shortcuts::{self as sc, Action};
     let bar = !FindWindowW(wide("topbar").as_ptr(), null()).is_null();
     let table = sc::snapshot();
     let sig = launcher_hotkey_sig(&table, bar);
     {
         let mut last = LAST_HOTKEY_SIG.lock().unwrap();
-        if !force && *last == Some(sig) {
-            return None;
+        if !force && *last == Some(sig) && !HELD.load(Relaxed) {
+            return false;
         }
         *last = Some(sig);
     }
-    let mut ok = true;
+    HELD.store(false, Relaxed);
     for (id, a) in [(1, Action::SearchOpen), (2, Action::SearchRun), (4, Action::SearchWinS)] {
         UnregisterHotKey(h, id);
         let s = table[a as usize];
         if s.is_none() || (id != 1 && bar && s.mods & sc::MOD_WIN != 0) {
             continue;
         }
-        if RegisterHotKey(h, id, s.mods | MOD_NOREPEAT, s.vk) == 0 && id == 1 {
-            ok = false;
+        let register = |s: sc::Shortcut| RegisterHotKey(h, id, s.mods | MOD_NOREPEAT, s.vk) != 0;
+        // the bar's hook passes a Win shortcut on, whoever else asked Windows for it
+        if !register(s) && id == 1 && !(bar && s.mods & sc::MOD_WIN != 0) {
+            HELD.store(true, Relaxed);
+            taken::tell(taken::stand_in(&table, register));
         }
     }
-    Some(ok)
+    true
 }
 
 pub(crate) unsafe fn reload_hotkeys(h: HWND) {
     winrust_common::shortcuts::reload();
-    if let Some(ok) = sync_hotkeys(h, false) {
-        if !ok {
-            let key = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::SearchOpen).display();
-            std::thread::spawn(move || {
-                let text = winrust_common::tf!("Горячая клавиша {} занята другой программой", "Shortcut {} is already in use by another program", ar: "الاختصار {} قيد الاستخدام بالفعل من برنامج آخر", ja: "ショートカット {} は他のプログラムで使用中です", pt: "O atalho {} já está em uso por outro programa", zh: "快捷键 {} 已被其他程序占用", es: "El atajo {} ya lo usa otro programa", tw: "快速鍵 {} 已被其他程式使用", uk: "Гаряча клавіша {} зайнята іншою програмою", fr: "Le raccourci {} est déjà utilisé par un autre programme", de: "Das Tastenkürzel {} wird bereits von einem anderen Programm verwendet", tr: "{} kısayolu başka bir program tarafından kullanılıyor", pl: "Skrót {} jest już używany przez inny program", key);
-                MessageBoxW(null_mut(), wide(&text).as_ptr(), wide(launcher_title()).as_ptr(), MB_ICONERROR);
-            });
-        }
+    if sync_hotkeys(h, false) {
         InvalidateRect(h, null(), 0);
     }
 }

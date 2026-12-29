@@ -43,9 +43,9 @@ thread_local! {
 }
 
 /// Opens the Volume Mixer flyout (`back`: show the back arrow returning to Quick Settings).
-pub(in crate::fly) unsafe fn open(back: bool, bar: Option<HWND>) {
+pub(in crate::fly) unsafe fn open(back: bool, at: Host) {
     MIXER_BACK_NEXT.set(back);
-    toggle_on(Kind::Mixer, bar);
+    toggle_on(Kind::Mixer, at);
 }
 
 /// Initializes mixer state when `Kind::Mixer` opens.
@@ -203,7 +203,7 @@ pub(in crate::fly) fn step_app(id: u64, delta: i32) -> bool {
 pub(in crate::fly) unsafe fn handle_act(a: Act, rect: RECT, x: i32) -> bool {
     match a {
         Act::MixerBack => {
-            toggle_on(Kind::Quick, second_bar());
+            toggle_on(Kind::Quick, host());
             true
         }
         Act::MixerOutputs => {
@@ -282,7 +282,7 @@ pub(in crate::fly) unsafe fn touch_pan(hw: HWND, lp: LPARAM) -> bool {
 /// Esc returns to Quick Settings when opened from it; otherwise lets the caller close the flyout.
 pub(in crate::fly) unsafe fn on_escape() -> bool {
     if MIXER_BACK.get() {
-        toggle_on(Kind::Quick, second_bar());
+        toggle_on(Kind::Quick, host());
         return true;
     }
     false

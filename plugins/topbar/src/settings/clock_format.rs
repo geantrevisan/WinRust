@@ -125,7 +125,7 @@ pub(crate) fn toggle_seconds() {
 }
 
 pub(crate) fn seconds() -> bool {
-    if custom_time() { CURRENT.get().seconds } else { SHOW_SECONDS.get() }
+    if custom_time() { CURRENT.get().seconds } else if mac() { i18n::style::glass_cfg().seconds } else { SHOW_SECONDS.get() }
 }
 
 pub(super) fn label() -> &'static str {

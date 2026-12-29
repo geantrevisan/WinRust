@@ -5,16 +5,36 @@ use super::*;
 
 struct Shown { canvas: crate::surface::Surface, size: (i32, i32), level: u8 }
 
-thread_local! { static SHOWN: RefCell<HashMap<isize, Shown>> = RefCell::default(); }
+thread_local! {
+    static SHOWN: RefCell<HashMap<isize, Shown>> = RefCell::default();
+    static REFUSED: Cell<bool> = const { Cell::new(false) }; // Windows did not take such a picture: panels are solid until the next start
+}
 
 /// An opacity option as a percent: 0 is "not set", the rest is the percent and one.
 pub(crate) fn percent(o: Opt) -> Option<u8> {
     crate::island::decode_island_opacity(opt(o))
 }
 
+#[cfg(test)]
+thread_local! { pub(crate) static TRY: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) }; }
+
+/// What the window shows now: its size and its premultiplied pixels.
+#[cfg(test)]
+pub(crate) unsafe fn picture(hwnd: HWND) -> Option<((i32, i32), Vec<u32>)> {
+    SHOWN.with_borrow(|all| all.get(&(hwnd as isize)).filter(|s| s.size.0 > 0)
+        .map(|s| (s.size, std::slice::from_raw_parts(s.canvas.bits, (s.size.0 * s.size.1) as usize).to_vec())))
+}
+
 /// The alpha of the panels' background; 255 paints them the plain way.
 pub(crate) fn panel_alpha() -> u8 {
+    #[cfg(test)]
+    if let Some(a) = TRY.get() { return a; }
     percent(Opt::PanelOpacity).map_or(255, surface::bar_alpha_of)
+}
+
+/// Whether panels are shown with an alpha of their own, each as a whole picture.
+pub(crate) fn through() -> bool {
+    panel_alpha() < 255 && !REFUSED.get() && !winrust_common::style::style().glass()
 }
 
 fn scaled(c: u32, a: u32) -> u32 {
@@ -69,17 +89,23 @@ pub(crate) unsafe fn show(hwnd: HWND, w: i32, h: i32, draw: impl FnOnce(HDC, &mu
 /// The last step of a panel's paint: its picture in `dc` goes to the window.
 pub(crate) unsafe fn blit(hwnd: HWND, wdc: HDC, dc: HDC, w: i32, h: i32) {
     let a = panel_alpha();
-    if a == 255 || winrust_common::style::style().glass() {
+    if !through() {
         if forget(hwnd) { surface::layer(hwnd, false); }
         BitBlt(wdc, 0, 0, w, h, dc, 0, 0, SRCCOPY);
         return;
     }
     let bg = dib(pal().bg);
-    show(hwnd, w, h, |to, px| {
+    let taken = show(hwnd, w, h, |to, px| {
         BitBlt(to, 0, 0, w, h, dc, 0, 0, SRCCOPY);
         GdiFlush();
         px.iter_mut().for_each(|p| *p = veil(*p & 0xFF_FFFF, bg, a));
     });
+    if !taken {
+        // solid is better than a panel that never comes: the window goes back to the plain way and is painted again
+        REFUSED.set(true);
+        forget(hwnd);
+        surface::layer(hwnd, false);
+    }
 }
 
 /// Whether the window shows pixels with an alpha of their own.
@@ -95,7 +121,7 @@ pub(crate) fn forget(hwnd: HWND) -> bool {
 /// How much of a panel is there while it opens and closes, 0 to 1.
 pub(crate) unsafe fn fade(hwnd: HWND, progress: f32) {
     let level = atmosphere::fade(progress);
-    if panel_alpha() == 255 || winrust_common::style::style().glass() {
+    if !through() {
         SetLayeredWindowAttributes(hwnd, 0, level, LWA_ALPHA);
         return;
     }

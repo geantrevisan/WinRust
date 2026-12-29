@@ -37,6 +37,12 @@ pub(super) fn week_rule() -> week::Rule {
 
 pub(super) fn toggle_seconds() {
     if settings::clock_format::custom_time() { return settings::clock_format::toggle_seconds(); }
+    if mac() {
+        let mut cfg = i18n::style::glass_cfg();
+        cfg.seconds = !cfg.seconds;
+        let _ = i18n::style::save_glass(&cfg);
+        return unsafe { relook(true) };
+    }
     let show = !SHOW_SECONDS.get();
     if winrust_common::reg::set_dword(ADVANCED, SECONDS, u32::from(show)) {
         SHOW_SECONDS.set(show);

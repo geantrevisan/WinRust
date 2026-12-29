@@ -280,7 +280,8 @@ unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     let old = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| vals[i].swap(next[i], Relaxed));
     let diff = |o: Opt| old[o as usize] != next[o as usize];
     let clock_changed = settings::clock_format::reload();
-    if clock_changed { clear_clock_prefs(); }
+    clear_clock_prefs(); // seconds may have been switched in Windows' own setting
+    let secs = SHOW_SECONDS.get(); clock_prefs(); let clock_changed = clock_changed || secs != SHOW_SECONDS.get();
     snap::reload_stick(); tiler::reload(); reload_corner(); menubar::reload_order();
     if diff(Opt::Attention) { PostMessageW(hwnd, ATTENTION_CHANGED, 0, 0); }
     if diff(Opt::DimIdle) || diff(Opt::DimStrength) || diff(Opt::DimDelay) { PostMessageW(hwnd, DIM_CHANGED, 0, 0); }

@@ -32,7 +32,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `events.rs` | window events and the keyboard hook helpers. |
 | `file_manager.rs` | The old File Explorer shortcut and the default Rust shortcut are aliases only while Rust Explorer handles fold |
 | `fit.rs` | how long the bar must be to fit its buttons (pure, tested) |
-| `fly/mod.rs` | Own flyouts instead of the stock Windows ones: Start, Wi-Fi, volume, battery, calendar (`state.rs`, `sync.rs`, `layout.rs`, `pos.rs`, `panel.rs`, `open.rs`, `actions.rs`, `actions_panel.rs`, `wheel.rs`, `wnd.rs`, `wnd_mouse.rs`, `wnd_key.rs`). |
+| `fly/mod.rs` | Own flyouts instead of the stock Windows ones: Start, Wi-Fi, volume, battery, calendar (`state.rs`, `sync.rs`, `layout.rs`, `pos.rs`, `host.rs` (a panel opened from another one hangs where that one did), `panel.rs`, `open.rs`, `actions.rs`, `actions_panel.rs`, `wheel.rs`, `wnd.rs`, `wnd_mouse.rs`, `wnd_key.rs`). |
 | `fly/appicons.rs` | loading icons of the Start list in the background. |
 | `fly/cal_keys.rs` | the arrows, PageUp, PageDown and Home in the calendar. |
 | `fly/cal_wheel.rs` | the wheel over the month: the month before or after. |
@@ -73,7 +73,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `mac/system.rs` | macOS dock welcome page, user avatar, DIB helper, and update-aware power actions. |
 | `buttons/corner.rs` | The order of the groups and symbols in the corner by the clock, and dragging them (file format: `common/src/corner.rs`). |
 | `menubar/` | The optional menu bar at the top of the screen: `model`/`appmenus` (what it shows, the front program's own menus), `menus`, `wnd`, `draw`, `skin` (its macOS look), `meters/` (CPU, memory, GPU, disk, network and the panel with the programs that use them), `meter_menu` (how a meter looks). Safe look: `topbar --preview menubar <hwnd>`. |
-| `paint/see.rs` | How much shows through panels, menus and tips. Oxid has its own glass and ignores it. |
+| `paint/see.rs` | How much shows through panels, menus and tips. Oxid has its own glass and ignores it. Such a panel is sent whole: never clip its picture to `rcPaint`, which Windows may give empty. |
 | `search_with.rs` | What Search opens: our card, the file manager's search (`rust-explorer --find`), Start or Windows' own. |
 | `settings/rows_strip.rs` | Bar settings rows of the menu bar, the search choice, the place of notifications and the opacities. |
 | `notify_ui/` | The notification cards: `queue` (which show), `place` (where), `anim`/`spring`, `card`/`draw`, `input`, `reply` (the app's buttons, the field to write in, who wrote), `swipe` (a card dragged sideways past half is dismissed). |

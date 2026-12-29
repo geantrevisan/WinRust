@@ -92,38 +92,6 @@ pub(crate) fn move_to_bar(k: Kind, bar: HWND, top: bool) {
     }
 }
 
-/// The bar of the other monitor the open panel is on, None on the main bar's monitor.
-pub(super) unsafe fn second_bar() -> Option<HWND> {
-    let hw = FH.get();
-    if hw.is_null() { return None; }
-    let monitor = |w| MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-    let here = monitor(hw);
-    crate::second::bars().into_iter().map(|(bar, _)| bar).find(|&bar| monitor(bar) == here)
-}
-
-/// `toggle` for a panel that another one leads to: it opens over the `bar` that one was on.
-pub(super) unsafe fn toggle_on(k: Kind, bar: Option<HWND>) {
-    toggle(k);
-    if let Some(bar) = bar {
-        move_to_bar(k, bar, crate::at_top());
-    }
-}
-
-/// The menu of a tile, at the pointer, on the monitor of the panel the tile is in.
-pub(super) unsafe fn tile_menu(head: Option<(HICON, &'static str, String, String)>, items: Vec<MItem>, pick: impl FnOnce(usize) + 'static) {
-    let bar = second_bar();
-    let mut pt: POINT = zeroed();
-    match bar {
-        Some(bar) => _ = crate::second::at_monitor(bar, || GetCursorPos(&mut pt)),
-        None => _ = GetCursorPos(&mut pt),
-    }
-    let anchor = if vert() { pt.y } else { pt.x };
-    menu(anchor, head, items, pick);
-    if let Some(bar) = bar {
-        move_menu(anchor, bar, crate::at_top());
-    }
-}
-
 /// Maps a coordinate from `[from_lo, from_hi)` onto `[to_lo, to_hi)`.
 /// Translates system-DPI coordinates from the main bar into per-monitor-V2 physical pixels after a display-scale change.
 pub(super) fn map_coord(v: i32, from_lo: i32, from_hi: i32, to_lo: i32, to_hi: i32) -> i32 {
@@ -143,7 +111,7 @@ pub(super) unsafe fn at_main_bar<R>(f: impl FnOnce([i32; 4], [i32; 4]) -> R) -> 
     let bar_hw = crate::BAR.load(Relaxed) as HWND;
     let ctx = SetThreadDpiAwarenessContext(-4isize as _); // PER_MONITOR_AWARE_V2
     // not MonitorFromWindow(bar): an auto-hidden bar waits past its monitor's edge, which may be on another monitor
-    let hmon = if !bar_hw.is_null() && IsWindow(bar_hw) != 0 {
+    let hmon = if (!bar_hw.is_null() && IsWindow(bar_hw) != 0) || PREVIEW.load(Relaxed) {
         crate::barmon::hmon()
     } else {
         MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
@@ -232,9 +200,8 @@ pub(crate) fn move_menu(cx: i32, bar: HWND, top: bool) {
     }
 }
 
-/// Moves the panel just opened so that it hangs from `top` (screen px) with its left edge at `x`, or its right edge there:
-/// what the menu bar at the top of the screen opens.
-pub(crate) fn drop_from(x: i32, top: i32, right: bool) {
+/// Places the open panel under the menu bar (`host::drop_from`).
+pub(super) fn hang(x: i32, top: i32, right: bool) {
     let Some(k) = FLY.get() else { return };
     unsafe {
         at_main_bar(|mon, sys_mon| {

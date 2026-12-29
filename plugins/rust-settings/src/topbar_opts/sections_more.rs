@@ -1,6 +1,6 @@
 //! Remaining Topbar page sections: buttons, widgets, windows/notifications, screenshots, clock, and links.
 
-use super::{clock_format, read_opt, sections::{ch, ch_h, preview_pair, sw, sw_h}};
+use super::{read_opt, sections::{ch, ch_h, preview_pair, sw, sw_h}};
 use crate::*;
 
 pub(super) fn rows_for(view: super::cards::TopbarView) -> Vec<Row> {
@@ -189,11 +189,7 @@ fn clock_rows() -> Vec<Row> {
             t!("Календарь и уведомления всё равно доступны по Win+N", "Calendar & notifications remain available via Win+N", ar: "يبقى التقويم والإشعارات متاحين عبر Win+N", zh: "仍可通过 Win+N 打开日历和通知", tw: "仍可透過 Win+N 開啟行事曆與通知", es: "Calendario y notificaciones siguen disponibles con Win+N", ja: "カレンダーと通知は Win+N から開けます", pt: "Calendário e notificações seguem disponíveis via Win+N", uk: "Календар і сповіщення доступні через Win+N", fr: "Le calendrier et les notifications restent accessibles avec Win+N", de: "Kalender und Benachrichtigungen bleiben über Win+N erreichbar", tr: "Takvim ve bildirimler Win+N ile açılmaya devam eder", pl: "Kalendarz i powiadomienia nadal dostępne przez Win+N")),
         ch::<24>(t!("Время", "Time", ar: "الوقت", tw: "時間", zh: "时间", ja: "時刻", es: "Hora", pt: "Hora", uk: "Час", fr: "Heure", de: "Zeit", tr: "Zaman", pl: "Czas")),
         ch::<25>(t!("Дата", "Date", ar: "التاريخ", tw: "日期", zh: "日期", ja: "日付", es: "Fecha", pt: "Data", uk: "Дата", fr: "Date", de: "Datum", tr: "Tarih", pl: "Data")),
-    ]);
-    if clock_format().hour != 0 {
-        v.push(sw::<53>(t!("Секунды", "Seconds", ar: "الثواني", tw: "顯示秒數", zh: "显示秒数", ja: "秒を表示", es: "Segundos", pt: "Segundos", uk: "Секунди", fr: "Secondes", de: "Sekunden", tr: "Saniye", pl: "Sekundy")));
-    }
-    v.extend([
+        sw::<53>(t!("Секунды", "Seconds", ar: "الثواني", tw: "顯示秒數", zh: "显示秒数", ja: "秒を表示", es: "Segundos", pt: "Segundos", uk: "Секунди", fr: "Secondes", de: "Sekunden", tr: "Saniye", pl: "Sekundy")),
         sw::<54>(t!("День недели", "Weekday", ar: "يوم الأسبوع", tw: "顯示星期", zh: "显示星期", ja: "曜日", es: "Día de la semana", pt: "Dia da semana", uk: "День тижня", fr: "Jour de la semaine", de: "Wochentag", tr: "Haftanın günü", pl: "Dzień tygodnia")),
         sw::<55>(t!("Номер недели", "Week number", ar: "رقم الأسبوع", tw: "顯示週數", zh: "显示周数", ja: "週番号", es: "Número de semana", pt: "Número da semana", uk: "Номер тижня", fr: "Numéro de semaine", de: "Kalenderwoche", tr: "Hafta numarası", pl: "Numer tygodnia")),
         sw_h::<56>(t!("Сначала дата", "Date first", ar: "التاريخ أولًا", tw: "日期在前", zh: "日期在前", ja: "日付を先に表示", es: "Fecha primero", pt: "Data primeiro", uk: "Спочатку дата", fr: "Date en premier", de: "Datum zuerst", tr: "Önce tarih", pl: "Najpierw data"),

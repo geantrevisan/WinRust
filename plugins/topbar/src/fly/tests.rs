@@ -78,7 +78,7 @@ mod group_tests {
 }
 
 #[cfg(test)]
-mod fly_tests {
+pub(super) mod fly_tests {
     #[test]
     fn flyout_timer_ids_are_distinct() {
         let mut ids = [1, 2, 3, 6, super::ICON_TIMER, super::RECLAIM_TIMER, super::CARET_TIMER_ID];
@@ -289,7 +289,7 @@ mod fly_tests {
     /// The Win button always opens Start: a press right after a close is not dropped, and a state left saying "open" with no
     /// window behind it (CreateWindowExW failed) does not turn the button into a close-only no-op.
     // Both live Start-panel tests share process-global START_HW and Win32 foreground state.
-    static START_PANEL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    pub(in crate::fly) static START_PANEL_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn win_button_always_opens_start() {
@@ -426,6 +426,37 @@ mod fly_tests {
             proc(hw, wnd::FLY_DISMISS, 0, 0);
             assert!(!is_open(Kind::Start) && start_hwnd().is_null(), "FLY_DISMISS must close Start and clear START_HW");
             close_now();
+        }
+    }
+
+    /// A panel with a see-through background is sent to the screen whole, while Start draws only what is out of date: once
+    /// the shared picture was let go (another panel closed), the rest of Start must not turn into an empty dark box.
+    #[test]
+    fn see_through_start_stays_whole_when_a_part_of_it_is_drawn_again() {
+        let _guard = START_PANEL_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        use crate::paint::see;
+        unsafe {
+            SetProcessDPIAware();
+            init(GetModuleHandleW(null()));
+            see::TRY.set(Some(150));
+            toggle(Kind::Start);
+            let hw = FH.get();
+            assert!(is_open(Kind::Start));
+            if !super::fly_glass(Kind::Start) {
+                let ((w, h), before) = see::picture(hw).expect("Start is shown before the message loop goes on");
+                let black = |px: &[u32]| px.iter().filter(|&&p| p & 0xFF_FFFF == 0).count();
+                assert!(black(&before) < (w * h / 10) as usize, "Start came up empty: {} black pixels", black(&before));
+                super::draw::release_canvas();
+                let part = super::RECT { left: 0, top: h - 8, right: 8, bottom: h };
+                super::InvalidateRect(hw, &part, 0);
+                super::UpdateWindow(hw);
+                let (size, after) = see::picture(hw).unwrap();
+                assert_eq!(size, (w, h));
+                let lost = before.iter().zip(&after).filter(|(b, a)| b != a).count();
+                assert!(lost < (w * h / 10) as usize, "{lost} of {} pixels changed", w * h);
+            }
+            close_now();
+            see::TRY.set(None);
         }
     }
 

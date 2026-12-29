@@ -32,7 +32,7 @@ documented Win32 or WinRT calls only: no `reg.exe`, no shell, no strings run as 
 | `wall/` (`mod`, `link`, `address`, `download`, `image`) | a solid color as the wallpaper and keeping a picture as the wallpaper; the rows for wallpaper sites and a copied link; which addresses may be opened; the download (WinINet); whether the picture is complete |
 | `backdrop.rs` | the desktop picture, on every display or on one |
 | `live/` (`mod`, `engine`, `grid`, `remove`) | local video wallpapers and Wallpaper Engine Workshop integration (played by `plugins/rs-wallpaper`) |
-| `topbar_opts/` (`mod`, `cards`, `sections`, `sections_more`, `corner_ui`, `notice_ui`, `themes_ui` (ready themes, transparency, the file manager's look), `top_ui` (the menu bar and its meters), `editors`, ...) | the Taskbar page: its cards, their rows, the corner by the clock, notifications, and the choices behind the ids |
+| `topbar_opts/` (`mod`, `cards`, `sections`, `sections_more`, `corner_ui`, `notice_ui`, `themes_ui` (ready themes, transparency, the file manager's look), `top_ui` (the menu bar and its meters), `clock_seconds`, `editors`, ...) | the Taskbar page: its cards, their rows, the corner by the clock, notifications, and the choices behind the ids |
 | `ext/` (`mod`, `proxy_vpn`, `cleanup`, `night`, `apps`, `app_sizes`), `menu.rs` | proxy, VPN, disk cleanup, night light, installed apps and sizes; right-click menu extensions |
 
 A frame draws its shapes first and all its texts in one pass at the end (`Ink`): every Direct2D pass copies the whole window, so

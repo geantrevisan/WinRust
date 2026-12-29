@@ -43,8 +43,8 @@ impl Buttons {
         }
     }
 
-    /// No file or an unknown word: those of the look.
-    fn parse(s: &str) -> Buttons { BUTTONS.into_iter().find(|b| b.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Buttons::Look) }
+    /// No file or an unknown word: the usual ones of Windows, whatever the look; the others are for who picks them.
+    fn parse(s: &str) -> Buttons { BUTTONS.into_iter().find(|b| b.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Buttons::Windows) }
 }
 
 fn dir() -> PathBuf { PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("WinRust") }
@@ -76,7 +76,7 @@ mod tests {
         for l in LOOKS { assert_eq!(Look::parse(l.name()), l); }
         assert_eq!((Look::parse(""), Look::parse(" GNOME\n"), Look::parse("amiga")), (Look::Mac, Look::Gnome, Look::Mac));
         for b in BUTTONS { assert_eq!(Buttons::parse(b.name()), b); }
-        assert_eq!((Buttons::parse(""), Buttons::parse("Windows\r\n")), (Buttons::Look, Buttons::Windows));
+        assert_eq!((Buttons::parse(""), Buttons::parse("MAC\r\n")), (Buttons::Windows, Buttons::Mac));
         let d = std::env::temp_dir().join(format!("winrust-look-test-{}", std::process::id()));
         assert_eq!(opacity_in(&d), 100);
         for (text, want) in [("85", 85), ("3", 100), ("abc", 100)] {

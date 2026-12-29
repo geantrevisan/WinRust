@@ -39,6 +39,7 @@ const APPS_REFRESH_MS: u64 = 15_000;
 
 fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: bool, old: HWND) {
     let _old = ReplaceGuard(old);
+    let activate = activate && !(PREVIEW.load(Relaxed) && std::env::var_os("WINRUST_PREVIEW_NO_FOCUS").is_some()); // scripts: the person goes on typing
     // The panel counts as open only while its window is alive: Alt+F4 (or anything else destroying the window behind our
     // back) leaves the state saying "open", and then every Win press would only "close" a dead window and never open a new
     // one — the button looks dead until the bar restarts.
@@ -233,7 +234,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             enqueue_missing_icons();
             T0.set(now_ms()); // start the fade with the complete list
         }
-        if k == Kind::Start || k == Kind::Tools || glass {
+        if k == Kind::Start || k == Kind::Tools || glass || crate::paint::see::through() {
             // The fade changes only opacity and position. Draw Start before it begins.
             // Glass: a layered window gets no paint message for being shown, so every panel but Start stayed empty
             // until its once-a-second refresh came round: up to a second of nothing after the click.
