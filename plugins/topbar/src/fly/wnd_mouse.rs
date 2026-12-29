@@ -26,6 +26,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
             if start_bar::drag(hw, y, wp & 1 != 0) {
                 return 0;
             }
+            if k == Kind::Cal && note_drag::moved(hw, x, y, wp & 1 != 0) { return 0; }
             handle_group_rename_move(hw, wp, x);
             if let Some((t, down, _)) = TILE_GRAB.get() {
                 TILE_GRAB.set(Some((t, down, (x, y))));
@@ -96,7 +97,9 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                 CTX.set(None); // a click beside the open menu only closes it
             } else if let Some((rc, a)) = hit {
                 // a tile acts when the button comes up: until then it may be a drag
-                if let Act::Tile(i) = a {
+                if k == Kind::Cal && note_drag::press(hw, a, x) {
+                    return 0;
+                } else if let Act::Tile(i) = a {
                     TILE_GRAB.set(Some((i, (x, y), (x, y))));
                     SetCapture(hw);
                 } else if a == Act::StartScroll {
@@ -186,6 +189,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                 if letter { OVER.set(act_at(k, x, y).map(|(_, a)| a)); }
                 return 0;
             }
+            if note_drag::release(hw, x, y) { return 0; }
             end_group_rename_drag();
             if let Some(d) = PIN_DRAG.take() {
                 finish_pin_drag(hw, d, x, y);

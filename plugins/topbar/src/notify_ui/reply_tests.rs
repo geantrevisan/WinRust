@@ -20,6 +20,24 @@ fn a_card_offers_what_the_app_offers_and_nothing_else() {
 }
 
 #[test]
+fn a_card_closed_before_its_buttons_came_stays_closed() {
+    let (now, mut closed) = (Instant::now(), Closed::default());
+    closed.add(&card(None), now);
+    assert!(!closed.take("Bia", "Tudo bem?", now));
+    assert!(closed.take("Ana", "Tudo bem?", now + Duration::from_secs(6)));
+    assert!(!closed.take("Ana", "Tudo bem?", now + Duration::from_secs(7)), "the same words said again are new");
+    closed.add(&card(None), now);
+    assert!(!closed.take("Ana", "Tudo bem?", now + Duration::from_secs(31)));
+}
+
+#[test]
+fn a_card_answered_does_not_come_back_under_the_pointer() {
+    let mut c = card(Some(ask("", false)));
+    change_card(&mut c, Change::Done);
+    assert!(c.leaving && c.closed);
+}
+
+#[test]
 fn the_field_and_its_button_fill_a_row_of_their_own() {
     let (rows, n) = layout_button_rows(300, &[(CardAction::Write, 60), (CardAction::Send, 40), (CardAction::Press(0), 40)], 1.0);
     assert_eq!(n, 2);

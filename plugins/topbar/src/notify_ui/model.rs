@@ -81,6 +81,7 @@ pub(crate) struct ToastCard {
     pub(crate) timeout_ms: u64,
     pub(crate) remaining_ms: f32,
     pub(crate) leaving: bool,
+    pub(crate) closed: bool, // sent away by hand or done with: the pointer over it does not bring it back
     pub(crate) hovered: bool,
     pub(crate) feedback: Option<String>,
     pub(crate) ask: Option<Ask>,
@@ -91,7 +92,12 @@ pub(crate) struct ToastCard {
 impl ToastCard {
     pub(crate) fn new(source: ToastSource, app: String, title: String, body: String, time: String, timeout_ms: u64) -> Self {
         let timeout_ms = timeout_ms.max(1000);
-        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, hovered: false, feedback: None, ask: None, picture: None, through: false }
+        Self { uid: 0, source, app, title, body, time, expanded: false, timeout_ms, remaining_ms: timeout_ms as f32, leaving: false, closed: false, hovered: false, feedback: None, ask: None, picture: None, through: false }
+    }
+
+    /// It goes and stays away. A card whose time ran out goes too, but the pointer can still catch that one.
+    pub(crate) fn close(&mut self) {
+        (self.leaving, self.closed, self.hovered) = (true, true, false);
     }
 
     /// Its time does not run: the pointer is on it, or it can still be answered (Windows decides how long).

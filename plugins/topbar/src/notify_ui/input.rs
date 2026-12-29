@@ -34,6 +34,17 @@ pub(super) fn match_press_release(down: Option<PressTarget>, up: Option<PressTar
     }
 }
 
+/// What the button came up on. Cards slide while others come and go: a pointer that stayed where it was still means what it
+/// pressed, whatever has moved under it since.
+pub(super) fn release_target(down: Option<PressTarget>, at: (i32, i32), up: (i32, i32), near: i32, there: impl FnOnce() -> Option<PressTarget>) -> Option<PressTarget> {
+    if down.is_some() && (up.0 - at.0).abs() < near && (up.1 - at.1).abs() < near { down } else { there() }
+}
+
+/// How far a held card is moved before it is no click any more: a hand shakes on a button.
+fn drag_start(target: Option<PressTarget>, scale: f32) -> f32 {
+    if matches!(target, Some(PressTarget::CardBtn(..))) { 14.0 * scale } else { 6.0 * scale }
+}
+
 /// Pure policy for app notification clicks: dismiss only on confirmed activation, otherwise retain (and expand if clipped).
 pub(super) fn app_activation_outcome(activated: bool, can_expand: bool, expanded: bool) -> AppOutcome {
     if activated {
@@ -93,7 +104,7 @@ unsafe fn hit_test(sx: i32, sy: i32) -> (Option<u64>, Option<(u64, CardAction)>,
                 ShapeFrame { shape: slot.target_shape, opacity: 1.0, content_alpha: 1.0 },
                 |a| h.swipe.place(c.uid, a.sample(now), now),
             );
-            if h.swipe.is_out(c.uid) { continue; }
+            if h.swipe.is_out(c.uid) || c.closed { continue; }
             if hover_uid.is_none() && pointer_in_frame(frame, sx, sy) {
                 hover_uid = Some(c.uid);
             }
@@ -217,6 +228,30 @@ unsafe fn card_menu(hwnd: HWND, pt: POINT) {
     if let Some((id, app, title)) = card.filter(|c| !c.0.is_empty()) { notice::menu(hwnd, &id, &app, &title); }
 }
 
+/// The left button came up at `pt` (on the screen): the end of a drag, or a click.
+unsafe fn released(hwnd: HWND, pt: POINT) -> LRESULT {
+    let (now, reduced, scale) = (Instant::now(), !winrust_common::motion::enabled(), SCALE.get().max(0.5));
+    let (down, at, thrown) = HOST.with_borrow_mut(|h| {
+        let w = h.last_layout.as_ref().and_then(|l| l.cards.first()).map_or(1.0, |c| c.target_shape.w);
+        (h.pressed.take(), h.pressed_at, h.swipe.release(pt.x, w, scale, now, reduced))
+    });
+    if GetCapture() == hwnd { ReleaseCapture(); } // clears the hover too: the next move sets it again
+    if let Some((uid, out)) = thrown {
+        if out { super::reply::close_uid(uid); HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); }
+        tick_and_render(hwnd);
+        return 0;
+    }
+    let up = release_target(down, at, (pt.x, pt.y), (6.0 * scale) as i32, || press_target_at(pt.x, pt.y));
+    match match_press_release(down, up) {
+        Some(PressTarget::ClearAll) => super::api::clear_all(),
+        Some(PressTarget::CardBtn(uid, act)) => dispatch_action(hwnd, uid, act),
+        Some(PressTarget::CardBody(uid)) => dispatch_action(hwnd, uid, CardAction::OpenCard),
+        None if down.is_some() => tick_and_render(hwnd),
+        None => {}
+    }
+    0
+}
+
 pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_MOUSEACTIVATE => MA_NOACTIVATE as isize,
@@ -224,7 +259,8 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
             ClientToScreen(hwnd, &mut pt);
             let now = Instant::now();
-            if HOST.with_borrow_mut(|h| { let on = h.swipe.drag(pt.x, SCALE.get().max(0.5), now); if on { h.pressed = None; } on }) {
+            if wp & 1 /* MK_LBUTTON */ == 0 && HOST.with_borrow(|h| h.swipe.holding()) { return released(hwnd, pt); } // the button came up unseen
+            if HOST.with_borrow_mut(|h| { let on = h.swipe.drag(pt.x, now); if on { h.pressed = None; } on }) {
                 tick_and_render(hwnd);
                 return 0;
             }
@@ -250,7 +286,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         WM_MOUSELEAVE | WM_CANCELMODE | WM_CAPTURECHANGED => {
             let now = Instant::now();
             HOST.with_borrow_mut(|h| {
-                h.swipe.release(f32::MAX, now, false); // taken away from the pointer: back to its place
+                h.swipe.cancel(now);
                 h.flush_elapsed(now);
                 (h.tracking, h.hover_uid, h.hot, h.pressed, h.chip_hot) = (false, None, None, None, false);
                 h.queue.set_hover(None);
@@ -261,38 +297,26 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
         WM_LBUTTONDOWN => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
             ClientToScreen(hwnd, &mut pt);
+            let (hover, hot, chip_hot) = hit_test(pt.x, pt.y);
+            let now = Instant::now();
+            HOST.with_borrow_mut(|h| { // the card under the hand waits, also when its time was just over
+                h.flush_elapsed(now);
+                h.queue.set_hover(hover);
+                (h.hover_uid, h.hot, h.chip_hot) = (hover, hot, chip_hot);
+            });
             let target = press_target_at(pt.x, pt.y);
-            let changed = HOST.with_borrow_mut(|h| { let prev = h.pressed; h.pressed = target; prev != h.pressed });
-            if let Some(PressTarget::CardBody(uid) | PressTarget::CardBtn(uid, _)) = target {
-                HOST.with_borrow_mut(|h| h.swipe.press(uid, pt.x, Instant::now()));
-                SetCapture(hwnd);
-            }
-            if changed { tick_and_render(hwnd); }
+            HOST.with_borrow_mut(|h| {
+                (h.pressed, h.pressed_at) = (target, (pt.x, pt.y));
+                if let Some(uid) = hover { h.swipe.press(uid, pt.x, drag_start(target, SCALE.get().max(0.5)), now); }
+            });
+            if hover.is_some() { SetCapture(hwnd); }
+            tick_and_render(hwnd);
             0
         }
         WM_LBUTTONUP => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };
             ClientToScreen(hwnd, &mut pt);
-            let (now, reduced) = (Instant::now(), !winrust_common::motion::enabled());
-            let (down, thrown) = HOST.with_borrow_mut(|h| {
-                let w = h.last_layout.as_ref().and_then(|l| l.cards.first()).map_or(1.0, |c| c.target_shape.w);
-                (h.pressed.take(), h.swipe.release(w, now, reduced))
-            });
-            if GetCapture() == hwnd { ReleaseCapture(); } // clears the hover too: the next move sets it again
-            if let Some((uid, out)) = thrown {
-                if out { super::reply::close_uid(uid); HOST.with_borrow_mut(|h| { h.queue.begin_dismiss(uid); h.dirty = true; }); }
-                tick_and_render(hwnd);
-                return 0;
-            }
-            let up = press_target_at(pt.x, pt.y);
-            match match_press_release(down, up) {
-                Some(PressTarget::ClearAll) => super::api::clear_all(),
-                Some(PressTarget::CardBtn(uid, act)) => dispatch_action(hwnd, uid, act),
-                Some(PressTarget::CardBody(uid)) => dispatch_action(hwnd, uid, CardAction::OpenCard),
-                None if down.is_some() => tick_and_render(hwnd),
-                None => {}
-            }
-            0
+            released(hwnd, pt)
         }
         WM_RBUTTONUP => {
             let mut pt = POINT { x: (lp as usize & 0xFFFF) as u16 as i16 as i32, y: ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32 };

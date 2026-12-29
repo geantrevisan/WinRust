@@ -10,6 +10,7 @@ use super::place::s;
 use super::wnd::{HOST, tick_and_render};
 use crate::native_toast::{self, Act, Change};
 use winrust_common::style::mix;
+use std::time::{Duration, Instant};
 
 const LEFT_MS: f32 = 1500.0; // a card stays this long after Windows has taken the question away
 
@@ -34,7 +35,34 @@ pub(super) unsafe fn answer(card: &ToastCard, action: CardAction) {
 
 /// The card is closed by hand: so is the banner, or a call would go on ringing.
 pub(super) fn close(card: &ToastCard) {
-    if let Some(ask) = &card.ask { native_toast::act(ask.id, Act::Close); }
+    match &card.ask {
+        Some(ask) => native_toast::act(ask.id, Act::Close),
+        None => CLOSED.with_borrow_mut(|c| c.add(card, Instant::now())),
+    }
+}
+
+/// Cards closed by hand before the buttons of their notification came: those must not bring the card back.
+#[derive(Default)]
+struct Closed(Vec<(ToastCard, Instant)>);
+
+thread_local! { static CLOSED: RefCell<Closed> = RefCell::default(); }
+
+impl Closed {
+    const KEPT: Duration = Duration::from_secs(30); // Windows shows its banners one after the other
+
+    fn add(&mut self, card: &ToastCard, now: Instant) {
+        if !matches!(card.source, ToastSource::App { .. }) { return; }
+        self.0.retain(|c| now.saturating_duration_since(c.1) < Self::KEPT);
+        self.0.push((card.clone(), now));
+    }
+
+    /// Whether the notification with these texts was closed a moment ago. It says so once: the same words may come again.
+    fn take(&mut self, title: &str, body: &str, now: Instant) -> bool {
+        self.0.retain(|c| now.saturating_duration_since(c.1) < Self::KEPT);
+        let Some(at) = self.0.iter().position(|(c, _)| about(c, title, body)) else { return false };
+        self.0.remove(at);
+        true
+    }
 }
 
 pub(super) unsafe fn close_uid(uid: u64) {
@@ -57,12 +85,12 @@ fn change_card(card: &mut ToastCard, change: Change) -> bool {
         }
         Change::Done => {
             card.ask = None;
-            (card.leaving, card.hovered) = (true, false);
+            card.close();
         }
         Change::Gone => {
             let unsent = card.ask.take().is_some_and(|a| !a.text.is_empty() && !a.typing);
             if typing {
-                (card.leaving, card.hovered) = (true, false); // sent with Enter, or given up with Esc
+                card.close(); // sent with Enter, or given up with Esc
             } else if unsent {
                 card.feedback = Some(t!("Windows закрыла уведомление, ответьте в приложении", "Windows closed the notification, answer in the app", pt: "O Windows fechou o aviso, responda no app", es: "Windows cerró el aviso, responde en la app", zh: "Windows 已关闭通知，请在应用中回复", tw: "Windows 已關閉通知，請在應用程式中回覆").into());
                 card.remaining_ms = 6000.0;
@@ -81,8 +109,11 @@ fn change_card(card: &mut ToastCard, change: Change) -> bool {
 
 /// A card shown before the banner with this title and text came. Its own text may be switched off.
 fn belongs(c: &ToastCard, title: &str, body: &str) -> bool {
-    c.ask.is_none() && !c.leaving && matches!(c.source, ToastSource::App { .. })
-        && if c.body.is_empty() { c.title == title } else { native_toast::same_note((title, body), (&c.title, &c.body)) }
+    c.ask.is_none() && !c.leaving && matches!(c.source, ToastSource::App { .. }) && about(c, title, body)
+}
+
+fn about(c: &ToastCard, title: &str, body: &str) -> bool {
+    if c.body.is_empty() { c.title == title } else { native_toast::same_note((title, body), (&c.title, &c.body)) }
 }
 
 /// Brings the cards up to date with what happened to their questions.
@@ -91,7 +122,7 @@ pub(super) unsafe fn apply(changes: Vec<(u64, String, Change)>) {
     let mut lost = Vec::new();
     let (hwnd, back) = HOST.with_borrow_mut(|h| {
         let mut back = false;
-        h.flush_elapsed(std::time::Instant::now());
+        h.flush_elapsed(Instant::now());
         for (id, title, change) in changes {
             let mut cards: Vec<&mut ToastCard> = h.queue.visible.iter_mut().chain(h.queue.pending.iter_mut()).collect();
             if let Change::Late(_, body) = &change {
@@ -100,6 +131,7 @@ pub(super) unsafe fn apply(changes: Vec<(u64, String, Change)>) {
                         cards[i].picture = native_toast::of(&title, body).1.or(cards[i].picture.take());
                         change_card(cards[i], change);
                     }
+                    None if CLOSED.with_borrow_mut(|c| c.take(&title, body, Instant::now())) => native_toast::act(id, Act::Close),
                     None => lost.push((title, body.clone())),
                 }
             } else if let Some(i) = cards.iter().position(|c| c.ask.as_ref().is_some_and(|a| a.id == id)) {

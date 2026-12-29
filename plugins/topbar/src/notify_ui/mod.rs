@@ -28,9 +28,11 @@ pub(crate) mod place;
 pub(crate) mod queue;
 mod reply;
 pub(crate) mod spring;
-mod swipe;
+pub(crate) mod swipe;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod close_tests;
 #[cfg(feature = "notify-preview")]
 pub(crate) mod preview;
 #[cfg(feature = "notify-preview")]

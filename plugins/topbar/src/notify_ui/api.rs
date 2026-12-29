@@ -52,7 +52,7 @@ fn activation_err_text(code: isize) -> String {
 
 pub(super) unsafe fn set_card_feedback(hwnd: HWND, uid: u64, msg: String) {
     HOST.with_borrow_mut(|h| {
-        if let Some(c) = h.queue.visible.iter_mut().find(|c| c.uid == uid) {
+        if let Some(c) = h.queue.visible.iter_mut().find(|c| c.uid == uid && !c.closed) {
             c.feedback = Some(msg);
             c.leaving = false;
             if c.remaining_ms < 4000.0 { c.remaining_ms = 4000.0; }
@@ -67,7 +67,7 @@ pub(crate) unsafe fn apply_activate_result(uid: u64, code: isize) {
     let hwnd = HOST.with_borrow_mut(|h| {
         let Some(c) = h.queue.visible.iter_mut().find(|c| c.uid == uid && !c.leaving) else { return null_mut() };
         match super::input::app_activation_outcome(ok, c.can_expand(), c.expanded) {
-            super::input::AppOutcome::Dismiss => { c.leaving = true; c.hovered = false; }
+            super::input::AppOutcome::Dismiss => c.close(),
             super::input::AppOutcome::Expand => {
                 c.expanded = true;
                 c.feedback = Some(activation_err_text(code));

@@ -50,6 +50,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/start_bar.rs` | the scrollbar of Start's list, in all its layouts. |
 | `fly/start_pins_ui/` | Start pinned-page layout, drag-and-drop, open group overlay, inline group rename, and All-apps letter-jump grid (`mod.rs`, `drag.rs`, `drag_drop.rs`, `group.rs`, `layout.rs`, `letters.rs`, `nav.rs`, `rename.rs`). |
 | `fly/tiles.rs` | the quick settings tiles, sliders and the media card. |
+| `fly/note_drag.rs` | A notification under the calendar dragged sideways is dismissed; a press on one acts when the button comes up. |
 | `fly/told/` (`mod`, `names`), `reader.rs`, `menubar/told.rs` | what a screen reader is told about the panels, the bar and the menu bar (`common::a11y`). A new `Act` needs a name in `fly/told/names.rs`. |
 | `fly/uninstall.rs` | "Uninstall" in the right click menu of Start: Store apps (question and removal) and desktop programs (classifier excluding Windows tools and WinRust components; opens `rust-settings apps <query>` unelevated). |
 | `fullscreen/` | getting out of the way of full screen windows. |
@@ -79,7 +80,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `workspaces/` | Saved workspaces: which programs are open and where (`book.rs`: the file `workspaces.txt` and matching windows, pure; `open.rs`: reading the windows, starting what is missing and putting all in place; `mod.rs`: the menu, also Win+Shift+W). |
 | `welcome/` | The first window of a new PC: which of the ready looks the bar takes. Shown once (`welcome.txt`), never to who already has settings. |
 | `settings/rows_strip.rs` | Bar settings rows of the menu bar, the search choice, the place of notifications and the opacities. |
-| `notify_ui/` | The notification cards: `queue` (which show), `place` (where), `anim`/`spring`, `card`/`draw`, `input`, `reply` (the app's buttons, the field to write in, who wrote), `swipe` (a card dragged sideways past half is dismissed). |
+| `notify_ui/` | The notification cards: `queue` (which show), `place` (where), `anim`/`spring`, `card`/`draw`, `input`, `reply` (the app's buttons, the field to write in, who wrote), `swipe` (a card dragged sideways far enough, or flicked, is dismissed; `ToastCard::close` is final, a card whose time ran out can still be caught by the pointer). |
 | `native_toast/` | Windows' own notification banners while our bar is the taskbar: made see-through and replaced by our card, shown beside the bar when they have something the card cannot show (a list) or no card came (`rules.rs` pure, `read.rs` UI Automation: what a banner says, its click; `live.rs` keeps the buttons and reply field of a card in step with the banner; `picture.rs` cuts the sender's photo out of it). |
 | `notif.rs` | The notifications under the calendar (#126): Windows keeps them, UserNotificationListener reads and dismisses |
 | `options.rs` | the settings files and use counters. |

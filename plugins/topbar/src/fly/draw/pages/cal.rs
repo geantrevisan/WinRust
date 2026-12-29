@@ -135,17 +135,26 @@ pub(in crate::fly::draw) unsafe fn paint_cal(dc: HDC, w: i32, f_txt: HFONT, f_sm
                 if READING.get().is_none() && page.total > crate::notif::ROWS {
                     scroll_mark(dc, w, ny + 40, cm.note_h - 48, crate::notif::ROWS, page.first, page.total);
                 }
-                for (n, rect, x) in note_cards(notes, w) {
-                    g(Act::NoteOpen(n.id), rect, card, mix(card, pal().text, 0.06), sc(10));
+                if note_drag::moving() { BUSY.set(true); }
+                for (n, mut rect, mut x) in note_cards(notes, w) {
+                    let away = note_drag::offset(n.id);
+                    let (ink, dim) = away.map_or((pal().text, pal().dim), |(_, left)| (mix(card, pal().text, left), mix(card, pal().dim, left)));
+                    if let Some((dx, left)) = away { // under the hand, or on its way
+                        for r in [&mut rect, &mut x] { (r.left, r.right) = (r.left + dx, r.right + dx); }
+                        fill(dc, rect, mix(card, pal().text, 0.09 * left), sc(10));
+                    } else {
+                        g(Act::NoteOpen(n.id), rect, card, mix(card, pal().text, 0.06), sc(10));
+                    }
                     SelectObject(dc, f_label);
                     let (left, right) = mirror_span(w, 24, w - 56, cal_rtl());
-                    let title = RECT { left: sc(left), top: rect.top + sc(6), right: sc(right), bottom: rect.top + sc(24) };
+                    let dx = away.map_or(0, |a| a.0);
+                    let title = RECT { left: sc(left) + dx, top: rect.top + sc(6), right: sc(right) + dx, bottom: rect.top + sc(24) };
                     if let Some(t) = i18n::style::atmos::current() {
                         let (left, right) = if cal_rtl() { (rect.right - sc(5), rect.right - sc(2)) } else { (rect.left + sc(2), rect.left + sc(5)) };
                         let tab = RECT { left, right, top: title.top, bottom: title.bottom };
                         fill(dc, tab, t.pal.accent, sc(2));
                     }
-                    text(dc, &n.app, title, pal().text, start);
+                    text(dc, &n.app, title, ink, start);
                     SelectObject(dc, f_small);
                     let area = RECT { left: title.left, top: rect.top + sc(26), right: title.right, bottom: rect.bottom - sc(6) };
                     if READING.get() == Some(n.id) {
@@ -161,13 +170,13 @@ pub(in crate::fly::draw) unsafe fn paint_cal(dc: HDC, w: i32, f_txt: HFONT, f_sm
                             fill(dc, RECT { left: sc(left), top: y, right: sc(right), bottom: y + thumb }, pal().dim, sc(2));
                         }
                         let body = RECT { top: area.top - offset, bottom: area.top + h - offset, ..area };
-                        winrust_common::dwrite::draw_text_clipped(dc, &n.text, body, area, pal().dim, flags);
+                        winrust_common::dwrite::draw_text_clipped(dc, &n.text, body, area, dim, flags);
                     } else {
-                        text(dc, &n.text, area, pal().dim, start);
+                        text(dc, &n.text, area, dim, start);
                     }
-                    g(Act::Note(n.id), x, card, mix(card, pal().text, 0.12), sc(14));
+                    if away.is_none() { g(Act::Note(n.id), x, card, mix(card, pal().text, 0.12), sc(14)); }
                     SelectObject(dc, f_gs);
-                    text(dc, "\u{E711}", x, pal().dim, DT_CENTER);
+                    text(dc, "\u{E711}", x, dim, DT_CENTER);
                 }
             }
             other => {

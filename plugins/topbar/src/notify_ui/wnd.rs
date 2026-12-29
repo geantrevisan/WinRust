@@ -63,6 +63,7 @@ pub(super) struct Host {
     pub(super) hover_uid: Option<u64>,
     pub(super) hot: Option<(u64, CardAction)>,
     pub(super) pressed: Option<PressTarget>,
+    pub(super) pressed_at: (i32, i32),
     pub(super) swipe: Swipe,
     pub(super) chip_hot: bool,
     pub(super) focus_idx: Option<usize>,
@@ -75,7 +76,7 @@ pub(super) struct Host {
 
 impl Host {
     fn new() -> Self {
-        Self { hwnd: null_mut(), queue: NotifyQueue::new(), anims: HashMap::new(), dock_cap: DockCapState::new(), present: None, measures: HashMap::new(), deferred: DeferredQueue::new(), thumbs: HashMap::new(), hover_uid: None, hot: None, pressed: None, swipe: Swipe::default(), chip_hot: false, focus_idx: None, last_layout: None, last_count: None, tracking: false, shown: false, dirty: false }
+        Self { hwnd: null_mut(), queue: NotifyQueue::new(), anims: HashMap::new(), dock_cap: DockCapState::new(), present: None, measures: HashMap::new(), deferred: DeferredQueue::new(), thumbs: HashMap::new(), hover_uid: None, hot: None, pressed: None, pressed_at: (0, 0), swipe: Swipe::default(), chip_hot: false, focus_idx: None, last_layout: None, last_count: None, tracking: false, shown: false, dirty: false }
     }
 
     /// Deducts elapsed unpaused notification lifetime exactly once before any state update or timer reschedule.

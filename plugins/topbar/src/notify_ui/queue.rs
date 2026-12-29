@@ -58,13 +58,14 @@ impl NotifyQueue {
         }
     }
 
-    /// Demotes excess active cards (oldest first) back to the front of `pending` when cumulative height
+    /// Demotes excess active cards (oldest first, the one under the pointer last) back to the front of `pending` when cumulative height
     /// exceeds the available work area. Returns any evicted overflow cards for bitmap cleanup.
     pub(crate) fn rebalance_visible(&mut self, max_visible: usize) -> Vec<ToastCard> {
         let cap = max_visible.min(MAX_VISIBLE);
         let mut evicted = Vec::new();
         while self.visible.iter().filter(|c| !c.leaving).count() > cap {
-            let Some(idx) = self.visible.iter().rposition(|c| !c.leaving) else { break };
+            let free = self.visible.iter().rposition(|c| !c.leaving && !c.hovered); // not from under the hand that drags it
+            let Some(idx) = free.or_else(|| self.visible.iter().rposition(|c| !c.leaving)) else { break };
             let mut card = self.visible.remove(idx);
             card.hovered = false;
             self.pending.push_front(card);
@@ -80,18 +81,14 @@ impl NotifyQueue {
 
     pub(crate) fn begin_dismiss(&mut self, uid: u64) -> bool {
         if let Some(c) = self.visible.iter_mut().find(|c| c.uid == uid) {
-            c.leaving = true;
-            c.hovered = false;
+            c.close();
             return true;
         }
         false
     }
 
     pub(crate) fn dismiss_all(&mut self) -> Vec<ToastCard> {
-        for c in &mut self.visible {
-            c.leaving = true;
-            c.hovered = false;
-        }
+        for c in &mut self.visible { c.close(); }
         self.dropped_overflow = 0;
         self.pending.drain(..).collect()
     }
@@ -116,7 +113,7 @@ impl NotifyQueue {
 
     pub(crate) fn set_hover(&mut self, hovered_uid: Option<u64>) {
         for c in &mut self.visible {
-            let on = hovered_uid == Some(c.uid);
+            let on = hovered_uid == Some(c.uid) && !c.closed;
             c.hovered = on;
             if on && c.leaving {
                 c.leaving = false;
@@ -140,7 +137,7 @@ impl NotifyQueue {
             if let ToastSource::ScreenshotAuto { capture_id: cid, copied, .. } = &mut c.source && *cid == capture_id {
                 *copied = true;
                 c.remaining_ms = c.timeout_ms as f32;
-                c.leaving = false;
+                c.leaving = c.closed;
             }
         }
     }
