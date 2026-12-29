@@ -138,6 +138,13 @@ pub(super) fn rows_sorted_res(dir: &PathBuf, order: (usize, bool)) -> Result<Vec
     read_sorted(dir, order, false)
 }
 
+/// The rows of `dir` for the second pane (twin/), in plain order: it has no groups. None: the folder cannot be read.
+pub(crate) fn rows_for(dir: &PathBuf, (col, asc): (usize, bool)) -> Option<Vec<Row>> {
+    let mut rows = rows_sorted_res(dir, (col, asc)).ok()?;
+    if !this_pc(dir) { sort_rows(&mut rows, col, asc, None); }
+    Some(rows)
+}
+
 /// Refresh a real directory only. A failed network enumeration may stop partway through the listing.
 pub(super) fn rows_sorted_complete(dir: &PathBuf, order: (usize, bool)) -> Option<Vec<Row>> {
     read_sorted(dir, order, true).ok()

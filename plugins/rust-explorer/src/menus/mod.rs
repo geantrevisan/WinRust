@@ -101,6 +101,7 @@ pub(super) fn quick_menu(h: HWND, paths: &[PathBuf], extra: &[(u32, &str)], shor
         reuse(MENU_PIN, "\u{E718}");
         reuse(MENU_START_PIN, "\u{E718}");
         let _spots = extra.iter().any(|e| e.0 == MENU_LABEL).then(|| labels::append(m, paths));
+        if !desk() { twin::append(m, paths); }
         menu::sep(m);
         reuse(MENU_CALC_SIZE, "\u{E9D9}");
         reuse(MENU_CHECKSUM, "\u{E928}");
@@ -283,7 +284,8 @@ pub(super) fn item_menu(h: HWND, dir: &Path, paths: &[PathBuf], at: Option<POINT
             if let Err(e) = start_pins::toggle(&paths[0]) { warn(h, &e); }
         }
         Ok(sh::MenuChoice::Custom(MENU_LABEL)) => labels::ask(h, paths, at),
-        Ok(sh::MenuChoice::Custom(id)) if labels::is_color(id) => labels::pick(h, paths, id),
+        Ok(sh::MenuChoice::Custom(id)) if labels::is_color(id) => { labels::pick(h, paths, id); twin::refresh(); }
+        Ok(sh::MenuChoice::Custom(id)) if twin::picked(h, id, paths) => {}
         Ok(sh::MenuChoice::Custom(MENU_RENAME)) | Ok(sh::MenuChoice::Rename) => batch_rename::start(h),
         Ok(sh::MenuChoice::Custom(MENU_ZIP)) => {
             let base = if paths.len() == 1 { (if paths[0].is_dir() { paths[0].file_name() } else { paths[0].file_stem() }).unwrap_or_default().to_string_lossy().into_owned() } else { own.file_name().map_or("Archive".into(), |n| n.to_string_lossy().into_owned()) };

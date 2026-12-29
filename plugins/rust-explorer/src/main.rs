@@ -37,6 +37,7 @@ mod classic; // the desktop hands Explorer's own folder windows (explorer.exe /s
 mod menu; // the folder's own menu, painted in our colours
 mod item_tip; // full-filename and metadata hover tooltip for list items
 mod preview; // the picture next to the pointer over pictures and videos
+mod twin; // the second pane beside the file list
 mod quicklook; // Space: the selected file shown large, without a program
 mod availability; // "Availability status" column of cloud files (Cloud Files API placeholders)
 mod copy_conflicts;
@@ -168,6 +169,7 @@ fn main() {
         let bg = if desktop { windows_sys::Win32::Graphics::Gdi::GetSysColorBrush(1) as _ } else { windows_sys::Win32::Graphics::Gdi::CreateSolidBrush(ui::pal().bg) };
         RegisterClassW(&WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(ui::proc), hInstance: inst, lpszClassName: w("RxChrome").as_ptr(), hCursor: LoadCursorW(0 as _, IDC_ARROW), ..std::mem::zeroed() });
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(ui::nav_proc), hInstance: inst, lpszClassName: w("RxNav").as_ptr(), hCursor: LoadCursorW(0 as _, IDC_ARROW), ..std::mem::zeroed() });
+        RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(twin::proc), hInstance: inst, lpszClassName: w("RxTwin").as_ptr(), hCursor: LoadCursorW(0 as _, IDC_ARROW), ..std::mem::zeroed() });
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(details::proc), hInstance: inst, lpszClassName: w("RxDetails").as_ptr(), hCursor: LoadCursorW(0 as _, IDC_ARROW), ..std::mem::zeroed() });
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst, lpszClassName: cls.as_ptr(), hCursor: LoadCursorW(0 as _, IDC_ARROW), hIcon: LoadIconW(inst, 1 as _), hbrBackground: bg, ..std::mem::zeroed() });
         let browser = if desktop {
@@ -271,7 +273,7 @@ fn main() {
                     }
                 }
             }
-            if wndproc::dispatch_loop_key(&msg, list) { continue; }
+            if twin::key(&msg, list) || wndproc::dispatch_loop_key(&msg, list) { continue; }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

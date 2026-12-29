@@ -8,6 +8,7 @@ pub(crate) unsafe fn on_notify(h: HWND, lp: LPARAM) -> LRESULT {
         let list = ST.with_borrow(|st| st.list);
         match nm.code {
             NM_CUSTOMDRAW if nm.hwndFrom == list && !desk() => return ui::list_draw(lp), // the rows are painted by hand
+            NM_SETFOCUS if nm.hwndFrom == list => twin::left_focused(),
             LVN_ITEMCHANGING => {
                 // a date heading is a handle, not a file: clicking it must not select or focus it
                 let lv = &*(lp as *const NMLISTVIEW);

@@ -31,6 +31,8 @@ pub(super) const ICONS_ONLY: usize = TYPE_BADGES + 1;
 pub(super) const SHORTCUT_ARROWS: usize = ICONS_ONLY + 1;
 /// Menu id of "Item check boxes" (#2759).
 pub(super) const CHECKS: usize = SHORTCUT_ARROWS + 1;
+/// Menu id of "Two panes" (twin/), after `date_format`'s.
+pub(super) const TWO_PANES: usize = date_format::LAST + 1;
 /// Picture sizes of the named icon views, in logical pixels.
 const VIEWS: [i32; 4] = [256, 96, 48, SMALL];
 
@@ -81,6 +83,7 @@ pub(super) unsafe fn append(m: HMENU) {
             menu::item(m, APPLY_ALL, "\u{E8B3}", apply_all_label(), false);
         }
         menu::sep(m);
+        if !desk() { menu::item(m, TWO_PANES, "\u{E784}", &format!("{}\t{}", twin::label(), winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerTwoPanes).display()), twin::on()); }
         menu::item(m, COMPACT_VIEW, "\u{E8A9}", compact_label(), compact::on());
         menu::item(m, CHECKS, "\u{E73A}", ui::checks::label(), ui::checks::on());
         menu::item(m, ZEBRA_ROWS, "\u{E700}", ui::zebra::label(), ui::zebra::on());
@@ -114,6 +117,7 @@ pub(super) fn pick(h: HWND, id: usize) {
         return;
     }
     if id == LIST { return set_list(h); }
+    if id == TWO_PANES { return twin::toggle(h); }
     if id == COMPACT_VIEW { return toggle_compact(); }
     if id == ZEBRA_ROWS { return ui::zebra::toggle(); }
     if id == SMOOTH_SCROLL { return ui::smooth_scroll::toggle(); }

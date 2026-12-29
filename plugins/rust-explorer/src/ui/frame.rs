@@ -72,6 +72,7 @@ pub unsafe fn restyle(h: HWND) {
         let _gm = overlays::layout_guard(list);
         let _gg = overlays::layout_guard(glist);
         style_browser_list(list, edit);
+        crate::twin::restyle();
         measure_columns(list, false);
         if ST.with_borrow(|s| s.thumbs && !s.grouped_icons) { if !viewmode::list() { thumb_spacing(list); } InvalidateRect(list, ptr::null(), 1); }
         if !glist.is_null() {

@@ -204,6 +204,7 @@ pub(crate) fn finish_shell_transfer(h: HWND, done: ShellTransferDone) {
         AfterTransfer::Refresh => after_job(h),
         AfterTransfer::Fence(fence_hwnd) => fences::after_transfer(fence_hwnd as HWND),
     }
+    twin::refresh();
     notice::done(h, said);
     if let Some(err) = done.error { warn(h, &err); }
 }

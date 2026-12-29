@@ -56,6 +56,9 @@ pub(crate) fn is_open() -> bool { with(|_| ()).is_some() }
 
 /// The row a quick look is about: the one with the focus if it is selected, else the first selected.
 fn target() -> Option<Target> {
+    if let Some((path, r)) = twin::looked_at() {
+        return Some(Target { name: shown_name(&r.name, false), dir: r.dir, size: r.size, time: r.shown_time(), icon: r.icon, readable: true, path });
+    }
     ST.with(|st| {
         let st = st.try_borrow().ok()?;
         if this_pc(&st.dir) && !ui::searching() { return None; }

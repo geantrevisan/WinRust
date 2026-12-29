@@ -242,6 +242,7 @@ pub(crate) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                 if let Some(undo) = done.undo { arrived(&undo); record(undo); }
                 actions::finish_job_transfer(h, done.err.is_none() && !jobs::last_cancelled());
                 show_pasted(h);
+                twin::refresh();
                 ui::status_dirty(h);
                 notice::done(h, said);
                 if let Some(e) = done.err { warn(h, &e); }

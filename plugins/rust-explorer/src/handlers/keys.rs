@@ -23,6 +23,7 @@ fn resolve_explorer_shortcut(table: &winrust_common::shortcuts::Table, vk: u32, 
         for a in [
             Action::ExplorerParent,
             Action::ExplorerQuickLook,
+            Action::ExplorerTwoPanes,
             Action::ExplorerSearch,
             Action::ExplorerAddress,
             Action::ExplorerToggleView,
@@ -114,6 +115,7 @@ pub(crate) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
             // a space within a name being typed belongs to the name
             Action::ExplorerQuickLook if vk == 0x20 && mods == 0 && TYPED.get().is_some_and(|t| t.elapsed().as_millis() < 1000) => return false,
             Action::ExplorerQuickLook => quicklook::toggle(h),
+            Action::ExplorerTwoPanes => twin::toggle(h),
             Action::ExplorerSearch => search_focus(),
             Action::ExplorerAddress => address_focus(),
             Action::ExplorerToggleView => toggle_view(h),

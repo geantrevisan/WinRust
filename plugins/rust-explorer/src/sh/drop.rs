@@ -40,6 +40,10 @@ impl DropT {
             return None;
         }
         self.pin.set(false);
+        if self.own != 0 && self.own == crate::twin::list() {
+            let p = POINT { x: pt.x, y: pt.y };
+            return crate::twin::drop_at(p, &self.dragged.borrow()).map(DropAt::Folder);
+        }
         let list = crate::ST.with_borrow(|st| st.list);
         let i = if self.own == self.main && !crate::desk() {
             if !background::over_list(self.main as _, list, p) { return None; }
@@ -79,6 +83,7 @@ impl DropT {
     }
 
     fn unlight(&self) {
+        crate::twin::light(-1);
         if self.own == crate::ui::nav_window() { crate::ui::nav_hot(-1); crate::ui::nav_pin_hot(false); } else { self.light(-1); }
     }
 

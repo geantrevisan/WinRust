@@ -59,6 +59,7 @@ pub(crate) const WM_SIZE_OPTIONS: u32 = WM_APP + 57; // another Explorer window 
 pub(crate) const WM_SIZE_RESULTS: u32 = WM_APP + 58; // a batch of folder sizes is ready for this generation
 pub(crate) const WM_FIND: u32 = WM_APP + 60; // `--find`: come to front with the cursor in the search field, all drives
 pub(crate) const WM_QUICK: u32 = WM_APP + 61; // quick look reader -> its window: wp = Box<quicklook::Loaded>
+pub(crate) const WM_TWIN_ROWS: u32 = WM_APP + 62; // second pane's reader -> the pane: wp = Box<twin::News>
 pub(crate) const WM_NOTICE: u32 = WM_APP + 59; // worker -> UI: a failure to show in the window, wp = Box<notice::Notice>
 
 /// Typed handle for a `WM_APP` message whose `WPARAM` carries an owned `Box<T>`.
@@ -121,6 +122,7 @@ pub(crate) const LINK_MADE: Msg<Result<PathBuf, String>> = Msg::new(WM_LINK_MADE
 pub(crate) const SHELL_TRANSFER: Msg<crate::actions::ShellTransferDone> = Msg::new(WM_SHELL_TRANSFER);
 pub(crate) const NOTICE: Msg<crate::notice::Notice> = Msg::new(WM_NOTICE);
 pub(crate) const QUICK: Msg<crate::quicklook::Loaded> = Msg::new(WM_QUICK);
+pub(crate) const TWIN_ROWS: Msg<crate::twin::News> = Msg::new(WM_TWIN_ROWS);
 pub(crate) const DROP_TRANSFER: Msg<crate::actions::DropTransfer> = Msg::new(WM_DROP_TRANSFER);
 
 /// Wrapping generation counter shared between UI state and background workers.
@@ -325,6 +327,7 @@ mod tests {
             ("WM_SHELL_TRANSFER", WM_SHELL_TRANSFER),
             ("WM_DROP_TRANSFER", WM_DROP_TRANSFER),
             ("WM_ROWS", WM_ROWS),
+            ("WM_TWIN_ROWS", WM_TWIN_ROWS),
             ("WM_LINK_MADE", WM_LINK_MADE),
             ("WM_THUMB_ICON", WM_THUMB_ICON),
             ("WM_SIZE_OPTIONS", WM_SIZE_OPTIONS),

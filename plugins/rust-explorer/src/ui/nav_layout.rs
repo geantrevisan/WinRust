@@ -38,7 +38,8 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
     let lx = nw + sc(LIST_MARGIN);
     let side = crate::details::window();
     let dw = crate::details::pane_w((cw - sc(LIST_MARGIN)).max(0), nw);
-    let new_list_w = (cw - lx - dw).max(0);
+    let tw = crate::twin::width((cw - lx - dw).max(0)); // the second pane
+    let new_list_w = (cw - lx - dw - tw).max(0);
     let new_client_w = (new_list_w - nc_w).max(0);
     let live = NAV_DRAG.get().is_some() || NAV_ANIM_ON.get() || crate::details::dragging();
     thread_local! { static LAST_SIZE: Cell<(i32, i32)> = const { Cell::new((-1, -1)) }; }
@@ -79,6 +80,7 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
         if !main_list.is_null() { MoveWindow(main_list, lx, top, new_list_w, h, 1); }
         if !glist.is_null() { MoveWindow(glist, lx, top, new_list_w, h, 1); }
     }
+    crate::twin::place(cw - dw - tw, top, tw, h);
     // A height change or a pane can add/remove the scrollbar. Refit Details columns only in Details view,
     // and preserve Small Icons / List column spacing after resizing (#3611).
     if main_details {
