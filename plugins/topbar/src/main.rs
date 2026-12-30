@@ -60,6 +60,7 @@ mod search_with; // what Search opens
 mod second; // a bar on every other monitor
 mod drop_target; // files dropped on the bar as an OLE drop target: a file opens with the app under the button
 mod workarea; // the strip a monitor's bar reserves: pure geometry, testable on the host
+mod slow; // which step of the bar's thread took long, in a log on this PC
 mod barmon; // which monitor hosts the main bar (topbar-bar-monitor.txt)
 mod pinmatch; // which pin a window belongs to: pure, testable on the host
 mod start_pins; // Start menu Pinned Start Apps and Pinned Groups: pure, testable on the host
@@ -145,6 +146,8 @@ mod startup;
 mod start_program; // the program Start opens instead of ours
 #[cfg(test)]
 mod main_tests;
+#[cfg(test)]
+mod ui_costs;
 use geometry::*;
 pub(crate) use options::*;
 use popups::*;

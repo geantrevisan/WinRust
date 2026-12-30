@@ -196,6 +196,7 @@ pub(super) fn run() {
         thread::spawn(fly::load_apps); // overlap the shortcut scan with reading tray preferences and pins
         // our own list once the user moved an icon; before that, what Windows 11 shows on its taskbar
         SHOWN.set(std::fs::read_to_string(appdata_file("topbar-tray.txt")).ok().map(|s| s.lines().map(str::to_string).collect()).or_else(windows_promoted));
+        apps::loader::start(); // the icons come while the bar is already up
         load_pins();
         pins::seed(); // the pin folder watcher starts from what was just loaded
         fly::init(GetModuleHandleW(null()));
@@ -248,7 +249,7 @@ pub(super) fn run() {
         system_theme::sync(); announce(); // sync SystemUsesLightTheme before apps re-add their tray icons
         SetTimer(hwnd, 1, 1000, None); // status poll; windows come from win_event
         SetTimer(hwnd, LANG_TIMER, lang::LANG_IDLE_MS, None); // lang_ready / sync_poll_rate speed up only for a Chinese/Japanese IME or active elevated drag
-        BAR.store(hwnd as isize, Relaxed);
+        BAR.store(hwnd as isize, Relaxed); apps::loader::arrived(); // the icons loaded until now had no window to go to
         touchpad::start(hwnd); // the three-finger swipes Explorer cannot do (or does with its own switcher) without its taskbar
         i18n::shortcuts::allow_broadcast(hwnd as _); // the bar may run elevated, rust-shortcuts does not
         shared::let_users_write();
@@ -299,6 +300,7 @@ pub(super) fn run() {
         });
         let mut m: MSG = zeroed();
         while winrust_common::msg::next(&mut m) {
+            slow::message(m.message);
             if fly::start_admin_key(&m) { continue; }
             TranslateMessage(&m);
             DispatchMessageW(&m);

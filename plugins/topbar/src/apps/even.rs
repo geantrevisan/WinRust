@@ -49,7 +49,7 @@ fn resample(src: &[[u8; 4]], side: usize, (cx, cy, n): (usize, usize, usize), px
 }
 
 /// The pixels of a square 32-bit icon and its side.
-unsafe fn pixels(icon: HICON) -> Option<(Vec<[u8; 4]>, usize)> {
+pub(super) unsafe fn pixels(icon: HICON) -> Option<(Vec<[u8; 4]>, usize)> {
     let mut ii: ICONINFO = zeroed();
     if icon.is_null() || GetIconInfo(icon, &mut ii) == 0 { return None; }
     let mut bm: BITMAP = zeroed();
@@ -68,7 +68,7 @@ unsafe fn pixels(icon: HICON) -> Option<(Vec<[u8; 4]>, usize)> {
     out
 }
 
-unsafe fn icon_of_pixels(px: &[[u8; 4]], side: usize) -> HICON {
+pub(super) unsafe fn icon_of_pixels(px: &[[u8; 4]], side: usize) -> HICON {
     let zeros = vec![0u8; side.div_ceil(16) * 2 * side];
     let color = CreateBitmap(side as i32, side as i32, 1, 32, px.as_ptr() as *const _);
     let mask = CreateBitmap(side as i32, side as i32, 1, 1, zeros.as_ptr() as *const _);
@@ -80,7 +80,7 @@ unsafe fn icon_of_pixels(px: &[[u8; 4]], side: usize) -> HICON {
 /// `item_icon` for an app on the bar, its empty margins cut. The Oxid dock sizes its icons itself.
 pub(super) unsafe fn app_icon(path: &str, px: i32) -> HICON {
     let icon = item_icon(path, px);
-    if icon.is_null() || mac_dock() { return icon; }
+    if icon.is_null() || loader::wanted().map_or_else(mac_dock, |w| w.1) { return icon; }
     let margins = |icon| pixels(icon).and_then(|(p, n)| { let a: Vec<u8> = p.iter().map(|p| p[3]).collect(); crop(&a, n).map(|c| (p, n, c)) });
     if margins(icon).is_none() { return icon; }
     // cut out of a larger picture: the small one would only be blown up

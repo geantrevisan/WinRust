@@ -235,3 +235,6 @@ unsafe fn status() -> Vec<(Part, String)> {
         _ => { let (time, date) = clock_texts(); format!("{date}   {time}").replace('\n', " ") }
     })).collect()
 }
+
+#[cfg(test)]
+pub(crate) unsafe fn front_costs() { APP_FG.set(GetForegroundWindow()); read(); }

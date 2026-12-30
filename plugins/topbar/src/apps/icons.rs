@@ -69,7 +69,7 @@ pub(super) unsafe fn msix_exe_icon(exe: &str, known: impl FnOnce() -> String) ->
     let Some((family, _)) = msix_family(exe) else { return null_mut() };
     let known = known();
     let names = if known.trim().to_lowercase().starts_with(&format!("{family}!")) { vec![] } else { exe_names(exe) };
-    let list = || fly::apps_folder();
+    let list = || if loader::wanted().is_some() { shared_listing() } else { fly::apps_folder() };
     let Some(id) = APP_IDS.with(|ids| family_app_id(ids, &family, &known, &names, list)) else { return null_mut() };
     even::app_icon(&format!(r"shell:AppsFolder\{id}"), icon_px())
 }
@@ -104,6 +104,21 @@ pub(super) fn family_app_id(ids: &AppIds, family: &str, known: &str, names: &[St
     found
 }
 
+/// The Apps folder for the icon workers: they ask at the same time, and one listing (0.1 s and more) does for all.
+fn shared_listing() -> Vec<(String, String)> {
+    static LAST: std::sync::Mutex<Option<(std::time::Instant, Vec<(String, String)>)>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap();
+    if let Some((_, v)) = last.as_ref().filter(|l| l.0.elapsed().as_secs() < 3) { return v.clone(); }
+    let v = fly::apps_folder();
+    *last = Some((std::time::Instant::now(), v.clone()));
+    v
+}
+
+/// `with_app_ids` for the icons a worker loads in one go.
+pub(super) fn one_pass(f: impl FnOnce()) {
+    APP_IDS.with(|ids| with_app_ids(ids, f));
+}
+
 /// Runs `f` as one pass whose Store app icons share a single Apps folder listing; a nested pass joins the outer one.
 pub(super) fn with_app_ids<R>(ids: &AppIds, f: impl FnOnce() -> R) -> R {
     struct End<'a>(&'a AppIds, bool);
@@ -125,6 +140,9 @@ pub(super) fn with_app_ids<R>(ids: &AppIds, f: impl FnOnce() -> R) -> R {
 /// Size app icons are drawn at. Icons are loaded at exactly this size:
 /// a 32 px icon stretched by DrawIconEx comes out jagged.
 pub(crate) fn icon_px() -> i32 {
+    if let Some((px, _)) = loader::wanted() {
+        return px; // a worker loads for the bar that asked
+    }
     if mac_dock() {
         return mac::icon_load_px();
     }
@@ -225,6 +243,10 @@ pub(crate) unsafe fn chosen_manager_icon(exe: &str) -> HICON {
 
 /// Recreate cached app icons after the size changes so they remain crisp.
 pub(crate) unsafe fn reload_icons() {
+    if loader::live() {
+        loader::renew();
+        return forget_others();
+    }
     // pins and running windows of Store apps each look up their app id: one Apps folder listing serves them all
     APP_IDS.with(|ids| with_app_ids(ids, || reload_icons_now()));
 }
@@ -256,6 +278,11 @@ unsafe fn reload_icons_now() {
         icons.clear();
         icons.shrink_to_fit();
     });
+    forget_others();
+}
+
+/// Drops what else was made from the old icons and builds the buttons again.
+unsafe fn forget_others() {
     paint::clear_exe_icons();
     thumbs::clear_exe_cards();
     AUMID_FAILS.with_borrow_mut(|m| m.clear());

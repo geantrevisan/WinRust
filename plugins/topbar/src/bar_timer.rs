@@ -230,7 +230,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             }
             WIN_DIRTY.set(false);
             hide_taskbar_if_shown();
-            refresh_windows();
+            slow::timed("windows", 0, refresh_windows);
             keep_in_place(hwnd); // content-fit sizing follows opened, closed, or retitled app buttons immediately
             repaint_if_changed(hwnd, false);
         }
@@ -256,11 +256,11 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             if work_area_drifted() { if may_fix_drift() { fix_work_area_drift(hwnd); } } else { note_work_area_healthy(); }
             if wp == 1 { keep_maximized_clear_of_bar(GetForegroundWindow()); }
             if !fly::any_open() { notify_ui::flush_pending(); }
-            refresh_status();
+            slow::timed("status", 0, refresh_status);
             note_front();
             argus::poll(hwnd); // an Argus readings strip is taken over, followed, or given back here
             quiet::tick();
-            if widgets::poll() {
+            if slow::timed("widgets", 0, widgets::poll) {
                 if HOT.get() == CPU_METER && IsWindowVisible(TIPWND.get()) != 0 {
                     show_tip(widgets::cpu_tip(), tip_cx(&bar_layout(hwnd), CPU_METER), false);
                 }
@@ -272,8 +272,8 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
                 i18n::shortcuts::reload(); // a safety net for a missed broadcast, kept off the hook thread
                 quiet::reload(); // the same
             }
-            fs_update(hwnd); // style switches (auto-hide, dock) take effect without a window event
-            menubar::wake(); // its clock, status and menus
+            slow::timed("fullscreen", 0, || fs_update(hwnd)); // style switches (auto-hide, dock) take effect without a window event
+            slow::timed("menu bar", 0, || menubar::wake()); // its clock, status and menus
             keep_in_place(hwnd);
             repaint_if_changed(hwnd, true);
         }

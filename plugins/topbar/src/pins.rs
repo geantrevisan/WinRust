@@ -11,7 +11,7 @@ pub(crate) use args::{pin_running, pin_window};
 mod load;
 mod store;
 pub(crate) use store::{pin_store_app, store_window_id};
-pub(crate) use load::{key_line, load_pins};
+pub(crate) use load::{key_line, load_pins, log};
 mod watch;
 pub(crate) use watch::{rescan_if_changed, seed};
 use load::{unpinned_file, real_dir};
@@ -145,7 +145,7 @@ pub(super) unsafe fn lnk_args(lnk: &[u16]) -> String {
 /// The pin of a shortcut just put in the pin folder, with the app id it carries, as `load_pin_files` reads it at the next start.
 unsafe fn new_pin(lnk: Vec<u16>, exe: &str, args: String, file_manager: bool) -> Pin {
     let aumid = lnk_aumid(&lnk).to_lowercase();
-    let icon = lnk_icon(&lnk, exe);
+    let icon = apps::loader::pin_icon(&lnk, exe);
     Pin { lnk, target: exe.to_string(), args, aumid, icon, file_manager }
 }
 

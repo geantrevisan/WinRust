@@ -60,6 +60,7 @@ pub(crate) const WM_SIZE_RESULTS: u32 = WM_APP + 58; // a batch of folder sizes 
 pub(crate) const WM_FIND: u32 = WM_APP + 60; // `--find`: come to front with the cursor in the search field, all drives
 pub(crate) const WM_QUICK: u32 = WM_APP + 61; // quick look reader -> its window: wp = Box<quicklook::Loaded>
 pub(crate) const WM_TWIN_ROWS: u32 = WM_APP + 62; // second pane's reader -> the pane: wp = Box<twin::News>
+pub(crate) const WM_DESK_ICONS: u32 = WM_APP + 63; // desktop icon readers -> UI: icons are waiting in desk_iconq
 pub(crate) const WM_NOTICE: u32 = WM_APP + 59; // worker -> UI: a failure to show in the window, wp = Box<notice::Notice>
 
 /// Typed handle for a `WM_APP` message whose `WPARAM` carries an owned `Box<T>`.
@@ -316,6 +317,7 @@ mod tests {
             ("WM_LABEL_FULL", WM_LABEL_FULL),
             ("WM_NET", WM_NET),
             ("WM_DESTHUMB", WM_DESTHUMB),
+            ("WM_DESK_ICONS", WM_DESK_ICONS),
             ("WM_TAB_DRAG", WM_TAB_DRAG),
             ("WM_TAB_DRAG_LEAVE", WM_TAB_DRAG_LEAVE),
             ("WM_TAB_MOVE", WM_TAB_MOVE),

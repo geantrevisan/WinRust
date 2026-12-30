@@ -117,6 +117,7 @@ pub(crate) fn refresh_status() {
     }
     devbat::start();
     unsafe {
+        apps::loader::tick();
         shelf::update(); // the notch's clock and apps
         second::notches();
         shelf::retop();
@@ -136,7 +137,10 @@ pub(crate) fn refresh_status() {
             SHELL_EXPLORER.store(winrust_common::settings::explorer_shell(), Relaxed);
         }
         if should_poll_native_toast_host(n, shell_changed) {
-            NATIVE_TOAST_HOST.store(detect_native_toast_host(), Relaxed);
+            // it lists every process (10 ms): only the first answer is waited for
+            static BUSY: AtomicBool = AtomicBool::new(false);
+            let look = || NATIVE_TOAST_HOST.store(detect_native_toast_host(), Relaxed);
+            if n == 0 { look() } else { shared::spawn_one(&BUSY, look) }
         }
         let shell_exp = SHELL_EXPLORER.load(Relaxed);
         let native_host = NATIVE_TOAST_HOST.load(Relaxed);

@@ -170,9 +170,7 @@ pub(crate) unsafe fn load_pins() {
     let files = arrange_pins(files, |f| pin_key(&wide(&f.to_string_lossy())), &fav, &order);
     let suppressed = std::fs::read_to_string(unpinned_file()).unwrap_or_default().lines().any(|s| s == file_manager::UNPINNED);
     PINS.set(load_pin_files(files, replacement.as_deref(), suppressed));
-    // topbar-taskband\pins.log: one line per pin, problems marked, so a blank icon or a dead pin shows up without looking at the bar
-    let log: String = PINS.with_borrow(|p| p.iter().map(|x| format!("{}{} | {} {}\n", if x.icon.is_null() { "NO-ICON " } else { "" }, if !x.target.is_empty() && !std::path::Path::new(&x.target).exists() { "MISSING-TARGET" } else { "ok" }, x.target, x.args)).collect());
-    let _ = std::fs::write(appdata_file(r"topbar-taskband\pins.log"), log);
+    if apps::loader::live() { apps::loader::log_later() } else { log() }
     // once: a File Explorer pin for a new install, unless the user's original pin already fills that slot
     let marker = appdata_file("topbar-explorer-pin.txt");
     if let Some(rx) = i18n::file_manager().filter(|_| !marker.exists()) {
@@ -181,6 +179,12 @@ pub(crate) unsafe fn load_pins() {
         }
         let _ = std::fs::write(marker, "1");
     }
+}
+
+/// topbar-taskband\pins.log: one line per pin, problems marked, so a blank icon or a dead pin shows up without looking at the bar
+pub(crate) fn log() {
+    let log: String = PINS.with_borrow(|p| p.iter().map(|x| format!("{}{} | {} {}\n", if x.icon.is_null() { "NO-ICON " } else { "" }, if !x.target.is_empty() && !std::path::Path::new(&x.target).exists() { "MISSING-TARGET" } else { "ok" }, x.target, x.args)).collect());
+    let _ = std::fs::write(appdata_file(r"topbar-taskband\pins.log"), log);
 }
 
 pub(crate) unsafe fn load_pin_files(files: Vec<PathBuf>, replacement: Option<&std::path::Path>, mut manager_seen: bool) -> Vec<Pin> {
@@ -193,13 +197,14 @@ pub(crate) unsafe fn load_pin_files(files: Vec<PathBuf>, replacement: Option<&st
         if let Some(rx) = replacement.filter(|rx| file_manager::is_alias(Some(&lnk), &target, &args, &aumid, rx)) {
             if !manager_seen {
                 let target = rx.to_string_lossy().into_owned();
-                let icon = lnk_icon(&wide(&target), &target);
-                pins.push(Pin { lnk, target: target.to_lowercase(), args, aumid, icon, file_manager: true });
+                let target = target.to_lowercase();
+                let icon = apps::loader::pin_icon(&wide(&target), &target);
+                pins.push(Pin { lnk, target, args, aumid, icon, file_manager: true });
                 manager_seen = true;
             }
         } else {
             let target = fix_msix_pin(&lnk, &target).unwrap_or(target);
-            let icon = lnk_icon(&lnk, &target);
+            let icon = apps::loader::pin_icon(&lnk, &target);
             pins.push(Pin { lnk, target, args, aumid, icon, file_manager: false });
         }
     }

@@ -195,6 +195,9 @@ unsafe fn show_untaken() {
     });
 }
 
+#[cfg(test)]
+pub(crate) unsafe fn look_costs() { for w in banners() { is_up(w); } }
+
 /// Once a second: `take` = the cards replace the banners, `lift_up` = the bar is the taskbar.
 pub(crate) unsafe fn tick(take: bool, lift_up: bool) {
     LIFT.store(lift_up, Relaxed);

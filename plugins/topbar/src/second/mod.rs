@@ -31,6 +31,7 @@ thread_local! {
     // icon caches of the other scales (scale in percent; an Oxid dock: minus the icon's size, px): the shared ones hold icons rendered at the main bar's pixel size,
     // and a 24 px icon stretched over 42 px is jagged, so each scale gets icons rendered at its own size
     pub(super) static ICONS: RefCell<HashMap<i32, HashMap<String, HICON>>> = RefCell::new(HashMap::new());
+    static CRISP: RefCell<HashMap<(i32, usize), (u64, HICON)>> = RefCell::new(HashMap::new()); // (scale, window) -> (when, its icon)
     pub(super) static HOT: Cell<(HWND, i32)> = const { Cell::new((null_mut(), NONE)) };
     static HIDDEN: RefCell<(u64, String)> = const { RefCell::new((0, String::new())) }; // (read at, the displays without a bar)
     pub(super) static APPLIED: RefCell<Option<String>> = const { RefCell::new(None) }; // the list the bars and taskbars follow now
@@ -189,6 +190,9 @@ pub(super) unsafe fn crisp_icon(b: &Btn, fallback: HICON) -> HICON {
         return fallback;
     }
     let key = if px == 0 { (scale * 100.0).round() as i32 } else { px };
+    if let Some(ic) = b.wins.first().filter(|_| b.pin.is_none()).and_then(|&w| crisp_window(key, w)) {
+        return ic;
+    }
     let ic = match b.pin {
         Some(p) => {
             let pin = PINS.with_borrow(|pins| pins.get(p).map(|p| (p.lnk.clone(), p.target.clone(), p.file_manager)));
@@ -196,8 +200,11 @@ pub(super) unsafe fn crisp_icon(b: &Btn, fallback: HICON) -> HICON {
                 // the pin of a file manager that replaces Explorer takes its icon from that program, as `load_pins` does
                 let lnk = if file_manager { wide(&target) } else { lnk };
                 let name = format!("pin:{}", wstr_of(&lnk));
-                if let Some(ic) = ICONS.with_borrow(|m| m.get(&key).and_then(|m| m.get(&name)).copied()) {
+                if let Some(ic) = ICONS.with_borrow(|m| m.get(&key).and_then(|m| m.get(&name)).copied()).filter(|ic| !ic.is_null()) {
                     return ic;
+                }
+                if apps::loader::live() {
+                    return apps::loader::at_slot(key, || apps::loader::slot_pin_icon(name, lnk, target)).unwrap_or(fallback);
                 }
                 let ic = lnk_icon(&lnk, &target);
                 ICONS.with_borrow_mut(|m| m.entry(key).or_default().insert(name, ic));
@@ -209,9 +216,11 @@ pub(super) unsafe fn crisp_icon(b: &Btn, fallback: HICON) -> HICON {
                 // win_icon fills EXE_ICONS: lend it this scale's cache for the call
                 let mut mine = ICONS.with_borrow_mut(|m| m.remove(&key)).unwrap_or_default();
                 EXE_ICONS.with_borrow_mut(|e| std::mem::swap(e, &mut mine));
-                let ic = win_icon(w, &win_aumid(w));
+                let ic = apps::loader::at_slot(key, || known_icon(w, &win_aumid(w)));
                 EXE_ICONS.with_borrow_mut(|e| std::mem::swap(e, &mut mine));
                 ICONS.with_borrow_mut(|m| m.insert(key, mine));
+                let ic = ic.filter(|ic| !ic.is_null()).unwrap_or(fallback);
+                CRISP.with_borrow_mut(|m| m.insert((key, w as usize), (crate::now_ms(), ic)));
                 ic
             }
             None => null_mut(),
@@ -220,9 +229,26 @@ pub(super) unsafe fn crisp_icon(b: &Btn, fallback: HICON) -> HICON {
     if ic.is_null() { fallback } else { ic }
 }
 
+/// The icon found for the window `w` a moment ago: a frame of an animation does not ask the window for its app again.
+fn crisp_window(slot: i32, w: HWND) -> Option<HICON> {
+    CRISP.with_borrow(|m| m.get(&(slot, w as usize)).filter(|e| unsafe { crate::now_ms() }.saturating_sub(e.0) < META_TTL).map(|e| e.1))
+}
+
+/// Keeps an icon that `apps::loader` loaded for the scale `slot`; the one it replaces comes back.
+pub(crate) fn take_icon(slot: i32, key: String, icon: HICON) -> Option<HICON> {
+    ICONS.with_borrow_mut(|m| m.entry(slot).or_default().insert(key, icon))
+}
+
+/// The main bar's icons, which stand in for missing ones, are new.
+pub(crate) fn forget_crisp() {
+    CRISP.with_borrow_mut(|m| m.clear());
+}
+
 /// Drops the icons of the other scales (the size or the theme changed).
 pub(crate) unsafe fn clear_icons() {
     clock_width::forget();
+    forget_crisp();
+    apps::loader::forget_slots();
     for (_, m) in ICONS.take() {
         for (_, ic) in m {
             if !ic.is_null() {

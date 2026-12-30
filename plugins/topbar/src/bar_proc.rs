@@ -97,14 +97,15 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             winrust_common::fg::take_foreground(hwnd);
             return 0;
         }
-        WM_PAINT => paint(hwnd),
+        WM_PAINT => slow::timed("paint", 0, || paint(hwnd)),
         WM_ERASEBKGND => return 1,
-        WM_TIMER => bar_timer::on_timer(hwnd, wp),
+        WM_TIMER => slow::timed("timer", wp, || bar_timer::on_timer(hwnd, wp)),
         EXPLORER_GONE => explorer_gone(hwnd),
         CLOSE_HOST => if wp == 0 { release_host(hwnd); } else { restore_host(); },
         ATTENTION_CHANGED => sync_attention(hwnd),
         DIM_CHANGED => dim::sync(hwnd),
         LANG_READY => lang_ready(hwnd),
+        apps::loader::ICONS_READY => slow::timed("icons", 0, || apps::loader::arrived()),
         FLYOUT_CHANGED => {
             fs_update(hwnd);
             dim::wake(hwnd);

@@ -15,13 +15,24 @@ pub(crate) fn is_app_frame(exe: &str) -> bool {
 /// Apps run by a generic host (Store apps in ApplicationFrameHost, Java games in javaw, scripts in python...) would all
 /// get the host's icon: those keep the window's own icon.
 pub(crate) unsafe fn win_icon(w: HWND, aumid: &str) -> HICON {
+    known_icon(w, aumid).unwrap_or_else(|| stand_in(w))
+}
+
+/// Shown while an app's icon is loaded for the first time: its window class's, which needs no answer from the app.
+unsafe fn stand_in(w: HWND) -> HICON {
+    let c = [GCLP_HICON, GCLP_HICONSM].map(|i| GetClassLongPtrW(w, i)).into_iter().find(|&c| c != 0);
+    c.map_or_else(|| LoadIconW(null_mut(), IDI_APPLICATION), |c| c as HICON)
+}
+
+/// `win_icon`, or None while the workers load it (`loader`).
+pub(crate) unsafe fn known_icon(w: HWND, aumid: &str) -> Option<HICON> {
     // A window that names its own icon (PKEY_AppUserModel_RelaunchIconResource, as Explorer's taskbar honours) keeps it:
     // two profiles of one app (Claude Desktop, browser profiles) then look apart, without a pin for each
     let res = win_relaunch_icon(w);
     if !res.is_empty() {
-        let ic = cached_exe_icon(&format!("relaunch:{res}"), || relaunch_icon(&res, icon_px()));
+        let ic = cached_exe_icon(&format!("relaunch:{res}"), move || relaunch_icon(&res, icon_px()))?;
         if !ic.is_null() {
-            return ic;
+            return Some(ic);
         }
     }
     let exe = exe_of(w);
@@ -31,13 +42,13 @@ pub(crate) unsafe fn win_icon(w: HWND, aumid: &str) -> HICON {
     };
     if is_app_frame(&exe) {
         // a Store app lives in ApplicationFrameHost: resolve its package icon before falling back to the window icon (#518)
-        let ic = store_icon(w, aumid);
+        let ic = store_icon(w, aumid)?;
         if !ic.is_null() {
-            return ic;
+            return Some(ic);
         }
     }
     if exe.is_empty() || is_host(&exe) {
-        return own(w);
+        return Some(own(w));
     }
     // A window that names an app of its own (an installed web app runs in its browser's exe, #684) is drawn by that
     // app's Start menu entry, as Explorer's taskbar does: the window's own icon is often just the browser's.
@@ -46,37 +57,47 @@ pub(crate) unsafe fn win_icon(w: HWND, aumid: &str) -> HICON {
         GetWindowThreadProcessId(w, &mut pid);
         if own_app_id(aumid, &proc_aumid(pid)) {
             // no Start menu entry: the exe's icon as before (the window's own is small and, for a web app, the browser's)
-            let ic = app_aumid_icon(aumid);
+            let ic = app_aumid_icon(aumid)?;
             if !ic.is_null() {
-                return ic;
+                return Some(ic);
             }
         }
     }
     // A packaged app whose exe carries no icon of its own (WinUI apps: WhatsApp) would get the shell's blank
     // "application" picture: its logo is in the package, the shell draws it for the app id.
-    if exe.contains(r"\windowsapps\") && windows_sys::Win32::UI::Shell::ExtractIconExW(wide(&exe).as_ptr(), -1, null_mut(), null_mut(), 0) == 0 {
+    if exe.contains(r"\windowsapps\") && iconless(&exe) {
         let mut pid = 0u32;
         GetWindowThreadProcessId(w, &mut pid);
-        let ic = app_id_icon(pid);
+        let ic = app_id_icon(pid)?;
         if !ic.is_null() {
-            return ic;
+            return Some(ic);
         }
     }
     // the app id the window names picks its entry of the package: one exe can run several apps of it (ChatGPT and
     // Skydive are both ChatGPT.exe, #2072)
     if exe.to_lowercase().ends_with(r"\rust-explorer.exe") && winrust_common::icons::explorer_look() != 0 {
-        let ic = cached_exe_icon(&format!("manager:{}", winrust_common::icons::explorer_look()), || super::icons::chosen_manager_icon(&exe));
+        let ic = cached_exe_icon(&format!("manager:{}", winrust_common::icons::explorer_look()), { let exe = exe.clone(); move || super::icons::chosen_manager_icon(&exe) })?;
         if !ic.is_null() {
-            return ic;
+            return Some(ic);
         }
     }
     let exe_l = exe.to_lowercase();
     let key = if aumid.is_empty() { exe_l } else { format!("{exe_l}|{}", aumid.to_lowercase()) };
-    let ic = cached_exe_icon(&key, || {
-        let ic = msix_exe_icon(&exe, || aumid.to_string());
+    let known = aumid.to_string();
+    let ic = cached_exe_icon(&key, move || {
+        let ic = msix_exe_icon(&exe, || known);
         if ic.is_null() { even::app_icon(&exe, icon_px()) } else { ic }
-    });
-    if ic.is_null() { own(w) } else { ic }
+    })?;
+    Some(if ic.is_null() { own(w) } else { ic })
+}
+
+/// Whether the exe holds no icon. Read once per exe: every window is looked at again every few seconds.
+unsafe fn iconless(exe: &str) -> bool {
+    thread_local!(static KNOWN: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new()));
+    if let Some(n) = KNOWN.with_borrow(|k| k.get(exe).copied()) { return n; }
+    let none = windows_sys::Win32::UI::Shell::ExtractIconExW(wide(exe).as_ptr(), -1, null_mut(), null_mut(), 0) == 0;
+    KNOWN.with_borrow_mut(|k| k.insert(exe.to_string(), none));
+    none
 }
 
 /// Inserts a loaded icon into `cache` without holding a `RefCell` borrow across `load()`,
@@ -104,8 +125,10 @@ pub(super) fn cached_icon_with<V: Copy + PartialEq>(
     }
 }
 
-unsafe fn cached_exe_icon(key: &str, load: impl FnOnce() -> HICON) -> HICON {
-    EXE_ICONS.with(|c| cached_icon_with(c, key, load, |ic| ic.is_null(), |ic| { DestroyIcon(ic); }))
+/// None while the running bar's workers load it.
+unsafe fn cached_exe_icon(key: &str, load: impl FnOnce() -> HICON + Send + 'static) -> Option<HICON> {
+    if loader::live() { return loader::icon(key, load); }
+    Some(EXE_ICONS.with(|c| cached_icon_with(c, key, load, |ic| ic.is_null(), |ic| { DestroyIcon(ic); })))
 }
 
 /// Cached AUMID icon lookup in `EXE_ICONS` with bounded retries on null so transient shell/startup failures
@@ -170,16 +193,16 @@ pub(crate) unsafe fn store_frame_aumid(frame: HWND, aumid: &str) -> Option<Strin
 }
 
 /// Icon of the Store app behind an ApplicationFrameHost window (cached by app id), null if it cannot be found.
-unsafe fn store_icon(frame: HWND, aumid: &str) -> HICON {
+unsafe fn store_icon(frame: HWND, aumid: &str) -> Option<HICON> {
     if !aumid.is_empty() {
-        let ic = app_aumid_icon(aumid);
+        let ic = app_aumid_icon(aumid)?;
         if !ic.is_null() {
-            return ic;
+            return Some(ic);
         }
     }
     store_frame_aumid(frame, "")
         .filter(|app| !app.eq_ignore_ascii_case(aumid))
-        .map_or(null_mut(), |app| app_aumid_icon(&app))
+        .map_or(Some(null_mut()), |app| app_aumid_icon(&app))
 }
 
 /// Owned icon of the Store app behind an ApplicationFrameHost window at `px` pixels (for preview cards).
@@ -188,19 +211,20 @@ pub(crate) unsafe fn store_icon_at(frame: HWND, aumid: &str, px: i32) -> HICON {
 }
 
 /// Icon of the packaged app that process `pid` runs (cached by app id), null if it is not one.
-unsafe fn app_id_icon(pid: u32) -> HICON {
+unsafe fn app_id_icon(pid: u32) -> Option<HICON> {
     let app = proc_aumid(pid);
     if app.is_empty() {
-        return null_mut();
+        return Some(null_mut());
     }
     app_aumid_icon(&app)
 }
 
 /// Icon of the app a window's AppUserModelID names, from its Start menu entry, cached by id: null if the shell has none.
-unsafe fn app_aumid_icon(aumid: &str) -> HICON {
-    let px = icon_px();
+unsafe fn app_aumid_icon(aumid: &str) -> Option<HICON> {
     let key = format!("aumid:{}", aumid.to_lowercase());
-    cached_aumid_icon(&key, px, || even::app_icon(&format!(r"shell:AppsFolder\{aumid}"), px))
+    let item = format!(r"shell:AppsFolder\{aumid}");
+    let load = move || even::app_icon(&item, icon_px());
+    if loader::live() { loader::icon(&key, load) } else { Some(cached_aumid_icon(&key, icon_px(), load)) }
 }
 
 pub(crate) use winrust_common::apps::proc_aumid;

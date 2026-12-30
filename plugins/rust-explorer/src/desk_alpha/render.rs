@@ -4,7 +4,7 @@ use super::label::{draw_crisp_marquee, ensure_label, label_height, request_rende
 use super::edit_box::draw_edit_text;
 use super::rename::{blink_on, blink_start, blink_stop, box_for_text};
 use std::{mem::size_of, ptr};
-use crate::{ST, WALL, desk, put, shown_name, ui, desk_icons::{self, PX_PARGB, argb, draw_rounded_rect}};
+use crate::{ST, WALL, desk, desk_iconq, put, shown_name, ui, desk_icons::{self, PX_PARGB, argb, draw_rounded_rect}};
 
 // ---------- Dirty-Rect Compositor ----------
 struct RenderGuard;
@@ -17,10 +17,25 @@ unsafe fn refresh_layout(list: HWND, cw: i32, ch: i32) {
         let snap: Vec<(String, String, bool, bool, i32)> = st.rows.iter().map(|r| (r.name.clone(), shown_name(&r.name, true), r.dir, r.hdr, r.icon)).collect();
         Some((st.dir.clone(), snap))
     }) else { RERENDER.set(true); return; };
+    let base = Metrics::of(list);
+    let count = (put(list, LVM_GETITEMCOUNT, 0, 0).max(0) as usize).min(rows_snap.len());
+    let scales = desk::icon_scales(list, count);
     let mut resolved = false;
-    for (raw_name, _, is_dir, hdr, icon) in &mut rows_snap {
-        if *icon < 0 && !*hdr {
+    // what is drawn now: an icon that is being read is the one from before, or none yet
+    let mut drawn: Vec<i32> = rows_snap.iter().map(|r| r.4).collect();
+    let sizes: Vec<i32> = scales.iter().map(|&s| base.scaled(s).icon_px).collect();
+    let blank = |icon: i32, px: i32| desk_icons::get_cached(icon, px).is_null();
+    let missing: Vec<usize> = (0..sizes.len()).filter(|&i| !rows_snap[i].3 && blank(rows_snap[i].4, sizes[i])).collect();
+    let many = desk_iconq::many(missing.len());
+    for i in missing {
+        let (raw_name, _, is_dir, _, icon) = &mut rows_snap[i];
+        if (many || desk_iconq::asked(raw_name)) && desk_iconq::ask(list, &dir, raw_name, *is_dir, sizes[i]) {
+            let idx = if *icon < 0 { desk_iconq::before(raw_name) } else { *icon };
+            drawn[i] = if blank(idx, sizes[i]) { -1 } else { idx };
+        } else if *icon < 0 {
             *icon = crate::icon_of(&dir.join(raw_name.as_str()), *is_dir);
+            desk_iconq::remember(raw_name, *icon);
+            drawn[i] = *icon;
             resolved = true;
         }
     }
@@ -40,11 +55,7 @@ unsafe fn refresh_layout(list: HWND, cw: i32, ch: i32) {
         });
         if drifted { RERENDER.set(true); }
     }
-    let base = Metrics::of(list);
     let icon_px = base.icon_px;
-    let count = (put(list, LVM_GETITEMCOUNT, 0, 0).max(0) as usize).min(rows_snap.len());
-    let scales = desk::icon_scales(list, count);
-
     let mut items = Vec::with_capacity(count);
     for (i, &scale) in scales.iter().enumerate() {
         let m = base.scaled(scale);
@@ -60,7 +71,8 @@ unsafe fn refresh_layout(list: HWND, cw: i32, ch: i32) {
         let st_bits = SendMessageW(list, LVM_GETITEMSTATE, i, (LVIS_SELECTED | LVIS_DROPHILITED) as isize) as u32;
         let (sel, drop_lit) = ((st_bits & LVIS_SELECTED) != 0, (st_bits & LVIS_DROPHILITED) != 0);
         let max_lbl_w = m.label_w();
-        let (ref raw, ref name, is_dir, hdr, sys_idx) = rows_snap[i];
+        let ((raw, name, is_dir, hdr, _), sys_idx) = (&rows_snap[i], drawn[i]);
+        let (is_dir, hdr) = (*is_dir, *hdr);
         let link = crate::desk_arrow::is_shortcut_name(raw); let clip = if hdr || !crate::clipcue::any() { crate::clipcue::NONE } else { crate::clipcue::state(&crate::exact::row_path(&dir, raw.as_str())) };
         let (tile, _, lbl_top) = m.tile(cx, iy, label_height(name, max_lbl_w, &m, sel), cw, ch);
         let thumb_path = crate::desk_thumbs::thumb_path(&dir, raw, is_dir, hdr);
